@@ -130,7 +130,7 @@ jobs:
           p = pathlib.Path(sys.argv[1])
           src = p.read_text()
           needle = "public class MainActivity extends BridgeActivity {"
-          replacement = "public class MainActivity extends BridgeActivity {\\n    @Override\\n    public void onCreate(android.os.Bundle savedInstanceState) {\\n        registerPlugin(BackupSaverPlugin.class);\\n        super.onCreate(savedInstanceState);\\n    }"
+          replacement = "\n".join(["public class MainActivity extends BridgeActivity {", "    @Override", "    public void onCreate(android.os.Bundle savedInstanceState) {", "        registerPlugin(BackupSaverPlugin.class);", "        super.onCreate(savedInstanceState);", "    }"])
           if "BackupSaverPlugin.class" not in src:
               if needle not in src:
                   raise SystemExit("Unexpected MainActivity template")
