@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="data:," />
     <link rel="manifest" href="./manifest.webmanifest"><meta name="theme-color" content="#14532d">
-    <title> ম্যানেজার</title>
+    <title>মেস ম্যানেজার</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -144,7 +144,8 @@
     <div id="toast-slot"></div>
     <nav class="tabs" aria-label="প্রধান মেনু"><div class="inner" id="tabs"></div></nav>
 
-    <script>
+    <script src="./native-share.js"></script>
+  <script>
       "use strict";
       var CATEGORIES = ["বাজার", "বাসা ভাড়া", "গ্যাস বিল", "বিদ্যুৎ বিল", "অন্যান্য"];
       var FIXED = { "বাসা ভাড়া": 1, "গ্যাস বিল": 1, "বিদ্যুৎ বিল": 1 };
@@ -1195,25 +1196,43 @@
       }
       function sendWhatsAppStatement() {
         var p = profileData(S.profileId, S.month);
-        copyText(statementText(p));
+        var text = statementText(p);
+        copyText(text);
         var filename = "mess-hisab-" + S.month + ".png";
-        function shareFile(file) {
-          if (navigator.canShare && navigator.canShare({ files: [file] })) {
-            navigator.share({ files: [file] }).then(function () {
-              showToast("ছবি শেয়ার হয়েছে, লিখিত হিসাব কপি হয়েছে ✓ চ্যাটে পেস্ট করে পাঠিয়ে দিন");
+
+        function fallbackShare(file) {
+          if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+            navigator.share({ title: "মেসের হিসাব বিবরণী", text: text, files: [file] }).then(function () {
+              showToast("শেয়ার মেনু খুলেছে — WhatsApp নির্বাচন করে পাঠিয়ে দিন ✓");
             }).catch(function (e) {
               if (e && e.name === "AbortError") {
-                showToast("শেয়ার বাতিল হয়েছে — লিখিত হিসাব কপি করা আছে");
+                showToast("শেয়ার বাতিল হয়েছে — হিসাবের লেখা কপি করা আছে");
               } else {
                 downloadBlob(file, filename);
-                showToast("ছবি ডাউনলোড হয়েছে, লিখিত হিসাব কপি হয়েছে ✓ WhatsApp চ্যাটে ছবি অ্যাটাচ করে লেখা পেস্ট করে পাঠান");
+                showToast("এই WebView-তে সরাসরি শেয়ার সাপোর্ট নেই — ছবি ডাউনলোড হয়েছে, লেখা কপি করা আছে");
               }
             });
             return;
           }
           downloadBlob(file, filename);
-          showToast("ছবি ডাউনলোড হয়েছে, লিখিত হিসাব কপি হয়েছে ✓ WhatsApp চ্যাটে ছবি অ্যাটাচ করে লেখা পেস্ট করে পাঠান");
+          showToast("সরাসরি শেয়ার সাপোর্ট নেই — ছবি ডাউনলোড হয়েছে, লেখা কপি করা আছে");
         }
+
+        function shareFile(file) {
+          // Android Capacitor build: write the PNG into app cache, then invoke
+          // the native Android Sharesheet with both the image URI and caption.
+          if (window.MessNativeShare && window.Capacitor && window.Capacitor.isNativePlatform()) {
+            window.MessNativeShare.shareStatement(file, filename, text).then(function () {
+              showToast("Android শেয়ার মেনু খুলেছে — WhatsApp নির্বাচন করে পাঠিয়ে দিন ✓");
+            }).catch(function (e) {
+              console.error("Native share failed:", e);
+              fallbackShare(file);
+            });
+            return;
+          }
+          fallbackShare(file);
+        }
+
         if (preparedStatement && preparedStatement.key === statementKey(p)) {
           shareFile(preparedStatement.file);
           return;
@@ -1221,7 +1240,7 @@
         makeStatementImage(p).then(function (blob) {
           shareFile(new File([blob], filename, { type: "image/png" }));
         }).catch(function () {
-          showToast("লিখিত হিসাব কপি হয়েছে — ছবি বানানো যায়নি, নিচে ছবি দেখে স্ক্রিনশট নিয়ে পাঠান");
+          showToast("লিখিত হিসাব কপি হয়েছে — ছবি তৈরি করা যায়নি, নিচের বিবরণী থেকে স্ক্রিনশট নিন");
         });
       }
 
