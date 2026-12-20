@@ -13,33 +13,54 @@ jobs:
     steps:
       - name: Checkout project
         uses: actions/checkout@v4
-
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
-
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-
       - name: Install Node dependencies
         run: npm install
-
       - name: Bundle native share bridge
         run: npm run build:plugins
-
       - name: Add Android platform
         run: npx cap add android
-
       - name: Sync web app to Android
         run: npx cap sync android
-
+      - name: Apply custom Android launcher icon
+        shell: bash
+        run: |
+          mkdir -p android/app/src/main/res/drawable android/app/src/main/res/values android/app/src/main/res/mipmap-anydpi-v26 android/app/src/main/res/mipmap-anydpi
+          cat > android/app/src/main/res/values/mess_icon.xml <<'EOF'
+          <resources><color name="mess_icon_background">#075E50</color></resources>
+          EOF
+          cat > android/app/src/main/res/drawable/ic_launcher_foreground.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+            <path android:fillColor="#FFFFFFFF" android:pathData="M54,13 L88,40 L88,82 Q88,88 82,88 L26,88 Q20,88 20,82 L20,40 Z"/>
+            <path android:fillColor="#FF087E68" android:pathData="M34,57 C34,46 43,37 54,37 C65,37 74,46 74,57 L34,57 Z M32,61 L76,61 C74,75 66,83 54,83 C42,83 34,75 32,61 Z"/>
+            <path android:strokeColor="#FF087E68" android:strokeWidth="3" android:strokeLineCap="round" android:pathData="M44,24 L44,34 M54,21 L54,34 M64,24 L64,34"/>
+          </vector>
+          EOF
+          cat > android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+            <background android:drawable="@color/mess_icon_background"/>
+            <foreground android:drawable="@drawable/ic_launcher_foreground"/>
+          </adaptive-icon>
+          EOF
+          cp android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+          cat > android/app/src/main/res/mipmap-anydpi/ic_launcher.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="108" android:viewportHeight="108">
+            <path android:fillColor="#FF075E50" android:pathData="M0,0 L108,0 L108,108 L0,108 Z"/>
+            <path android:fillColor="#FFFFFFFF" android:pathData="M54,13 L88,40 L88,82 Q88,88 82,88 L26,88 Q20,88 20,82 L20,40 Z"/>
+            <path android:fillColor="#FF087E68" android:pathData="M34,57 C34,46 43,37 54,37 C65,37 74,46 74,57 L34,57 Z M32,61 L76,61 C74,75 66,83 54,83 C42,83 34,75 32,61 Z"/>
+          </vector>
+          EOF
+          cp android/app/src/main/res/mipmap-anydpi/ic_launcher.xml android/app/src/main/res/mipmap-anydpi/ic_launcher_round.xml
       - name: Build installable debug APK
         run: cd android && ./gradlew assembleDebug
-
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
