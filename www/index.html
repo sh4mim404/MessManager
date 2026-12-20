@@ -751,13 +751,17 @@
         if (!memberId) { ui.formError = "সদস্য বেছে নিন"; render(); return false; }
         if (!amount || amount <= 0) { ui.formError = "সঠিক টাকার পরিমাণ লিখুন"; render(); return false; }
         ui.formError = "";
-        S.deposits.push({ id: S.nextId++, memberId: memberId, amount: amount,
-          date: $("dep-date").value || defaultDate(), note: $("dep-note").value.trim() });
+        var dep = { id: S.nextId++, memberId: memberId, amount: amount,
+          date: $("dep-date").value || defaultDate(), note: $("dep-note").value.trim() };
+        S.deposits.push(dep);
+        logHistory("যোগ","জমা",null,dep,(memberById(memberId)||{}).name || "জমা");
         showToast("জমা যোগ হয়েছে ✓");
         render();
         return false;
       }
       function deleteDeposit(id) {
+        var removed = S.deposits.find(function(d){return d.id===id;});
+        if (removed) logHistory("মুছুন","জমা",removed,null,(memberById(removed.memberId)||{}).name || "জমা");
         S.deposits = S.deposits.filter(function (d) { return d.id !== id; });
         showToast("জমা মুছে ফেলা হয়েছে");
         render();
@@ -830,8 +834,10 @@
         var name = $("mem-name").value.trim();
         if (!name) { ui.formError = "সদস্যের নাম লিখুন"; render(); return false; }
         ui.formError = "";
-        S.members.push({ id: S.nextId++, name: name, phone: $("mem-phone").value.trim(),
-          photo: ui.newMemberPhoto, active: true });
+        var member = { id: S.nextId++, name: name, phone: $("mem-phone").value.trim(),
+          photo: ui.newMemberPhoto, active: true };
+        S.members.push(member);
+        logHistory("যোগ","সদস্য",null,member,name);
         ui.newMemberPhoto = null;
         showToast("সদস্য যোগ হয়েছে ✓");
         render();
@@ -844,9 +850,11 @@
         var m = memberById(ui.editingMemberId);
         var name = $("edit-name").value.trim();
         if (m && name) {
+          var before = cloneData(m);
           m.name = name;
           m.phone = $("edit-phone").value.trim();
           m.active = $("edit-active").checked;
+          logHistory("সম্পাদনা","সদস্য",before,m,m.name);
         }
         ui.editingMemberId = null;
         showToast("সদস্যের তথ্য বদলেছে ✓");
@@ -855,6 +863,11 @@
       }
       function askDeleteMember(id) { ui.confirmDeleteId = id; render(); }
       function deleteMember(id) {
+        var oldMember = memberById(id);
+        if (oldMember) logHistory("মুছুন","সদস্য",{member:oldMember,
+          deposits:S.deposits.filter(function(d){return d.memberId===id;}),
+          meals:S.meals.filter(function(m){return m.memberId===id;}),
+          linkedExpenses:S.expenses.filter(function(e){return e.paidBy===id;})},null,oldMember.name);
         S.members = S.members.filter(function (m) { return m.id !== id; });
         S.deposits = S.deposits.filter(function (d) { return d.memberId !== id; });
         S.meals = S.meals.filter(function (m) { return m.memberId !== id; });
