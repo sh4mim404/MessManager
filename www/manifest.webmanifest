@@ -1,19 +1,12 @@
 {
-  "name": "মেস ম্যানেজার",
-  "short_name": "মেস ম্যানেজার",
-  "lang": "bn",
-  "start_url": "./",
-  "scope": "./",
-  "display": "standalone",
-  "background_color": "#fffbeb",
-  "theme_color": "#14532d",
-  "description": "মিল, জমা ও খরচের হিসাব ব্যবস্থাপনা",
-  "icons": [
-    {
-      "src": "./icons/mess-logo.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
-    }
-  ]
+  "name":"অ্যাডভান্সড মেস ম্যানেজার",
+  "short_name":"মেস ম্যানেজার",
+  "lang":"bn",
+  "start_url":"./",
+  "scope":"./",
+  "display":"standalone",
+  "background_color":"#f3f7f5",
+  "theme_color":"#087e68",
+  "description":"মিল, জমা, খরচ ও সদস্যদের মাসিক হিসাব ব্যবস্থাপনা",
+  "icons":[{"src":"./icons/mess-logo.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
 }
