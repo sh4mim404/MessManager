@@ -361,7 +361,7 @@
         saveState();
         var payload = { app:"Mess Manager", version:1, exportedAt:new Date().toISOString(),
           state:{ month:S.month, members:S.members, deposits:S.deposits, expenses:S.expenses,
-            meals:S.meals, preparerName:S.preparerName, nextId:S.nextId, history:S.history || [] } };
+            meals:S.meals, preparerName:S.preparerName, nextId:S.nextId, history:S.history || [], settings:S.settings } };
         var blob = new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8"});
         var filename = "মেস-ব্যাকআপ-"+todayStr()+".json";
         if (window.MessNativeShare && window.Capacitor && window.Capacitor.isNativePlatform()) {
@@ -393,7 +393,7 @@
                 "টি মিল আছে। বর্তমান তথ্যের নিরাপত্তা কপি রেখে পুনরুদ্ধার করবেন?")) return;
             var safety = { app:"Mess Manager", version:2, exportedAt:new Date().toISOString(),
               state:{ month:S.month, members:S.members, deposits:S.deposits, expenses:S.expenses,
-                meals:S.meals, preparerName:S.preparerName, nextId:S.nextId, history:S.history || [] } };
+                meals:S.meals, preparerName:S.preparerName, nextId:S.nextId, history:S.history || [], settings:S.settings } };
             localStorage.setItem(STORAGE_KEY + "-before-restore", JSON.stringify(safety));
             S.month=d.month || S.month; S.members=d.members; S.deposits=d.deposits;
             S.expenses=d.expenses; S.meals=d.meals; S.preparerName=d.preparerName || "";
