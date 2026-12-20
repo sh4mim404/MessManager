@@ -350,9 +350,13 @@
         var payload = { app:"Mess Manager", version:1, exportedAt:new Date().toISOString(),
           state:{ month:S.month, members:S.members, deposits:S.deposits, expenses:S.expenses,
             meals:S.meals, preparerName:S.preparerName, nextId:S.nextId } };
-        downloadBlob(new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8"}),
-          "মেস-ব্যাকআপ-"+todayStr()+".json");
-        showToast("ব্যাকআপ ফাইল তৈরি হয়েছে ✓");
+        var blob = new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8"});
+        var filename = "মেস-ব্যাকআপ-"+todayStr()+".json";
+        if (window.MessNativeShare && window.Capacitor && window.Capacitor.isNativePlatform()) {
+          window.MessNativeShare.saveBackup(blob, filename).then(function () {
+            showToast("ব্যাকআপ প্রস্তুত — শেয়ার মেনু থেকে Files বা Drive-এ সংরক্ষণ করুন ✓");
+          }).catch(function (e) { console.error(e); downloadBlob(blob, filename); showToast("শেয়ার খোলা যায়নি; ডাউনলোডের চেষ্টা করা হয়েছে"); });
+        } else { downloadBlob(blob, filename); showToast("ব্যাকআপ ফাইল তৈরি হয়েছে ✓"); }
       }
       function restoreData(input) {
         var file = input.files && input.files[0]; input.value = "";
