@@ -7,6 +7,13 @@
   "display": "standalone",
   "background_color": "#fffbeb",
   "theme_color": "#14532d",
-  "description": "Offline mess meal, expense and deposit manager",
-  "icons": []
+  "description": "মিল, জমা ও খরচের হিসাব ব্যবস্থাপনা",
+  "icons": [
+    {
+      "src": "./icons/mess-logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
 }
