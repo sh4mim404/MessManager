@@ -369,7 +369,7 @@
             S.settings.lastBackupAt=new Date().toISOString(); saveState();
             showToast("ব্যাকআপ প্রস্তুত — শেয়ার মেনু থেকে Files বা Drive-এ সংরক্ষণ করুন ✓");
           }).catch(function (e) { console.error(e); downloadBlob(blob, filename); showToast("শেয়ার খোলা যায়নি; ডাউনলোডের চেষ্টা করা হয়েছে"); });
-        } else { downloadBlob(blob, filename); showToast("ব্যাকআপ ফাইল তৈরি হয়েছে ✓"); }
+        } else { downloadBlob(blob, filename); S.settings.lastBackupAt=new Date().toISOString(); saveState(); showToast("ব্যাকআপ ফাইল তৈরি হয়েছে ✓"); }
       }
       function restoreData(input) {
         var file = input.files && input.files[0]; input.value = "";
@@ -1376,6 +1376,7 @@ function historyHtml() {
 
       loadState();
       render();
+      if (S.settings.lastBackupAt && (Date.now()-new Date(S.settings.lastBackupAt).getTime()) > S.settings.backupReminderDays*86400000) showToast("🔔 ব্যাকআপ নেওয়ার সময় হয়েছে — সেটিংসে গিয়ে ব্যাকআপ নিন");
     </script>
   <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js").catch(()=>{}));}</script>
   </body>
