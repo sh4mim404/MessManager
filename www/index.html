@@ -86,7 +86,7 @@
       nav.tabs{ position:fixed; bottom:0; left:0; right:0; z-index:10; background:var(--surface);
         border-top:1px solid var(--border);
         padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)); }
-      nav.tabs .inner{ max-width:48rem; margin:0 auto; display:grid; grid-template-columns:repeat(5,1fr); }
+      nav.tabs .inner{ max-width:48rem; margin:0 auto; display:grid; grid-template-columns:repeat(6,1fr); }
       nav.tabs button{ display:flex; flex-direction:column; align-items:center; gap:0; padding:.5rem 0;
         background:none; border:0; font-size:.875rem; font-weight:600; color:var(--dim); }
       nav.tabs button[aria-current="page"]{ color:var(--accent); }
@@ -172,7 +172,8 @@
         { id: "meals", label: "মিল", icon: "🍛" },
         { id: "expense", label: "খরচ", icon: "🛒" },
         { id: "deposit", label: "জমা", icon: "💰" },
-        { id: "members", label: "সদস্য", icon: "👥" }
+        { id: "members", label: "সদস্য", icon: "👥" },
+        { id: "history", label: "ইতিহাস", icon: "🕘" }
       ];
 
       /* সব ডেটা শুধু এই পেজের মেমোরিতে — রিলোডে মুছে যাবে */
@@ -182,7 +183,7 @@
         profileId: null,
         members: [], deposits: [], expenses: [], meals: [],
         preparerName: "",
-        nextId: 1
+        nextId: 1, history: []
       };
       var ui = {
         editingExpenseId: null, editingMemberId: null, confirmDeleteId: null,
@@ -316,12 +317,18 @@
 
       /* ---------- স্থায়ী ডেটা সংরক্ষণ ---------- */
       var STORAGE_KEY = "mess-manager-data-v1";
+      function cloneData(value) { return value == null ? value : JSON.parse(JSON.stringify(value)); }
+      function logHistory(action, type, before, after, label) {
+        S.history = Array.isArray(S.history) ? S.history : [];
+        S.history.unshift({ id:S.nextId++, at:new Date().toISOString(), action:action, type:type, label:label || "", before:cloneData(before), after:cloneData(after) });
+        if (S.history.length > 500) S.history.length = 500;
+      }
       function saveState() {
         try {
           var payload = {
             version: 1, savedAt: new Date().toISOString(),
             state: { month:S.month, members:S.members, deposits:S.deposits,
-              expenses:S.expenses, meals:S.meals, preparerName:S.preparerName, nextId:S.nextId }
+              expenses:S.expenses, meals:S.meals, preparerName:S.preparerName, nextId:S.nextId, history:S.history }
           };
           localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
         } catch (e) {
@@ -343,6 +350,7 @@
           S.expenses = d.expenses; S.meals = d.meals;
           S.preparerName = d.preparerName || "";
           S.nextId = Number(d.nextId) || 1;
+          S.history = Array.isArray(d.history) ? d.history : [];
         } catch(e) { console.error("Saved data could not be loaded", e); }
       }
       function backupData() {
@@ -405,6 +413,7 @@
         else if (S.tab === "expense") html = expensesHtml(data);
         else if (S.tab === "deposit") html = depositsHtml(data);
         else if (S.tab === "members") html = membersHtml(data);
+        else if (S.tab === "history") html = historyHtml();
         $("app").innerHTML = html;
         if (S.profileId != null) prepareStatement();
       }
@@ -669,12 +678,13 @@
         };
         if (ui.editingExpenseId != null) {
           var e = S.expenses.find(function (x) { return x.id === ui.editingExpenseId; });
-          if (e) Object.assign(e, payload);
+          if (e) { var before = cloneData(e); Object.assign(e, payload); logHistory("সম্পাদনা","খরচ",before,e,e.title); }
           ui.editingExpenseId = null;
           showToast("খরচ বদলানো হয়েছে ✓");
         } else {
           payload.id = S.nextId++;
           S.expenses.push(payload);
+          logHistory("যোগ","খরচ",null,payload,payload.title);
           showToast("খরচ যোগ হয়েছে ✓");
         }
         render();
@@ -686,6 +696,8 @@
       }
       function cancelEditExpense() { ui.editingExpenseId = null; ui.formError = ""; render(); }
       function deleteExpense(id) {
+        var removed = S.expenses.find(function(e){return e.id===id;});
+        if (removed) logHistory("মুছুন","খরচ",removed,null,removed.title);
         S.expenses = S.expenses.filter(function (e) { return e.id !== id; });
         if (ui.editingExpenseId === id) ui.editingExpenseId = null;
         showToast("খরচ মুছে ফেলা হয়েছে");
