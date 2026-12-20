@@ -357,7 +357,7 @@
         saveState();
         var payload = { app:"Mess Manager", version:1, exportedAt:new Date().toISOString(),
           state:{ month:S.month, members:S.members, deposits:S.deposits, expenses:S.expenses,
-            meals:S.meals, preparerName:S.preparerName, nextId:S.nextId } };
+            meals:S.meals, preparerName:S.preparerName, nextId:S.nextId, history:S.history || [] } };
         var blob = new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8"});
         var filename = "মেস-ব্যাকআপ-"+todayStr()+".json";
         if (window.MessNativeShare && window.Capacitor && window.Capacitor.isNativePlatform()) {
