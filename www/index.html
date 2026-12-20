@@ -366,9 +366,8 @@
         var filename = "মেস-ব্যাকআপ-"+todayStr()+".json";
         if (window.MessNativeShare && window.Capacitor && window.Capacitor.isNativePlatform()) {
           window.MessNativeShare.saveBackup(blob, filename).then(function () {
-            S.settings.lastBackupAt=new Date().toISOString(); saveState();
-            showToast("ব্যাকআপ প্রস্তুত — শেয়ার মেনু থেকে Files বা Drive-এ সংরক্ষণ করুন ✓");
-          }).catch(function (e) { console.error(e); downloadBlob(blob, filename); showToast("শেয়ার খোলা যায়নি; ডাউনলোডের চেষ্টা করা হয়েছে"); });
+            showToast("শেয়ার মেনু থেকে Drive বা পছন্দের অ্যাপ নির্বাচন করুন");
+          }).catch(function (e) { console.error("Backup share failed",e); showToast("শেয়ার মেনু খোলা যায়নি। ফোনে ব্যাকআপ সংরক্ষণ অপশনটি ব্যবহার করুন।"); });
         } else { downloadBlob(blob, filename); S.settings.lastBackupAt=new Date().toISOString(); saveState(); showToast("ব্যাকআপ ফাইল তৈরি হয়েছে ✓"); }
       }
       function restoreData(input) {
@@ -949,10 +948,10 @@
           preparerName:S.preparerName,nextId:S.nextId,history:S.history||[],settings:S.settings}};
         var blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8"});
         var filename="mess-backup-"+todayStr()+".json";
-        function success(){S.settings.lastBackupAt=new Date().toISOString();saveState();showToast("ফোনে ব্যাকআপ সংরক্ষিত হয়েছে ✓");}
+        function success(result){if(result&&result.cancelled){showToast("ব্যাকআপ সংরক্ষণ বাতিল হয়েছে");return;}S.settings.lastBackupAt=new Date().toISOString();saveState();showToast("ব্যাকআপ ফাইল সংরক্ষিত হয়েছে ✓");}
         if(window.MessNativeShare&&window.Capacitor&&window.Capacitor.isNativePlatform()&&window.MessNativeShare.saveBackupToDevice){
-          window.MessNativeShare.saveBackupToDevice(blob,filename).then(success).catch(function(e){console.error(e);showToast("ফোনে সেভ হয়নি—ব্যাকআপ শেয়ার করুন ব্যবহার করুন");});
-        }else{downloadBlob(blob,filename);success();}
+          window.MessNativeShare.saveBackupToDevice(blob,filename).then(success).catch(function(e){console.error("Backup save failed",e);showToast("ফাইল সংরক্ষণ করা যায়নি: "+(e&&e.message?e.message:"অনুমতি বা স্টোরেজ সমস্যা"))});
+        }else{downloadBlob(blob,filename);S.settings.lastBackupAt=new Date().toISOString();saveState();showToast("ব্রাউজারের ডাউনলোডে ব্যাকআপ তৈরি হয়েছে");}
       }
 
 function historyHtml() {
