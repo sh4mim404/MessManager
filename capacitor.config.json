@@ -1,0 +1,8 @@
+{
+  "appId": "com.messmanager.app",
+  "appName": "Mess Manager",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}
