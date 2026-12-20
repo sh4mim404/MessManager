@@ -326,7 +326,7 @@
           localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
         } catch (e) {
           var status = document.getElementById("save-status");
-          if (status) status.textContent = "⚠️ সেভ হয়নি—Backup নিন";
+          if (status) status.textContent = "⚠️ সংরক্ষণ হয়নি—ব্যাকআপ নিন";
           console.error("Save failed", e);
         }
       }
@@ -351,8 +351,8 @@
           state:{ month:S.month, members:S.members, deposits:S.deposits, expenses:S.expenses,
             meals:S.meals, preparerName:S.preparerName, nextId:S.nextId } };
         downloadBlob(new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8"}),
-          "mess-manager-backup-"+todayStr()+".json");
-        showToast("Backup ফাইল তৈরি হয়েছে ✓");
+          "মেস-ব্যাকআপ-"+todayStr()+".json");
+        showToast("ব্যাকআপ ফাইল তৈরি হয়েছে ✓");
       }
       function restoreData(input) {
         var file = input.files && input.files[0]; input.value = "";
@@ -364,12 +364,12 @@
             var d = payload && payload.state;
             if (!d || !Array.isArray(d.members) || !Array.isArray(d.deposits) ||
                 !Array.isArray(d.expenses) || !Array.isArray(d.meals)) throw new Error("invalid");
-            if (!confirm("বর্তমান হিসাবের বদলে Backup-এর ডেটা Restore করবেন?")) return;
+            if (!confirm("বর্তমান হিসাবের বদলে ব্যাকআপের তথ্য পুনরুদ্ধার করবেন?")) return;
             S.month=d.month || S.month; S.members=d.members; S.deposits=d.deposits;
             S.expenses=d.expenses; S.meals=d.meals; S.preparerName=d.preparerName || "";
             S.nextId=Number(d.nextId)||1; S.profileId=null; S.tab="home";
-            saveState(); render(); showToast("ডেটা Restore হয়েছে ✓");
-          } catch(e) { alert("Backup ফাইলটি সঠিক নয় বা পড়া যাচ্ছে না।"); }
+            saveState(); render(); showToast("তথ্য পুনরুদ্ধার হয়েছে ✓");
+          } catch(e) { alert("ব্যাকআপ ফাইলটি সঠিক নয় বা পড়া যাচ্ছে না।"); }
         };
         reader.readAsText(file);
       }
@@ -381,7 +381,7 @@
         S.expenses.forEach(function(e){ var who=e.paidBy!=null?memberById(e.paidBy):null; rows.push(["খরচ",e.date,e.title,e.category+" / "+(who?who.name:""),e.amount,""]); });
         var csv="\\uFEFF"+rows.map(function(r){return r.map(function(v){return '"'+String(v==null?"":v).replace(/"/g,'""')+'"';}).join(",");}).join("\\r\\n");
         downloadBlob(new Blob([csv],{type:"text/csv;charset=utf-8"}),"mess-manager-"+S.month+".csv");
-        showToast("Excel-এ খোলার CSV তৈরি হয়েছে ✓");
+        showToast("সারণি ফাইল তৈরি হয়েছে ✓");
       }
       function printReport() { window.print(); }
 
@@ -753,7 +753,7 @@
           '<h2 class="sec">👥 নতুন সদস্য</h2>' +
           '<div><label class="f" for="mem-name">নাম</label>' +
           '<input id="mem-name" class="input" placeholder="যেমন: রাহিম" /></div>' +
-          '<div><label class="f" for="mem-phone">WhatsApp নম্বর (ঐচ্ছিক)</label>' +
+          '<div><label class="f" for="mem-phone">হোয়াটসঅ্যাপ নম্বর (ঐচ্ছিক)</label>' +
           '<input id="mem-phone" type="tel" class="input" placeholder="01XXXXXXXXX" /></div>' +
           '<div class="row">' +
           (ui.newMemberPhoto
@@ -772,7 +772,7 @@
             '<h2 class="sec">তথ্য বদলান</h2>' +
             '<div><label class="f" for="edit-name">নাম</label>' +
             '<input id="edit-name" class="input" value="' + esc(editing.name) + '" /></div>' +
-            '<div><label class="f" for="edit-phone">WhatsApp নম্বর</label>' +
+            '<div><label class="f" for="edit-phone">হোয়াটসঅ্যাপ নম্বর</label>' +
             '<input id="edit-phone" type="tel" class="input" value="' + esc(editing.phone) + '" /></div>' +
             '<div class="row">' + avatarHtml(editing, "md") +
             '<label class="filebtn">' + (editing.photo ? "📷 ছবি বদলান" : "📷 ছবি যোগ করুন") +
@@ -794,7 +794,7 @@
               '<button class="member-btn grow" aria-label="' + esc(m.name) + '-এর প্রোফাইল ও বিবরণী দেখুন" onclick="openProfile(' + m.id + ')">' +
               '<span class="grow"><span class="bold truncate" style="display:block">' + esc(m.name) + (m.active ? "" : " (নিষ্ক্রিয়)") + "</span>" +
               '<span class="small dim" style="display:block">' + esc(m.phone || "নম্বর নেই") +
-              " · জমা " + taka(m.deposit) + " · মিল " + num(m.meals) + " · প্রোফাইল ›</span></span></button>" +
+              " · জমা " + taka(m.deposit) + " · মিল " + num(m.meals) + " · ব্যক্তিগত তথ্য ›</span></span></button>" +
               '<button class="iconbtn" aria-label="' + esc(m.name) + '-এর তথ্য বদলান" onclick="startEditMember(' + m.id + ')">✏️</button>' +
               '<button class="iconbtn" aria-label="' + esc(m.name) + '-কে মুছুন" onclick="askDeleteMember(' + m.id + ')">🗑</button></div>';
             if (ui.confirmDeleteId === m.id) {
@@ -953,7 +953,7 @@
           '<div class="grow"><h2 class="truncate" style="font-size:1.5rem;margin:0">' + esc(m.name) +
           (m.active ? "" : " (নিষ্ক্রিয়)") + "</h2>" +
           '<p style="opacity:.85;margin:0">' +
-          (m.phone ? '<a href="tel:' + esc(m.phone) + '" style="color:#fff">' + esc(m.phone) + "</a>" : "WhatsApp নম্বর দেওয়া নেই") +
+          (m.phone ? '<a href="tel:' + esc(m.phone) + '" style="color:#fff">' + esc(m.phone) + "</a>" : "হোয়াটসঅ্যাপ নম্বর দেওয়া নেই") +
           " · " + monthLabel(S.month) + "</p></div></div>" +
           '<div style="margin-top:1rem;border-radius:1rem;background:rgba(255,255,255,.1);padding:.75rem;text-align:center">' +
           '<p class="small" style="opacity:.8;margin:0">' +
@@ -980,16 +980,16 @@
             return '<option value="' + esc(x.name) + '"></option>';
           }).join("") + "</datalist>" +
           '<button type="button" class="btn" onclick="savePreparer()">সংরক্ষণ</button></div>' +
-          '<p class="small dim" style="margin:.25rem 0 0">এই নাম বিবরণীর ছবি ও WhatsApp বার্তায় উল্লেখ থাকবে।</p></div>' +
-          '<button class="btn" style="width:100%" onclick="sendWhatsAppStatement()">WhatsApp-এ হিসাব বিবরণী পাঠান</button>' +
+          '<p class="small dim" style="margin:.25rem 0 0">এই নাম বিবরণীর ছবি ও হোয়াটসঅ্যাপ বার্তায় উল্লেখ থাকবে।</p></div>' +
+          '<button class="btn" style="width:100%" onclick="sendWhatsAppStatement()">হোয়াটসঅ্যাপে হিসাব বিবরণী পাঠান</button>' +
           '<details class="box"><summary>📝 লিখিত বিবরণী দেখুন</summary><pre>' +
           esc(statementText(p).replace(/\*/g, "")) + "</pre>" +
           '<button type="button" class="btn-ghost" onclick="copyWrittenStatement()">লিখিত হিসাব কপি করুন</button></details>' +
           '<details class="box"><summary>🖼️ বিবরণীর ছবি দেখুন</summary>' +
           '<img id="statement-img" alt="' + esc(m.name) + "-এর " + monthLabel(S.month) + ' মাসের হিসাব বিবরণীর ছবি" />' +
-          '<p class="small dim">ডাউনলোড হওয়া ছবি খুঁজে না পেলে এই ছবিটার স্ক্রিনশট নিয়ে WhatsApp চ্যাটে অ্যাটাচ করে পাঠাতে পারবেন।</p></details>' +
-          '<button class="btn-ghost" style="width:100%" onclick="downloadStatementImage()">⬇️ ছবি ডাউনলোড</button>' +
-          '<p class="small dim" style="margin:0">বাটনে চাপ দিলে বিবরণীর ছবি শেয়ার হবে আর লিখিত হিসাব কপি হয়ে থাকবে — শেয়ার মেনু থেকে WhatsApp বেছে সদস্যের চ্যাটে ছবি পাঠিয়ে, কপি করা লিখিত হিসাবটা পেস্ট করে দিন।</p></section>';
+          '<p class="small dim">নামানো ছবি খুঁজে না পেলে এই ছবিটার স্ক্রিনশট নিয়ে হোয়াটসঅ্যাপ কথোপকথনে অ্যাটাচ করে পাঠাতে পারবেন।</p></details>' +
+          '<button class="btn-ghost" style="width:100%" onclick="downloadStatementImage()">⬇️ ছবি নামান</button>' +
+          '<p class="small dim" style="margin:0">বাটনে চাপ দিলে বিবরণীর ছবি শেয়ার হবে এবং লিখিত হিসাব কপি হবে — শেয়ার মেনু থেকে হোয়াটসঅ্যাপ বেছে সদস্যের চ্যাটে ছবি পাঠিয়ে, কপি করা লিখিত হিসাবটা পেস্ট করে দিন।</p></section>';
 
         html += '<section class="stack-sm"><h3 class="sec">📅 মাস অনুযায়ী বিবরণী</h3><ul class="plain stack-sm">' +
           p.months.map(function (x) {
@@ -1035,8 +1035,8 @@
               return "<li>" + dateLabel(d.date) + ": " + num(d.count) + "</li>";
             }).join("") + "</ul></section>";
         }
-        html += '<details class="card stack-sm"><summary style="font-weight:700;cursor:pointer">💾 ডেটা সুরক্ষা ও Backup</summary>' +
-          '<p class="small dim" style="margin:.5rem 0 0">মেসের সব সদস্য, মিল, জমা ও খরচের তথ্য এই ফোনে অটো-সেভ হয়। ফোনের App Data মুছে গেলে তথ্য হারাতে পারেন—তাই নিয়মিত Backup রাখুন।</p>' +
+        html += '<details class="card stack-sm"><summary style="font-weight:700;cursor:pointer">💾 তথ্য সুরক্ষা ও ব্যাকআপ</summary>' +
+          '<p class="small dim" style="margin:.5rem 0 0">মেসের সব সদস্য, মিল, জমা ও খরচের তথ্য এই ফোনে স্বয়ংক্রিয়ভাবে সংরক্ষিত হয়। ফোনের App Data মুছে গেলে তথ্য হারাতে পারেন—তাই নিয়মিত ব্যাকআপ রাখুন।</p>' +
           '<p id="save-status" class="small pos" style="margin:0">✓ অটো-সেভ চালু</p>' +
           '<div class="row" style="flex-wrap:wrap"><button class="btn" type="button" onclick="backupData()">⬇️ ব্যাকআপ</button>' +
           '<label class="filebtn">⬆️ পুনরুদ্ধার<input type="file" accept="application/json,.json" class="hidden-file" onchange="restoreData(this)"></label>' +
@@ -1206,7 +1206,7 @@
         var p = profileData(S.profileId, S.month);
         makeStatementImage(p).then(function (blob) {
           downloadBlob(blob, "mess-hisab-" + S.month + ".png");
-          showToast("বিবরণীর ছবি ডাউনলোড হয়েছে ✓");
+          showToast("বিবরণীর ছবি নামানো হয়েছে ✓");
         }).catch(function () { showToast("ছবি বানানো যায়নি"); });
       }
       function sendWhatsAppStatement() {
@@ -1218,19 +1218,19 @@
         function fallbackShare(file) {
           if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
             navigator.share({ title: "মেসের হিসাব বিবরণী", text: text, files: [file] }).then(function () {
-              showToast("শেয়ার মেনু খুলেছে — WhatsApp নির্বাচন করে পাঠিয়ে দিন ✓");
+              showToast("শেয়ার মেনু খুলেছে — হোয়াটসঅ্যাপ নির্বাচন করে পাঠিয়ে দিন ✓");
             }).catch(function (e) {
               if (e && e.name === "AbortError") {
                 showToast("শেয়ার বাতিল হয়েছে — হিসাবের লেখা কপি করা আছে");
               } else {
                 downloadBlob(file, filename);
-                showToast("এই WebView-তে সরাসরি শেয়ার সাপোর্ট নেই — ছবি ডাউনলোড হয়েছে, লেখা কপি করা আছে");
+                showToast("এখানে সরাসরি শেয়ার সুবিধা নেই — ছবি নামানো হয়েছে, লেখা কপি করা আছে");
               }
             });
             return;
           }
           downloadBlob(file, filename);
-          showToast("সরাসরি শেয়ার সাপোর্ট নেই — ছবি ডাউনলোড হয়েছে, লেখা কপি করা আছে");
+          showToast("সরাসরি শেয়ার সুবিধা নেই — ছবি নামানো হয়েছে, লেখা কপি করা আছে");
         }
 
         function shareFile(file) {
@@ -1238,7 +1238,7 @@
           // the native Android Sharesheet with both the image URI and caption.
           if (window.MessNativeShare && window.Capacitor && window.Capacitor.isNativePlatform()) {
             window.MessNativeShare.shareStatement(file, filename, text).then(function () {
-              showToast("Android শেয়ার মেনু খুলেছে — WhatsApp নির্বাচন করে পাঠিয়ে দিন ✓");
+              showToast("Android শেয়ার মেনু খুলেছে — হোয়াটসঅ্যাপ নির্বাচন করে পাঠিয়ে দিন ✓");
             }).catch(function (e) {
               console.error("Native share failed:", e);
               fallbackShare(file);
