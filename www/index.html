@@ -173,7 +173,7 @@
         { id: "expense", label: "খরচ", icon: "🛒" },
         { id: "deposit", label: "জমা", icon: "💰" },
         { id: "members", label: "সদস্য", icon: "👥" },
-        { id: "history", label: "ইতিহাস", icon: "🕘" }
+        { id: "settings", label: "সেটিংস", icon: "⚙️" }
       ];
 
       /* সব ডেটা শুধু এই পেজের মেমোরিতে — রিলোডে মুছে যাবে */
@@ -444,6 +444,7 @@
         else if (S.tab === "deposit") html = depositsHtml(data);
         else if (S.tab === "members") html = membersHtml(data);
         else if (S.tab === "history") html = historyHtml();
+        else if (S.tab === "settings") html = settingsHtml();
         $("app").innerHTML = html;
         if (S.profileId != null) prepareStatement();
       }
@@ -920,6 +921,46 @@
         render();
       }
 
+      function settingsHtml() {
+        return '<div class="stack">' +
+          '<section class="card stack-sm"><h2 class="sec">⚙️ অ্যাপ সেটিংস</h2>' +
+          '<p class="small dim">অ্যাপের তথ্য, ব্যাকআপ ও কার্যক্রমের ইতিহাস এখান থেকে পরিচালনা করুন।</p>' +
+          '<div class="row" style="justify-content:space-between"><span><strong>স্বয়ংক্রিয় সংরক্ষণ</strong><span class="small dim" style="display:block">পরিবর্তনগুলো এই ফোনে নিজে থেকেই সেভ হয়</span></span><span class="pos bold">চালু ✓</span></div>' +
+          '<button class="btn-ghost" type="button" onclick="goTab(&quot;history&quot;)">🕘 সম্পাদনা ও মুছে ফেলার ইতিহাস</button></section>' +
+          '<section class="card stack-sm"><h2 class="sec">💾 ব্যাকআপ ও পুনরুদ্ধার</h2>' +
+          '<p class="small dim">ব্যাকআপ ফোনের Documents/Mess Manager ফোল্ডারে সরাসরি সংরক্ষণ করতে পারবেন অথবা অন্যত্র শেয়ার করতে পারবেন।</p>' +
+          '<button class="btn" type="button" onclick="saveBackupToDevice()">📥 ফোনে ব্যাকআপ সংরক্ষণ</button>' +
+          '<button class="btn-ghost" type="button" onclick="backupData()">↗️ ব্যাকআপ শেয়ার করুন</button>' +
+          '<label class="filebtn">⬆️ ব্যাকআপ থেকে পুনরুদ্ধার<input type="file" accept="application/json,.json" class="hidden-file" onchange="restoreData(this)"></label>' +
+          '<button class="btn-ghost" type="button" onclick="restoreSafetySnapshot()">↩️ রিস্টোরের আগের তথ্য ফেরত</button>' +
+          '<p class="small dim">পুনরুদ্ধার করলে বর্তমান হিসাব প্রতিস্থাপিত হবে। রিস্টোরের আগে নিরাপত্তা কপি রাখা হয়।</p></section>' +
+          '<section class="card stack-sm"><h2 class="sec">📤 তথ্য রপ্তানি</h2>' +
+          '<button class="btn-ghost" type="button" onclick="exportCSV()">📊 সারণি ফাইল তৈরি</button>' +
+          '<button class="btn-ghost" type="button" onclick="printReport()">🖨️ পিডিএফ / প্রিন্ট</button></section>' +
+          '<section class="card stack-sm"><h2 class="sec">ℹ️ অ্যাপ সম্পর্কে</h2><p class="small dim">অ্যাডভান্সড মেস ম্যানেজার · বাংলা সংস্করণ</p></section>' +
+          '</div>';
+      }
+      function saveBackupToDevice() {
+        saveState();
+        var payload = { app:"Mess Manager", version:1, exportedAt:new Date().toISOString(),
+          state:{ month:S.month, members:S.members, deposits:S.deposits, expenses:S.expenses,
+            meals:S.meals, preparerName:S.preparerName, nextId:S.nextId, history:S.history || [] } };
+        var blob = new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8"});
+        var filename = "mess-backup-" + todayStr() + ".json";
+        if (window.MessNativeShare && window.Capacitor && window.Capacitor.isNativePlatform() &&
+            window.MessNativeShare.saveBackupToDevice) {
+          window.MessNativeShare.saveBackupToDevice(blob,filename).then(function() {
+            showToast("ফোনের Documents/Mess Manager ফোল্ডারে ব্যাকআপ সেভ হয়েছে ✓");
+          }).catch(function(e) {
+            console.error("Direct backup save failed:",e);
+            showToast("ফোনে সরাসরি সেভ হয়নি। ‘ব্যাকআপ শেয়ার করুন’ ব্যবহার করুন।");
+          });
+        } else {
+          downloadBlob(blob,filename);
+          showToast("ব্যাকআপ ডাউনলোড শুরু হয়েছে ✓");
+        }
+      }
+
       function historyHtml() {
         var rows = S.history || [];
         var html = '<div class="stack"><section class="card stack-sm"><h2 class="sec">🕘 কার্যক্রমের ইতিহাস</h2>' +
@@ -1123,16 +1164,7 @@
               return "<li>" + dateLabel(d.date) + ": " + num(d.count) + "</li>";
             }).join("") + "</ul></section>";
         }
-        html += '<details class="card stack-sm"><summary style="font-weight:700;cursor:pointer">💾 তথ্য সুরক্ষা ও ব্যাকআপ</summary>' +
-          '<p class="small dim" style="margin:.5rem 0 0">মেসের সব সদস্য, মিল, জমা ও খরচের তথ্য এই ফোনে স্বয়ংক্রিয়ভাবে সংরক্ষিত হয়। ফোনের App Data মুছে গেলে তথ্য হারাতে পারেন—তাই নিয়মিত ব্যাকআপ রাখুন।</p>' +
-          '<p id="save-status" class="small pos" style="margin:0">✓ অটো-সেভ চালু</p>' +
-          '<div class="row" style="flex-wrap:wrap"><button class="btn" type="button" onclick="backupData()">⬇️ ব্যাকআপ</button>' +
-          '<label class="filebtn">⬆️ পুনরুদ্ধার<input type="file" accept="application/json,.json" class="hidden-file" onchange="restoreData(this)"></label>' +
-          '<button class="btn-ghost" type="button" onclick="restoreSafetySnapshot()">↩️ আগের তথ্য ফেরত</button>' +
-          '<button class="btn-ghost" type="button" onclick="exportCSV()">📊 সারণি ফাইল</button>' +
-          '<button class="btn-ghost" type="button" onclick="printReport()">🖨️ পিডিএফ / প্রিন্ট</button></div>' +
-          '<p class="small dim" style="margin:0">পুনরুদ্ধার করলে বর্তমান হিসাব নির্বাচিত ব্যাকআপ ফাইলের তথ্য দিয়ে প্রতিস্থাপিত হবে। আগে বর্তমান হিসাবের ব্যাকআপ রাখুন।</p></details>';
-        html += "</div>";
+                html += "</div>";
         return html;
       }
       function setProfileMonth(month) { S.month = month; ui.mealDate = null; render(); }
