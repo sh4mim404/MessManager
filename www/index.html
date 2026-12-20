@@ -369,19 +369,34 @@
       function restoreData(input) {
         var file = input.files && input.files[0]; input.value = "";
         if (!file) return;
+        if (file.size > 20 * 1024 * 1024) { alert("ব্যাকআপ ফাইল ২০ এমবির বেশি। ছোট ফাইল নির্বাচন করুন।"); return; }
         var reader = new FileReader();
+        reader.onerror = function() { alert("ফাইলটি পড়া যায়নি। আবার চেষ্টা করুন।"); };
         reader.onload = function() {
           try {
             var payload = JSON.parse(reader.result);
             var d = payload && payload.state;
-            if (!d || !Array.isArray(d.members) || !Array.isArray(d.deposits) ||
-                !Array.isArray(d.expenses) || !Array.isArray(d.meals)) throw new Error("invalid");
-            if (!confirm("বর্তমান হিসাবের বদলে ব্যাকআপের তথ্য পুনরুদ্ধার করবেন?")) return;
+            if (!payload || payload.app !== "Mess Manager" || !d ||
+                !Array.isArray(d.members) || !Array.isArray(d.deposits) ||
+                !Array.isArray(d.expenses) || !Array.isArray(d.meals)) throw new Error("ফাইলের কাঠামো সঠিক নয়");
+            if (d.members.some(function(x){return !x || !Number.isFinite(Number(x.id)) || typeof x.name !== "string";}) ||
+                d.deposits.some(function(x){return !x || !Number.isFinite(Number(x.amount)) || !x.date;}) ||
+                d.expenses.some(function(x){return !x || !Number.isFinite(Number(x.amount)) || !x.date;}) ||
+                d.meals.some(function(x){return !x || !Number.isFinite(Number(x.count)) || !x.date;}))
+              throw new Error("কিছু রেকর্ডের তথ্য সঠিক নয়");
+            if (!confirm("ব্যাকআপে " + d.members.length + " জন সদস্য, " + d.deposits.length +
+                "টি জমা, " + d.expenses.length + "টি খরচ ও " + d.meals.length +
+                "টি মিল আছে। বর্তমান তথ্যের নিরাপত্তা কপি রেখে পুনরুদ্ধার করবেন?")) return;
+            var safety = { app:"Mess Manager", version:2, exportedAt:new Date().toISOString(),
+              state:{ month:S.month, members:S.members, deposits:S.deposits, expenses:S.expenses,
+                meals:S.meals, preparerName:S.preparerName, nextId:S.nextId, history:S.history || [] } };
+            localStorage.setItem(STORAGE_KEY + "-before-restore", JSON.stringify(safety));
             S.month=d.month || S.month; S.members=d.members; S.deposits=d.deposits;
             S.expenses=d.expenses; S.meals=d.meals; S.preparerName=d.preparerName || "";
-            S.nextId=Number(d.nextId)||1; S.profileId=null; S.tab="home";
-            saveState(); render(); showToast("তথ্য পুনরুদ্ধার হয়েছে ✓");
-          } catch(e) { alert("ব্যাকআপ ফাইলটি সঠিক নয় বা পড়া যাচ্ছে না।"); }
+            S.nextId=Number(d.nextId)||1; S.history=Array.isArray(d.history)?d.history:[];
+            logHistory("পুনরুদ্ধার","ব্যাকআপ",null,{exportedAt:payload.exportedAt || null},"ব্যাকআপ থেকে তথ্য পুনরুদ্ধার");
+            S.profileId=null; S.tab="home"; saveState(); render(); showToast("তথ্য পুনরুদ্ধার হয়েছে ✓");
+          } catch(e) { console.error(e); alert("ব্যাকআপটি সঠিক নয় বা পড়া যাচ্ছে না। " + (e.message || "")); }
         };
         reader.readAsText(file);
       }
