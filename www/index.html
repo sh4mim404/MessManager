@@ -400,6 +400,21 @@
         };
         reader.readAsText(file);
       }
+      function restoreSafetySnapshot() {
+        try {
+          var raw = localStorage.getItem(STORAGE_KEY + "-before-restore");
+          if (!raw) { showToast("রিস্টোরের আগের কোনো নিরাপত্তা কপি নেই"); return; }
+          var payload = JSON.parse(raw), d = payload && payload.state;
+          if (!d || !Array.isArray(d.members) || !Array.isArray(d.deposits) ||
+              !Array.isArray(d.expenses) || !Array.isArray(d.meals)) throw new Error("নিরাপত্তা কপি সঠিক নয়");
+          if (!confirm("রিস্টোরের আগে রাখা নিরাপত্তা কপির তথ্য ফিরিয়ে আনবেন?")) return;
+          S.month=d.month || S.month; S.members=d.members; S.deposits=d.deposits;
+          S.expenses=d.expenses; S.meals=d.meals; S.preparerName=d.preparerName || "";
+          S.nextId=Number(d.nextId)||1; S.history=Array.isArray(d.history)?d.history:[];
+          logHistory("পুনরুদ্ধার","নিরাপত্তা কপি",null,{restoredAt:new Date().toISOString()},"রিস্টোরের আগের তথ্য ফেরত");
+          S.profileId=null; S.tab="home"; saveState(); render(); showToast("আগের তথ্য ফিরিয়ে আনা হয়েছে ✓");
+        } catch(e) { console.error(e); alert("নিরাপত্তা কপি পড়া যায়নি।"); }
+      }
       function exportCSV() {
         var rows = [["ধরন","তারিখ","সদস্য/বিবরণ","ক্যাটাগরি","পরিমাণ","মিল"]];
         S.members.forEach(function(m){ rows.push(["সদস্য","",m.name,m.phone||"", "", ""]); });
@@ -1113,6 +1128,7 @@
           '<p id="save-status" class="small pos" style="margin:0">✓ অটো-সেভ চালু</p>' +
           '<div class="row" style="flex-wrap:wrap"><button class="btn" type="button" onclick="backupData()">⬇️ ব্যাকআপ</button>' +
           '<label class="filebtn">⬆️ পুনরুদ্ধার<input type="file" accept="application/json,.json" class="hidden-file" onchange="restoreData(this)"></label>' +
+          '<button class="btn-ghost" type="button" onclick="restoreSafetySnapshot()">↩️ আগের তথ্য ফেরত</button>' +
           '<button class="btn-ghost" type="button" onclick="exportCSV()">📊 সারণি ফাইল</button>' +
           '<button class="btn-ghost" type="button" onclick="printReport()">🖨️ পিডিএফ / প্রিন্ট</button></div>' +
           '<p class="small dim" style="margin:0">পুনরুদ্ধার করলে বর্তমান হিসাব নির্বাচিত ব্যাকআপ ফাইলের তথ্য দিয়ে প্রতিস্থাপিত হবে। আগে বর্তমান হিসাবের ব্যাকআপ রাখুন।</p></details>';
