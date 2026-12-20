@@ -120,6 +120,9 @@
       .mt{ margin-top:.75rem; }
     
 
+      .settings-hero{border-radius:1.4rem;padding:1.1rem;background:linear-gradient(135deg,#075e50,#0b9876);color:#fff;box-shadow:0 12px 26px rgba(7,94,80,.16)}.settings-stat{display:flex;justify-content:space-between;gap:1rem;padding:.55rem 0;border-bottom:1px solid var(--border)}.reminder-alert{margin:0;padding:.7rem .85rem;border-radius:.8rem;background:#fff4d6;color:#855400;font-weight:600}
+      html[data-theme="dark"] body{--bg:#0b1713;--surface:#14241d;--text:#edf7f1;--dim:#a4b8ad;--border:#294237;--accent:#34b996;--on-accent:#06271e;--green:#4adea5;--red:#fb7185;--hero:#075e50;background:radial-gradient(ellipse at top,#17352a 0%,var(--bg) 58%)}html[data-theme="dark"] .input{background:#102019;color:var(--text)}html[data-theme="dark"] nav.tabs{background:rgba(20,36,29,.96)}
+      html[data-theme="light"] body{--bg:#f3f7f5;--surface:#fff;--text:#152b24;--dim:#61746c;--border:#dce8e1;--accent:#087e68;--on-accent:#fff;--green:#0f966c;--red:#d9485f;--hero:#075e50;background:radial-gradient(ellipse at top,#e5f5ed 0%,var(--bg) 55%)}html[data-theme="light"] .input{background:#fbfdfc}
       /* উন্নত নকশা */
       :root{--bg:#f3f7f5;--surface:#fff;--text:#152b24;--dim:#61746c;--border:#dce8e1;--accent:#087e68;--on-accent:#fff;--green:#0f966c;--red:#d9485f;--hero:#075e50}
       body{background:radial-gradient(ellipse at top,#e5f5ed 0%,var(--bg) 55%);letter-spacing:.005em}
@@ -147,7 +150,7 @@
       <header>
         <button class="monthbtn" aria-label="আগের মাস" onclick="shiftMonthUI(-1)">‹</button>
         <div>
-          <h1><img src="./icons/mess-logo.svg" alt="" style="width:2rem;height:2rem;vertical-align:middle"> মেস ম্যানেজার</h1>
+          <h1><img src="./icons/mess-logo.svg" alt="" style="width:2.25rem;height:2.25rem;vertical-align:middle;border-radius:.65rem;margin-right:.25rem"> <span id="brand-title">মেস ম্যানেজার</span></h1>
           <p class="month" id="month-label"></p>
         </div>
         <button class="monthbtn" aria-label="পরের মাস" onclick="shiftMonthUI(1)">›</button>
@@ -183,7 +186,7 @@
         profileId: null,
         members: [], deposits: [], expenses: [], meals: [],
         preparerName: "",
-        nextId: 1, history: []
+        nextId: 1, history: [], settings: { theme:"system", messName:"মেস ম্যানেজার", monthStartDay:1, backupReminderDays:7, lastBackupAt:null }
       };
       var ui = {
         editingExpenseId: null, editingMemberId: null, confirmDeleteId: null,
@@ -328,7 +331,7 @@
           var payload = {
             version: 1, savedAt: new Date().toISOString(),
             state: { month:S.month, members:S.members, deposits:S.deposits,
-              expenses:S.expenses, meals:S.meals, preparerName:S.preparerName, nextId:S.nextId, history:S.history }
+              expenses:S.expenses, meals:S.meals, preparerName:S.preparerName, nextId:S.nextId, history:S.history, settings:S.settings }
           };
           localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
         } catch (e) {
@@ -351,6 +354,7 @@
           S.preparerName = d.preparerName || "";
           S.nextId = Number(d.nextId) || 1;
           S.history = Array.isArray(d.history) ? d.history : [];
+          S.settings = Object.assign({ theme:"system", messName:"মেস ম্যানেজার", monthStartDay:1, backupReminderDays:7, lastBackupAt:null }, d.settings || {});
         } catch(e) { console.error("Saved data could not be loaded", e); }
       }
       function backupData() {
@@ -393,7 +397,7 @@
             localStorage.setItem(STORAGE_KEY + "-before-restore", JSON.stringify(safety));
             S.month=d.month || S.month; S.members=d.members; S.deposits=d.deposits;
             S.expenses=d.expenses; S.meals=d.meals; S.preparerName=d.preparerName || "";
-            S.nextId=Number(d.nextId)||1; S.history=Array.isArray(d.history)?d.history:[];
+            S.nextId=Number(d.nextId)||1; S.history=Array.isArray(d.history)?d.history:[]; S.settings=Object.assign({},S.settings,d.settings||{});
             logHistory("পুনরুদ্ধার","ব্যাকআপ",null,{exportedAt:payload.exportedAt || null},"ব্যাকআপ থেকে তথ্য পুনরুদ্ধার");
             S.profileId=null; S.tab="home"; saveState(); render(); showToast("তথ্য পুনরুদ্ধার হয়েছে ✓");
           } catch(e) { console.error(e); alert("ব্যাকআপটি সঠিক নয় বা পড়া যাচ্ছে না। " + (e.message || "")); }
@@ -410,7 +414,7 @@
           if (!confirm("রিস্টোরের আগে রাখা নিরাপত্তা কপির তথ্য ফিরিয়ে আনবেন?")) return;
           S.month=d.month || S.month; S.members=d.members; S.deposits=d.deposits;
           S.expenses=d.expenses; S.meals=d.meals; S.preparerName=d.preparerName || "";
-          S.nextId=Number(d.nextId)||1; S.history=Array.isArray(d.history)?d.history:[];
+          S.nextId=Number(d.nextId)||1; S.history=Array.isArray(d.history)?d.history:[]; S.settings=Object.assign({},S.settings,d.settings||{});
           logHistory("পুনরুদ্ধার","নিরাপত্তা কপি",null,{restoredAt:new Date().toISOString()},"রিস্টোরের আগের তথ্য ফেরত");
           S.profileId=null; S.tab="home"; saveState(); render(); showToast("আগের তথ্য ফিরিয়ে আনা হয়েছে ✓");
         } catch(e) { console.error(e); alert("নিরাপত্তা কপি পড়া যায়নি।"); }
@@ -428,8 +432,8 @@
       function printReport() { window.print(); }
 
       function render() {
-        saveState();
-        $("month-label").textContent = monthLabel(S.month);
+        applyTheme(); saveState(); document.title = (S.settings.messName || "মেস ম্যানেজার") + " · হিসাব";
+        $("month-label").textContent = monthLabel(S.month); var brand=$("brand-title"); if(brand) brand.textContent=S.settings.messName||"মেস ম্যানেজার";
         $("tabs").innerHTML = TABS.map(function (t) {
           var cur = S.tab === t.id && S.profileId == null;
           return '<button aria-label="' + t.label + '"' + (cur ? ' aria-current="page"' : "") +
@@ -922,45 +926,21 @@
       }
 
       function settingsHtml() {
-        return '<div class="stack">' +
-          '<section class="card stack-sm"><h2 class="sec">⚙️ অ্যাপ সেটিংস</h2>' +
-          '<p class="small dim">অ্যাপের তথ্য, ব্যাকআপ ও কার্যক্রমের ইতিহাস এখান থেকে পরিচালনা করুন।</p>' +
-          '<div class="row" style="justify-content:space-between"><span><strong>স্বয়ংক্রিয় সংরক্ষণ</strong><span class="small dim" style="display:block">পরিবর্তনগুলো এই ফোনে নিজে থেকেই সেভ হয়</span></span><span class="pos bold">চালু ✓</span></div>' +
-          '<button class="btn-ghost" type="button" onclick="goTab(&quot;history&quot;)">🕘 সম্পাদনা ও মুছে ফেলার ইতিহাস</button></section>' +
-          '<section class="card stack-sm"><h2 class="sec">💾 ব্যাকআপ ও পুনরুদ্ধার</h2>' +
-          '<p class="small dim">ব্যাকআপ ফোনের Documents/Mess Manager ফোল্ডারে সরাসরি সংরক্ষণ করতে পারবেন অথবা অন্যত্র শেয়ার করতে পারবেন।</p>' +
-          '<button class="btn" type="button" onclick="saveBackupToDevice()">📥 ফোনে ব্যাকআপ সংরক্ষণ</button>' +
-          '<button class="btn-ghost" type="button" onclick="backupData()">↗️ ব্যাকআপ শেয়ার করুন</button>' +
-          '<label class="filebtn">⬆️ ব্যাকআপ থেকে পুনরুদ্ধার<input type="file" accept="application/json,.json" class="hidden-file" onchange="restoreData(this)"></label>' +
-          '<button class="btn-ghost" type="button" onclick="restoreSafetySnapshot()">↩️ রিস্টোরের আগের তথ্য ফেরত</button>' +
-          '<p class="small dim">পুনরুদ্ধার করলে বর্তমান হিসাব প্রতিস্থাপিত হবে। রিস্টোরের আগে নিরাপত্তা কপি রাখা হয়।</p></section>' +
-          '<section class="card stack-sm"><h2 class="sec">📤 তথ্য রপ্তানি</h2>' +
-          '<button class="btn-ghost" type="button" onclick="exportCSV()">📊 সারণি ফাইল তৈরি</button>' +
-          '<button class="btn-ghost" type="button" onclick="printReport()">🖨️ পিডিএফ / প্রিন্ট</button></section>' +
-          '<section class="card stack-sm"><h2 class="sec">ℹ️ অ্যাপ সম্পর্কে</h2><p class="small dim">অ্যাডভান্সড মেস ম্যানেজার · বাংলা সংস্করণ</p></section>' +
-          '</div>';
+        var st=S.settings,bytes=0;try{bytes=new Blob([localStorage.getItem(STORAGE_KEY)||""]).size;}catch(e){}
+        var last=st.lastBackupAt?new Date(st.lastBackupAt).toLocaleString("bn-BD"):"এখনো ব্যাকআপ নেওয়া হয়নি";
+        var due=st.lastBackupAt&&(Date.now()-new Date(st.lastBackupAt).getTime())>st.backupReminderDays*86400000;
+        return '<div class="stack"><section class="settings-hero"><div class="row"><img src="./icons/mess-logo.svg" style="width:3.5rem;height:3.5rem;border-radius:1rem"><div class="grow"><h2 style="margin:0;font-size:1.25rem">'+esc(st.messName)+'</h2><p class="small" style="opacity:.8;margin:0">আপনার মেসের হিসাব, এক জায়গায়</p></div></div></section>'+
+        '<section class="card stack-sm"><h2 class="sec">🎨 চেহারা ও থিম</h2><label class="f" for="pref-theme">অ্যাপের থিম</label><select id="pref-theme" class="input" onchange="updateSetting(\'theme\',this.value)"><option value="system"'+(st.theme==="system"?" selected":"")+'>ফোনের থিম অনুযায়ী</option><option value="light"'+(st.theme==="light"?" selected":"")+'>লাইট থিম</option><option value="dark"'+(st.theme==="dark"?" selected":"")+'>ডার্ক থিম</option></select></section>'+
+        '<section class="card stack-sm"><h2 class="sec">🏠 মেসের পরিচিতি</h2><label class="f" for="pref-mess-name">মেসের নাম</label><input id="pref-mess-name" class="input" maxlength="50" value="'+esc(st.messName)+'" placeholder="যেমন: বন্ধন মেস"><button class="btn" onclick="saveMessName()">নাম সংরক্ষণ করুন</button><label class="f" for="pref-month-start">হিসাবের মাস শুরুর দিন</label><select id="pref-month-start" class="input" onchange="updateSetting(\'monthStartDay\',Number(this.value))">'+[1,5,10,15,20,25].map(n=>'<option value="'+n+'"'+(Number(st.monthStartDay)===n?' selected':'')+'>প্রতি মাসের '+bn(n)+' তারিখ</option>').join("")+'</select><p class="small dim">সেটিংটি সংরক্ষিত থাকবে; পুরোনো মাসের হিসাব অপরিবর্তিত থাকবে।</p></section>'+
+        '<section class="card stack-sm"><h2 class="sec">🔔 ব্যাকআপ রিমাইন্ডার</h2><label class="f" for="pref-reminder">কত দিন পর মনে করিয়ে দেবে?</label><select id="pref-reminder" class="input" onchange="updateSetting(\'backupReminderDays\',Number(this.value))">'+[1,3,7,14,30].map(n=>'<option value="'+n+'"'+(Number(st.backupReminderDays)===n?' selected':'')+'>'+bn(n)+' দিন পর</option>').join("")+'</select><p class="small dim">শেষ ব্যাকআপ: '+esc(last)+'</p>'+(due?'<p class="reminder-alert">⚠️ ব্যাকআপ নেওয়ার সময় হয়েছে। এখনই ব্যাকআপ নিন।</p>':'')+'<button class="btn-ghost" onclick="saveBackupToDevice()">এখনই ব্যাকআপ নিন</button></section>'+
+        '<section class="card stack-sm"><h2 class="sec">💾 ব্যাকআপ ও পুনরুদ্ধার</h2><button class="btn" onclick="saveBackupToDevice()">📥 ফোনে ব্যাকআপ সংরক্ষণ</button><button class="btn-ghost" onclick="backupData()">↗️ ব্যাকআপ শেয়ার করুন</button><label class="filebtn">⬆️ ব্যাকআপ থেকে পুনরুদ্ধার<input type="file" accept="application/json,.json" class="hidden-file" onchange="restoreData(this)"></label><button class="btn-ghost" onclick="restoreSafetySnapshot()">↩️ রিস্টোরের আগের তথ্য ফেরত</button></section>'+
+        '<section class="card stack-sm"><h2 class="sec">📚 ইতিহাস ও তথ্য</h2><button class="btn-ghost" onclick="goTab(&quot;history&quot;)">🕘 সম্পাদনা ও মুছে ফেলার ইতিহাস</button><button class="btn-ghost" onclick="exportCSV()">📊 সারণি ফাইল তৈরি</button><button class="btn-ghost" onclick="printReport()">🖨️ পিডিএফ / প্রিন্ট</button></section>'+
+        '<section class="card stack-sm"><h2 class="sec">📱 ডেটা ও স্টোরেজ</h2><div class="settings-stat"><span>এই ডিভাইসে সংরক্ষিত ডেটা</span><strong>'+(bytes/1024).toFixed(1)+' KB</strong></div><div class="settings-stat"><span>সদস্য</span><strong>'+bn(S.members.length)+' জন</strong></div><div class="settings-stat"><span>ইতিহাস</span><strong>'+bn((S.history||[]).length)+'টি</strong></div><p class="small dim">ডেটা এই ডিভাইসের অ্যাপ স্টোরেজে থাকে। অ্যাপের ডেটা মুছে ফেললে ব্যাকআপ ছাড়া তথ্য ফেরত পাওয়া যাবে না।</p></section>'+
+        '<section class="card stack-sm"><h2 class="sec">ℹ️ অ্যাপ সম্পর্কে</h2><p class="small dim">অ্যাডভান্সড মেস ম্যানেজার · বাংলা সংস্করণ · সংস্করণ ২.০</p></section></div>';
       }
-      function saveBackupToDevice() {
-        saveState();
-        var payload = { app:"Mess Manager", version:1, exportedAt:new Date().toISOString(),
-          state:{ month:S.month, members:S.members, deposits:S.deposits, expenses:S.expenses,
-            meals:S.meals, preparerName:S.preparerName, nextId:S.nextId, history:S.history || [] } };
-        var blob = new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8"});
-        var filename = "mess-backup-" + todayStr() + ".json";
-        if (window.MessNativeShare && window.Capacitor && window.Capacitor.isNativePlatform() &&
-            window.MessNativeShare.saveBackupToDevice) {
-          window.MessNativeShare.saveBackupToDevice(blob,filename).then(function() {
-            showToast("ফোনের Documents/Mess Manager ফোল্ডারে ব্যাকআপ সেভ হয়েছে ✓");
-          }).catch(function(e) {
-            console.error("Direct backup save failed:",e);
-            showToast("ফোনে সরাসরি সেভ হয়নি। ‘ব্যাকআপ শেয়ার করুন’ ব্যবহার করুন।");
-          });
-        } else {
-          downloadBlob(blob,filename);
-          showToast("ব্যাকআপ ডাউনলোড শুরু হয়েছে ✓");
-        }
-      }
-
+      function applyTheme(){var mode=(S.settings&&S.settings.theme)||"system";document.documentElement.setAttribute("data-theme",mode);document.documentElement.style.colorScheme=mode==="system"?"light dark":mode;}
+      function updateSetting(key,value){S.settings[key]=value;saveState();applyTheme();if(key==="theme")render();else showToast("সেটিংস সংরক্ষণ হয়েছে ✓");}
+      function saveMessName(){var value=$("pref-mess-name").value.trim();if(!value){showToast("মেসের নাম লিখুন");return;}S.settings.messName=value;saveState();render();showToast("মেসের নাম সংরক্ষণ হয়েছে ✓");}
       function historyHtml() {
         var rows = S.history || [];
         var html = '<div class="stack"><section class="card stack-sm"><h2 class="sec">🕘 কার্যক্রমের ইতিহাস</h2>' +
