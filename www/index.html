@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="data:," />
     <link rel="manifest" href="./manifest.webmanifest"><meta name="theme-color" content="#14532d">
-    <title>মেস ম্যানেজার</title>
+    <title> ম্যানেজার</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -137,22 +137,6 @@
         </div>
         <button class="monthbtn" aria-label="পরের মাস" onclick="shiftMonthUI(1)">›</button>
       </header>
-      <div class="notice-bar" role="note">
-        ℹ️ <strong>ডেটা সুরক্ষা:</strong> হিসাব এই ফোনে স্বয়ংক্রিয়ভাবে সেভ হবে। ফোনের App Data/Browser Data মুছে ফেললে ডেটা হারাতে পারেন—তাই নিয়মিত Backup রাখুন।
-      </div>
-
-      <section class="card stack-sm" style="margin:0 0 1rem">
-        <div class="row" style="justify-content:space-between;flex-wrap:wrap">
-          <strong>💾 ডেটা সুরক্ষা</strong><span id="save-status" class="small pos">✓ মোবাইলে সেভ হবে</span>
-        </div>
-        <p class="small dim" style="margin:0">হিসাব পরিবর্তনের সঙ্গে সঙ্গে এই ফোনের ব্রাউজার/অ্যাপ স্টোরেজে সেভ হবে। নিরাপত্তার জন্য নিয়মিত Backup রাখুন।</p>
-        <div class="row" style="flex-wrap:wrap">
-          <button class="btn" type="button" onclick="backupData()">⬇️ Backup</button>
-          <label class="filebtn">⬆️ Restore<input type="file" accept="application/json,.json" class="hidden-file" onchange="restoreData(this)"></label>
-          <button class="btn-ghost" type="button" onclick="exportCSV()">📊 Excel/CSV</button>
-          <button class="btn-ghost" type="button" onclick="printReport()">🖨️ PDF / Print</button>
-        </div>
-      </section>
 
       <div id="app"></div>
       <footer>Developed by- <a href="https://facebook.com/sh4mim.official" target="_blank" rel="noreferrer">সাঈদ হাসান</a></footer>
@@ -324,11 +308,9 @@
               expenses:S.expenses, meals:S.meals, preparerName:S.preparerName, nextId:S.nextId }
           };
           localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-          var status = document.getElementById("save-status");
-          if (status) status.textContent = "✓ মোবাইলে সেভ হয়েছে";
         } catch (e) {
           var status = document.getElementById("save-status");
-          if (status) status.textContent = "⚠️ স্টোরেজ পূর্ণ—Backup নিন";
+          if (status) status.textContent = "⚠️ সেভ হয়নি—Backup নিন";
           console.error("Save failed", e);
         }
       }
@@ -1037,6 +1019,14 @@
               return "<li>" + dateLabel(d.date) + ": " + num(d.count) + "</li>";
             }).join("") + "</ul></section>";
         }
+        html += '<details class="card stack-sm"><summary style="font-weight:700;cursor:pointer">💾 ডেটা সুরক্ষা ও Backup</summary>' +
+          '<p class="small dim" style="margin:.5rem 0 0">মেসের সব সদস্য, মিল, জমা ও খরচের তথ্য এই ফোনে অটো-সেভ হয়। ফোনের App Data মুছে গেলে তথ্য হারাতে পারেন—তাই নিয়মিত Backup রাখুন।</p>' +
+          '<p id="save-status" class="small pos" style="margin:0">✓ অটো-সেভ চালু</p>' +
+          '<div class="row" style="flex-wrap:wrap"><button class="btn" type="button" onclick="backupData()">⬇️ Backup</button>' +
+          '<label class="filebtn">⬆️ Restore<input type="file" accept="application/json,.json" class="hidden-file" onchange="restoreData(this)"></label>' +
+          '<button class="btn-ghost" type="button" onclick="exportCSV()">📊 Excel/CSV</button>' +
+          '<button class="btn-ghost" type="button" onclick="printReport()">🖨️ PDF / Print</button></div>' +
+          '<p class="small dim" style="margin:0">Restore করলে বর্তমান হিসাব Backup ফাইলের তথ্য দিয়ে প্রতিস্থাপিত হবে।</p></details>';
         html += "</div>";
         return html;
       }
