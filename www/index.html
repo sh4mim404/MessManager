@@ -366,6 +366,7 @@
         var filename = "মেস-ব্যাকআপ-"+todayStr()+".json";
         if (window.MessNativeShare && window.Capacitor && window.Capacitor.isNativePlatform()) {
           window.MessNativeShare.saveBackup(blob, filename).then(function () {
+            S.settings.lastBackupAt=new Date().toISOString(); saveState();
             showToast("ব্যাকআপ প্রস্তুত — শেয়ার মেনু থেকে Files বা Drive-এ সংরক্ষণ করুন ✓");
           }).catch(function (e) { console.error(e); downloadBlob(blob, filename); showToast("শেয়ার খোলা যায়নি; ডাউনলোডের চেষ্টা করা হয়েছে"); });
         } else { downloadBlob(blob, filename); showToast("ব্যাকআপ ফাইল তৈরি হয়েছে ✓"); }
@@ -941,7 +942,20 @@
       function applyTheme(){var mode=(S.settings&&S.settings.theme)||"system";document.documentElement.setAttribute("data-theme",mode);document.documentElement.style.colorScheme=mode==="system"?"light dark":mode;}
       function updateSetting(key,value){S.settings[key]=value;saveState();applyTheme();if(key==="theme")render();else showToast("সেটিংস সংরক্ষণ হয়েছে ✓");}
       function saveMessName(){var value=$("pref-mess-name").value.trim();if(!value){showToast("মেসের নাম লিখুন");return;}S.settings.messName=value;saveState();render();showToast("মেসের নাম সংরক্ষণ হয়েছে ✓");}
-      function historyHtml() {
+            function saveBackupToDevice() {
+        saveState();
+        var payload={app:"Mess Manager",version:2,exportedAt:new Date().toISOString(),state:{
+          month:S.month,members:S.members,deposits:S.deposits,expenses:S.expenses,meals:S.meals,
+          preparerName:S.preparerName,nextId:S.nextId,history:S.history||[],settings:S.settings}};
+        var blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8"});
+        var filename="mess-backup-"+todayStr()+".json";
+        function success(){S.settings.lastBackupAt=new Date().toISOString();saveState();showToast("ফোনে ব্যাকআপ সংরক্ষিত হয়েছে ✓");}
+        if(window.MessNativeShare&&window.Capacitor&&window.Capacitor.isNativePlatform()&&window.MessNativeShare.saveBackupToDevice){
+          window.MessNativeShare.saveBackupToDevice(blob,filename).then(success).catch(function(e){console.error(e);showToast("ফোনে সেভ হয়নি—ব্যাকআপ শেয়ার করুন ব্যবহার করুন");});
+        }else{downloadBlob(blob,filename);success();}
+      }
+
+function historyHtml() {
         var rows = S.history || [];
         var html = '<div class="stack"><section class="card stack-sm"><h2 class="sec">🕘 কার্যক্রমের ইতিহাস</h2>' +
           '<p class="small dim">সদস্য, মিল, জমা ও খরচের যোগ, সম্পাদনা এবং মুছে ফেলার সময়সহ রেকর্ড। সর্বশেষ ৫০০টি কার্যক্রম রাখা হয়।</p>' +
