@@ -31,6 +31,11 @@ async function shareStatement(blob, filename, text) {
   });
 }
 
-window.MessNativeShare = { shareStatement, saveBackup };
+window.MessNativeShare = { shareStatement, saveBackup, saveBackupToDevice };
 
 async function saveBackup(blob, filename) { const data = await blobToBase64(blob); const saved = await Filesystem.writeFile({path: filename, data, directory: Directory.Cache, recursive: true}); return Share.share({title: "মেস ম্যানেজার ব্যাকআপ", text: "এই JSON ফাইলটি নিরাপদ স্থানে সংরক্ষণ করুন।", files: [saved.uri], dialogTitle: "ব্যাকআপ সংরক্ষণ বা শেয়ার করুন"}); }
+
+async function saveBackupToDevice(blob, filename) {
+ const data = await blobToBase64(blob);
+ return Filesystem.writeFile({path: "Mess Manager/" + filename, data, directory: Directory.Documents, recursive: true});
+}
