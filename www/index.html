@@ -1,1 +1,1243 @@
+<!doctype html>
+<html lang="bn">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <link rel="manifest" href="./manifest.webmanifest"><meta name="theme-color" content="#14532d">
+    <title>মেস ম্যানেজার</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <style>
+      :root{
+        color-scheme:light dark;
+        --bg:#fffbeb; --surface:#ffffff; --text:#1a2e1d; --dim:#5b6b60;
+        --border:#e7e0c8; --accent:#14532d; --on-accent:#ffffff;
+        --green:#15803d; --red:#dc2626; --hero:#14532d;
+      }
+      @media (prefers-color-scheme:dark){
+        :root{ --bg:#0c1a10; --surface:#16261a; --text:#ecfdf5; --dim:#a7b8ab;
+          --border:#2a4231; --accent:#22c55e; --on-accent:#052e16; --green:#4ade80; --red:#f87171; --hero:#14532d; }
+      }
+      *{ box-sizing:border-box; }
+      body{ margin:0; background:var(--bg); color:var(--text);
+        font-family:"Hind Siliguri",system-ui,sans-serif; font-size:16px; line-height:1.5;
+        padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)); }
+      button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]){ min-height:2.5rem; font-family:inherit; }
+      button{ cursor:pointer; }
+      main{ max-width:48rem; margin:0 auto; padding:0 1rem 12rem; }
+      header{ display:flex; align-items:center; justify-content:space-between; padding:.5rem 0; }
+      header h1{ font-size:1.5rem; margin:0; }
+      header .month{ color:var(--dim); font-weight:500; margin:0; text-align:center; }
+      .monthbtn{ width:2.75rem; height:2.75rem; border-radius:999px; background:var(--surface);
+        border:1px solid var(--border); color:var(--text); font-size:1.25rem; }
+      .notice-bar{ background:var(--surface); border:1px solid var(--border); border-radius:1rem;
+        padding:.75rem 1rem; margin:.25rem 0 1rem; font-size:.95rem; }
+      .card{ background:var(--surface); border:1px solid var(--border); border-radius:1rem; padding:1rem; }
+      .card.editing{ border:2px solid var(--accent); }
+      .stack{ display:flex; flex-direction:column; gap:1rem; }
+      .stack-sm{ display:flex; flex-direction:column; gap:.5rem; }
+      h2.sec{ font-size:1.125rem; margin:.25rem 0 0; }
+      .input{ width:100%; border-radius:.75rem; border:1px solid var(--border); background:var(--bg);
+        padding:.5rem .75rem; font-size:1rem; color:var(--text); outline:none; }
+      .input:focus{ border-color:var(--accent); }
+      label.f{ display:block; font-weight:500; margin-bottom:.25rem; }
+      .btn{ border-radius:.75rem; background:var(--accent); color:var(--on-accent); border:0;
+        padding:.5rem 1rem; font-weight:600; font-size:1rem; }
+      .btn:disabled{ opacity:.5; }
+      .btn-ghost{ border-radius:.75rem; border:1px solid var(--border); background:transparent;
+        color:var(--text); padding:.5rem 1rem; font-weight:600; font-size:1rem; }
+      .grid2{ display:grid; grid-template-columns:1fr 1fr; gap:.75rem; }
+      .grid3{ display:grid; grid-template-columns:repeat(3,1fr); gap:.5rem; text-align:center; }
+      .dim{ color:var(--dim); } .small{ font-size:.875rem; } .bold{ font-weight:700; }
+      .err{ color:var(--red); font-weight:500; margin:0; }
+      .hero{ border-radius:1.5rem; background:var(--hero); color:#fff; padding:1rem; box-shadow:0 2px 10px rgba(0,0,0,.15); }
+      .hero .big{ font-size:2.25rem; font-weight:700; margin:.25rem 0; }
+      .hero .cell{ border-radius:1rem; background:rgba(255,255,255,.1); padding:.5rem .25rem; }
+      .hero .cell .l{ font-size:.75rem; opacity:.8; }
+      .hero .cell .v{ font-weight:700; }
+      .avatar{ width:2.75rem; height:2.75rem; border-radius:999px; object-fit:cover; flex-shrink:0;
+        display:inline-flex; align-items:center; justify-content:center; background:var(--hero);
+        color:#fff; font-weight:700; font-size:1.125rem; }
+      .avatar.lg{ width:4rem; height:4rem; font-size:1.875rem; background:rgba(255,255,255,.15); }
+      .avatar.md{ width:3.5rem; height:3.5rem; font-size:1.25rem; }
+      .row{ display:flex; align-items:center; gap:.75rem; }
+      .grow{ flex:1; min-width:0; }
+      .truncate{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      .member-btn{ display:flex; width:100%; align-items:center; gap:.75rem; text-align:left;
+        background:none; border:0; color:var(--text); padding:0; font-size:1rem; }
+      .pos{ color:var(--green); } .neg{ color:var(--red); }
+      .iconbtn{ background:none; border:0; font-size:1.25rem; padding:.25rem .5rem; color:var(--text); min-width:2.25rem; }
+      .stepbtn{ width:2.75rem; height:2.75rem; border-radius:999px; font-size:1.5rem; flex-shrink:0; }
+      .stepbtn.minus{ border:1px solid var(--border); background:transparent; color:var(--text); }
+      .stepbtn.plus{ border:0; background:var(--accent); color:var(--on-accent); }
+      .stepbtn:disabled{ opacity:.4; }
+      .meal-input{ width:4rem; border-radius:.75rem; border:1px solid var(--border); background:var(--bg);
+        color:var(--text); padding:.25rem; text-align:center; font-size:1.25rem; font-weight:700; }
+      .check{ display:flex; align-items:center; gap:.5rem; font-weight:500; min-height:2.5rem; }
+      .check input{ width:1.25rem; height:1.25rem; }
+      .empty{ text-align:center; color:var(--dim); padding:2rem 1rem; }
+      .welcome{ text-align:center; padding:2.5rem 1rem; }
+      .welcome .emo{ font-size:3rem; margin-bottom:.75rem; }
+      footer{ padding-top:2rem; text-align:center; font-size:.875rem; font-weight:500; color:var(--dim); }
+      footer a{ font-weight:600; color:var(--accent); text-underline-offset:2px; padding:.5rem 0; display:inline-block; }
+      nav.tabs{ position:fixed; bottom:0; left:0; right:0; z-index:10; background:var(--surface);
+        border-top:1px solid var(--border);
+        padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)); }
+      nav.tabs .inner{ max-width:48rem; margin:0 auto; display:grid; grid-template-columns:repeat(5,1fr); }
+      nav.tabs button{ display:flex; flex-direction:column; align-items:center; gap:0; padding:.5rem 0;
+        background:none; border:0; font-size:.875rem; font-weight:600; color:var(--dim); }
+      nav.tabs button[aria-current="page"]{ color:var(--accent); }
+      nav.tabs .ic{ font-size:1.25rem; line-height:1.2; }
+      .toast{ position:fixed; left:1rem; right:1rem; z-index:20; margin:0 auto; max-width:28rem;
+        bottom:calc(6rem + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+        display:flex; align-items:center; gap:.5rem; border-radius:1rem; background:#14532d; color:#fff;
+        padding:.75rem 1rem; box-shadow:0 8px 24px rgba(0,0,0,.3); }
+      .toast p{ flex:1; text-align:center; font-weight:600; margin:0; }
+      .toast button{ background:none; border:0; color:#fff; font-size:1.25rem; padding:.25rem .5rem; }
+      details.box{ border:1px solid var(--border); border-radius:.75rem; padding:.5rem .75rem; }
+      details.box summary{ cursor:pointer; font-weight:600; display:flex; align-items:center; }
+      details.box pre{ white-space:pre-wrap; font-size:.875rem; font-family:inherit; }
+      details.box img{ width:100%; border-radius:.75rem; border:1px solid var(--border); margin-top:.5rem; }
+      .pillbtn{ cursor:pointer; border-radius:999px; background:rgba(255,255,255,.15); color:#fff;
+        padding:.5rem 1rem; font-weight:600; display:inline-flex; align-items:center; min-height:2.5rem; border:0; font-size:1rem; }
+      .filebtn{ cursor:pointer; border-radius:.75rem; border:1px solid var(--border); padding:.5rem 1rem;
+        font-weight:600; display:inline-flex; align-items:center; min-height:2.5rem; }
+      .hidden-file{ display:none; }
+      .confirm{ margin-top:.75rem; border-radius:.75rem; background:#fef2f2; padding:.75rem; }
+      @media (prefers-color-scheme:dark){ .confirm{ background:#450a0a; } }
+      .danger-btn{ border-radius:.75rem; background:#dc2626; color:#fff; border:0; padding:.5rem 1rem; font-weight:600; }
+      .backbtn{ background:none; border:0; font-weight:600; color:var(--accent); font-size:1rem; padding:.5rem 0; }
+      .monthrow{ width:100%; text-align:left; color:var(--text); font-size:1rem; }
+      .monthrow.current{ border:2px solid var(--accent); }
+      .chips{ display:flex; flex-wrap:wrap; gap:.5rem; list-style:none; margin:0; padding:0; }
+      .chips li{ border-radius:.75rem; background:var(--surface); border:1px solid var(--border);
+        padding:.25rem .75rem; font-size:.875rem; font-weight:500; }
+      ul.plain{ list-style:none; margin:0; padding:0; }
+      .center{ text-align:center; }
+      .mt{ margin-top:.75rem; }
+    
+      @media print {
+        nav.tabs, .monthbtn, .notice-bar, #toast-slot, .card button, .filebtn { display:none !important; }
+        body { background:#fff !important; color:#000 !important; }
+        main { max-width:none; padding:0; }
+        .card,.hero { break-inside:avoid; box-shadow:none; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <button class="monthbtn" aria-label="আগের মাস" onclick="shiftMonthUI(-1)">‹</button>
+        <div>
+          <h1>🍛 মেস ম্যানেজার</h1>
+          <p class="month" id="month-label"></p>
+        </div>
+        <button class="monthbtn" aria-label="পরের মাস" onclick="shiftMonthUI(1)">›</button>
+      </header>
+      <div class="notice-bar" role="note">
+        ℹ️ <strong>ডেটা সুরক্ষা:</strong> হিসাব এই ফোনে স্বয়ংক্রিয়ভাবে সেভ হবে। ফোনের App Data/Browser Data মুছে ফেললে ডেটা হারাতে পারেন—তাই নিয়মিত Backup রাখুন।
+      </div>
 
+      <section class="card stack-sm" style="margin:0 0 1rem">
+        <div class="row" style="justify-content:space-between;flex-wrap:wrap">
+          <strong>💾 ডেটা সুরক্ষা</strong><span id="save-status" class="small pos">✓ মোবাইলে সেভ হবে</span>
+        </div>
+        <p class="small dim" style="margin:0">হিসাব পরিবর্তনের সঙ্গে সঙ্গে এই ফোনের ব্রাউজার/অ্যাপ স্টোরেজে সেভ হবে। নিরাপত্তার জন্য নিয়মিত Backup রাখুন।</p>
+        <div class="row" style="flex-wrap:wrap">
+          <button class="btn" type="button" onclick="backupData()">⬇️ Backup</button>
+          <label class="filebtn">⬆️ Restore<input type="file" accept="application/json,.json" class="hidden-file" onchange="restoreData(this)"></label>
+          <button class="btn-ghost" type="button" onclick="exportCSV()">📊 Excel/CSV</button>
+          <button class="btn-ghost" type="button" onclick="printReport()">🖨️ PDF / Print</button>
+        </div>
+      </section>
+
+      <div id="app"></div>
+      <footer>Developed by- <a href="https://facebook.com/sh4mim.official" target="_blank" rel="noreferrer">সাঈদ হাসান</a></footer>
+    </main>
+    <div id="toast-slot"></div>
+    <nav class="tabs" aria-label="প্রধান মেনু"><div class="inner" id="tabs"></div></nav>
+
+    <script>
+      "use strict";
+      var CATEGORIES = ["বাজার", "বাসা ভাড়া", "গ্যাস বিল", "বিদ্যুৎ বিল", "অন্যান্য"];
+      var FIXED = { "বাসা ভাড়া": 1, "গ্যাস বিল": 1, "বিদ্যুৎ বিল": 1 };
+      var CREDIT = "Developed by- সাঈদ হাসান";
+      var CREDIT_URL = "https://facebook.com/sh4mim.official";
+      var MONTHS = ["জানুয়ারি","ফেব্রুয়ারি","মার্চ","এপ্রিল","মে","জুন","জুলাই","আগস্ট","সেপ্টেম্বর","অক্টোবর","নভেম্বর","ডিসেম্বর"];
+      var TABS = [
+        { id: "home", label: "হিসাব", icon: "🧾" },
+        { id: "meals", label: "মিল", icon: "🍛" },
+        { id: "expense", label: "খরচ", icon: "🛒" },
+        { id: "deposit", label: "জমা", icon: "💰" },
+        { id: "members", label: "সদস্য", icon: "👥" }
+      ];
+
+      /* সব ডেটা শুধু এই পেজের মেমোরিতে — রিলোডে মুছে যাবে */
+      var S = {
+        tab: "home",
+        month: todayStr().slice(0, 7),
+        profileId: null,
+        members: [], deposits: [], expenses: [], meals: [],
+        preparerName: "",
+        nextId: 1
+      };
+      var ui = {
+        editingExpenseId: null, editingMemberId: null, confirmDeleteId: null,
+        mealDate: null, newMemberPhoto: null, editMemberPhotoTouched: false,
+        formError: "", bulkError: ""
+      };
+      var toastTimer = null;
+      var preparedStatement = null; /* {key, file, url} */
+
+      function todayStr() {
+        var d = new Date();
+        return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+      }
+      function pad(n) { return String(n).padStart(2, "0"); }
+      function bn(n, digits) {
+        digits = digits || 0;
+        return n.toLocaleString("en-IN", { minimumFractionDigits: digits, maximumFractionDigits: digits })
+          .replace(/[0-9]/g, function (d) { return "০১২৩৪৫৬৭৮৯"[Number(d)]; });
+      }
+      function taka(n) {
+        var v = Math.round(Math.abs(n) * 100) / 100;
+        return (n < 0 && v > 0 ? "−" : "") + "৳" + bn(v, v % 1 ? 2 : 0);
+      }
+      function num(n) { return bn(n, n % 1 ? 1 : 0); }
+      function monthLabel(month) {
+        var p = month.split("-").map(Number);
+        return MONTHS[p[1] - 1] + " " + String(p[0]).replace(/[0-9]/g, function (d) { return "০১২৩৪৫৬৭৮৯"[Number(d)]; });
+      }
+      function dateLabel(date) {
+        var p = date.split("-").map(Number);
+        return bn(p[2]) + " " + MONTHS[p[1] - 1];
+      }
+      function esc(s) {
+        return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+      }
+      function r2(n) { return Math.round(n * 100) / 100; }
+      function $(id) { return document.getElementById(id); }
+      function memberById(id) { return S.members.find(function (m) { return m.id === id; }) || null; }
+
+      /* ---------- হিসাব ---------- */
+      function compute(month) {
+        var deps = S.deposits.filter(function (d) { return d.date.indexOf(month + "-") === 0; })
+          .slice().sort(function (a, b) { return b.date.localeCompare(a.date) || b.id - a.id; });
+        var exps = S.expenses.filter(function (e) { return e.date.indexOf(month + "-") === 0; })
+          .slice().sort(function (a, b) { return b.date.localeCompare(a.date) || b.id - a.id; });
+        var mls = S.meals.filter(function (m) { return m.date.indexOf(month + "-") === 0; });
+        var totalExpense = exps.reduce(function (s, e) { return s + e.amount; }, 0);
+        var memberPaid = exps.filter(function (e) { return e.paidBy != null; })
+          .reduce(function (s, e) { return s + e.amount; }, 0);
+        var totalDeposit = deps.reduce(function (s, d) { return s + d.amount; }, 0) + memberPaid;
+        var totalMeals = mls.reduce(function (s, m) { return s + m.count; }, 0);
+        var fixedTotal = exps.filter(function (e) { return FIXED[e.category]; })
+          .reduce(function (s, e) { return s + e.amount; }, 0);
+        var mealExpenseTotal = totalExpense - fixedTotal;
+        var mealRate = totalMeals > 0 ? mealExpenseTotal / totalMeals : 0;
+        var active = S.members.filter(function (m) { return m.active; });
+        var splitList = active.length > 0 ? active : S.members;
+        var splitIds = {};
+        splitList.forEach(function (m) { splitIds[m.id] = 1; });
+        var fixedSharePerMember = splitList.length > 0 ? fixedTotal / splitList.length : 0;
+        var members = S.members.map(function (m) {
+          var expensePaid = exps.filter(function (e) { return e.paidBy === m.id; })
+            .reduce(function (s, e) { return s + e.amount; }, 0);
+          var depositCash = deps.filter(function (d) { return d.memberId === m.id; })
+            .reduce(function (s, d) { return s + d.amount; }, 0);
+          var deposit = depositCash + expensePaid;
+          var meals = mls.filter(function (x) { return x.memberId === m.id; })
+            .reduce(function (s, x) { return s + x.count; }, 0);
+          var mealCost = meals * mealRate;
+          var fixedShare = splitIds[m.id] ? fixedSharePerMember : 0;
+          return {
+            id: m.id, name: m.name, phone: m.phone, photo: m.photo, active: m.active,
+            deposit: r2(deposit), depositCash: r2(depositCash), expensePaid: r2(expensePaid),
+            meals: meals, mealCost: r2(mealCost), fixedShare: r2(fixedShare),
+            balance: r2(deposit - mealCost - fixedShare)
+          };
+        });
+        return {
+          members: members, deposits: deps, expenses: exps, meals: mls,
+          totalDeposit: r2(totalDeposit), totalExpense: r2(totalExpense), totalMeals: totalMeals,
+          mealRate: mealRate, cashInHand: r2(totalDeposit - totalExpense),
+          fixedTotal: r2(fixedTotal), mealExpenseTotal: r2(mealExpenseTotal),
+          fixedSharePerMember: r2(fixedSharePerMember), splitCount: splitList.length
+        };
+      }
+
+      function profileData(memberId, month) {
+        var data = compute(month);
+        var me = data.members.find(function (m) { return m.id === memberId; }) || null;
+        var monthSet = {};
+        monthSet[month] = 1;
+        S.deposits.forEach(function (d) { if (d.memberId === memberId) monthSet[d.date.slice(0, 7)] = 1; });
+        S.expenses.forEach(function (e) { if (e.paidBy === memberId) monthSet[e.date.slice(0, 7)] = 1; });
+        S.meals.forEach(function (m) { if (m.memberId === memberId) monthSet[m.date.slice(0, 7)] = 1; });
+        var months = Object.keys(monthSet).sort().reverse().map(function (mo) {
+          var d = compute(mo);
+          var mm = d.members.find(function (x) { return x.id === memberId; });
+          return { month: mo, meals: mm.meals, deposit: mm.deposit, expensePaid: mm.expensePaid,
+            mealCost: mm.mealCost, fixedShare: mm.fixedShare, balance: mm.balance };
+        });
+        return {
+          member: me, month: month, mealRate: data.mealRate,
+          deposits: data.deposits.filter(function (d) { return d.memberId === memberId; }),
+          expensesPaid: data.expenses.filter(function (e) { return e.paidBy === memberId; }),
+          dailyMeals: data.meals.filter(function (m) { return m.memberId === memberId; })
+            .slice().sort(function (a, b) { return a.date.localeCompare(b.date); }),
+          months: months
+        };
+      }
+
+      /* ---------- টোস্ট ---------- */
+      function showToast(text) {
+        $("toast-slot").innerHTML =
+          '<div class="toast" role="status"><p>' + esc(text) + '</p>' +
+          '<button aria-label="নোটিফিকেশন বন্ধ করুন" onclick="hideToast()">✕</button></div>';
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(hideToast, 3500);
+      }
+      function hideToast() { $("toast-slot").innerHTML = ""; clearTimeout(toastTimer); }
+
+      /* ---------- সাধারণ অংশ ---------- */
+      function avatarHtml(m, cls) {
+        if (m.photo) return '<img class="avatar ' + (cls || "") + '" src="' + m.photo + '" alt="' + esc(m.name) + '-এর ছবি" />';
+        return '<span class="avatar ' + (cls || "") + '" aria-hidden="true">' + esc(m.name.slice(0, 1)) + "</span>";
+      }
+      function emptyHtml(text) { return '<p class="card empty">' + esc(text) + "</p>"; }
+      function defaultDate() { return todayStr().indexOf(S.month) === 0 ? todayStr() : S.month + "-01"; }
+
+
+      /* ---------- স্থায়ী ডেটা সংরক্ষণ ---------- */
+      var STORAGE_KEY = "mess-manager-data-v1";
+      function saveState() {
+        try {
+          var payload = {
+            version: 1, savedAt: new Date().toISOString(),
+            state: { month:S.month, members:S.members, deposits:S.deposits,
+              expenses:S.expenses, meals:S.meals, preparerName:S.preparerName, nextId:S.nextId }
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+          var status = document.getElementById("save-status");
+          if (status) status.textContent = "✓ মোবাইলে সেভ হয়েছে";
+        } catch (e) {
+          var status = document.getElementById("save-status");
+          if (status) status.textContent = "⚠️ স্টোরেজ পূর্ণ—Backup নিন";
+          console.error("Save failed", e);
+        }
+      }
+      function loadState() {
+        try {
+          var raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          var payload = JSON.parse(raw);
+          var d = payload && payload.state;
+          if (!d || !Array.isArray(d.members) || !Array.isArray(d.meals) ||
+              !Array.isArray(d.expenses) || !Array.isArray(d.deposits)) return;
+          S.month = d.month || S.month;
+          S.members = d.members; S.deposits = d.deposits;
+          S.expenses = d.expenses; S.meals = d.meals;
+          S.preparerName = d.preparerName || "";
+          S.nextId = Number(d.nextId) || 1;
+        } catch(e) { console.error("Saved data could not be loaded", e); }
+      }
+      function backupData() {
+        saveState();
+        var payload = { app:"Mess Manager", version:1, exportedAt:new Date().toISOString(),
+          state:{ month:S.month, members:S.members, deposits:S.deposits, expenses:S.expenses,
+            meals:S.meals, preparerName:S.preparerName, nextId:S.nextId } };
+        downloadBlob(new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8"}),
+          "mess-manager-backup-"+todayStr()+".json");
+        showToast("Backup ফাইল তৈরি হয়েছে ✓");
+      }
+      function restoreData(input) {
+        var file = input.files && input.files[0]; input.value = "";
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function() {
+          try {
+            var payload = JSON.parse(reader.result);
+            var d = payload && payload.state;
+            if (!d || !Array.isArray(d.members) || !Array.isArray(d.deposits) ||
+                !Array.isArray(d.expenses) || !Array.isArray(d.meals)) throw new Error("invalid");
+            if (!confirm("বর্তমান হিসাবের বদলে Backup-এর ডেটা Restore করবেন?")) return;
+            S.month=d.month || S.month; S.members=d.members; S.deposits=d.deposits;
+            S.expenses=d.expenses; S.meals=d.meals; S.preparerName=d.preparerName || "";
+            S.nextId=Number(d.nextId)||1; S.profileId=null; S.tab="home";
+            saveState(); render(); showToast("ডেটা Restore হয়েছে ✓");
+          } catch(e) { alert("Backup ফাইলটি সঠিক নয় বা পড়া যাচ্ছে না।"); }
+        };
+        reader.readAsText(file);
+      }
+      function exportCSV() {
+        var rows = [["ধরন","তারিখ","সদস্য/বিবরণ","ক্যাটাগরি","পরিমাণ","মিল"]];
+        S.members.forEach(function(m){ rows.push(["সদস্য","",m.name,m.phone||"", "", ""]); });
+        S.meals.forEach(function(m){ var who=memberById(m.memberId); rows.push(["মিল",m.date,who?who.name:"", "", "",m.count]); });
+        S.deposits.forEach(function(d){ var who=memberById(d.memberId); rows.push(["জমা",d.date,who?who.name:"",d.note||"",d.amount,""]); });
+        S.expenses.forEach(function(e){ var who=e.paidBy!=null?memberById(e.paidBy):null; rows.push(["খরচ",e.date,e.title,e.category+" / "+(who?who.name:""),e.amount,""]); });
+        var csv="\\uFEFF"+rows.map(function(r){return r.map(function(v){return '"'+String(v==null?"":v).replace(/"/g,'""')+'"';}).join(",");}).join("\\r\\n");
+        downloadBlob(new Blob([csv],{type:"text/csv;charset=utf-8"}),"mess-manager-"+S.month+".csv");
+        showToast("Excel-এ খোলার CSV তৈরি হয়েছে ✓");
+      }
+      function printReport() { window.print(); }
+
+      function render() {
+        saveState();
+        $("month-label").textContent = monthLabel(S.month);
+        $("tabs").innerHTML = TABS.map(function (t) {
+          var cur = S.tab === t.id && S.profileId == null;
+          return '<button aria-label="' + t.label + '"' + (cur ? ' aria-current="page"' : "") +
+            ' onclick="goTab(\'' + t.id + '\')"><span class="ic">' + t.icon + "</span>" + t.label + "</button>";
+        }).join("");
+        var data = compute(S.month);
+        var html = "";
+        if (S.profileId != null) html = profileHtml(data);
+        else if (S.tab === "home") html = homeHtml(data);
+        else if (S.tab === "meals") html = mealsHtml(data);
+        else if (S.tab === "expense") html = expensesHtml(data);
+        else if (S.tab === "deposit") html = depositsHtml(data);
+        else if (S.tab === "members") html = membersHtml(data);
+        $("app").innerHTML = html;
+        if (S.profileId != null) prepareStatement();
+      }
+      function goTab(tab) { S.tab = tab; S.profileId = null; ui.formError = ""; ui.bulkError = ""; render(); }
+      function shiftMonthUI(delta) {
+        var p = S.month.split("-").map(Number);
+        var d = new Date(p[0], p[1] - 1 + delta, 1);
+        S.month = d.getFullYear() + "-" + pad(d.getMonth() + 1);
+        ui.mealDate = null; ui.editingExpenseId = null;
+        render();
+      }
+      function openProfile(id) { S.profileId = id; render(); window.scrollTo(0, 0); }
+      function closeProfile() { S.profileId = null; render(); }
+
+      /* ---------- হিসাব (হোম) ---------- */
+      function homeHtml(data) {
+        if (data.members.length === 0) {
+          return '<section class="card welcome"><p class="emo">🏠</p>' +
+            '<h2 style="font-size:1.25rem;margin:.5rem 0">স্বাগতম!</h2>' +
+            '<p class="dim" style="margin-bottom:1.25rem">শুরু করতে প্রথমে মেসের সদস্যদের যোগ করুন। তারপর জমা, বাজার খরচ আর প্রতিদিনের মিল তুললেই মিল রেট ও ব্যালেন্স নিজে নিজে হিসাব হয়ে যাবে।</p>' +
+            '<button class="btn" onclick="goTab(\'members\')">সদস্য যোগ করুন</button></section>';
+        }
+        var html = '<div class="stack"><section class="hero">' +
+          '<p style="opacity:.8;font-weight:500;margin:0">মিল রেট (প্রতি মিল)</p>' +
+          '<p class="big">' + (data.totalMeals > 0 ? taka(data.mealRate) : "—") + "</p>" +
+          '<p class="small" style="opacity:.8;margin:0">' +
+            (data.totalMeals > 0
+              ? "মিলের খরচ " + taka(data.mealExpenseTotal) + " ÷ মোট মিল " + num(data.totalMeals)
+              : "মিল ও খরচ তুললেই মিল রেট বের হবে") + "</p>";
+        if (data.fixedTotal > 0) {
+          html += '<p class="small" style="opacity:.9;margin:.25rem 0 0">🏠 ভাড়া-বিল মোট ' + taka(data.fixedTotal) +
+            " · জনপ্রতি " + taka(data.fixedSharePerMember) + " (" + bn(data.splitCount) + " জনে সমান ভাগ)</p>";
+        }
+        html += '<div class="grid3" style="margin-top:.75rem">' +
+          [["মোট জমা", taka(data.totalDeposit)], ["মোট খরচ", taka(data.totalExpense)], ["হাতে আছে", taka(data.cashInHand)]]
+            .map(function (x) { return '<div class="cell"><div class="l">' + x[0] + '</div><div class="v">' + x[1] + "</div></div>"; }).join("") +
+          "</div></section>";
+        html += '<h2 class="sec">সদস্যদের ব্যালেন্স</h2><ul class="plain stack-sm">';
+        data.members.forEach(function (m) {
+          html += '<li class="card" style="padding:.75rem' + (m.active ? "" : ";opacity:.6") + '">' +
+            '<button class="member-btn" aria-label="' + esc(m.name) + '-এর প্রোফাইল ও বিবরণী দেখুন" onclick="openProfile(' + m.id + ')">' +
+            avatarHtml(m) +
+            '<span class="grow"><span class="bold truncate" style="display:block">' + esc(m.name) + (m.active ? "" : " (নিষ্ক্রিয়)") + "</span>" +
+            '<span class="small dim" style="display:block">জমা ' + taka(m.deposit) +
+              (m.expensePaid > 0 ? " (নিজের খরচ " + taka(m.expensePaid) + ")" : "") +
+              " · মিল " + num(m.meals) + " · মিল খরচ " + taka(m.mealCost) +
+              (m.fixedShare > 0 ? " · ভাড়া-বিল " + taka(m.fixedShare) : "") + "</span></span>" +
+            '<span style="text-align:right;flex-shrink:0"><span class="bold ' + (m.balance < 0 ? "neg" : "pos") + '" style="display:block;font-size:1.125rem">' + taka(m.balance) + "</span>" +
+            '<span class="dim" style="display:block;font-size:.75rem">' +
+              (m.balance < 0 ? "দিতে হবে" : m.balance > 0 ? "ফেরত পাবেন" : "হিসাব মিলেছে") + " ›</span></span>" +
+            "</button></li>";
+        });
+        html += '</ul><p class="small dim center">ব্যালেন্স = জমা − মিল খরচ − ভাড়া-বিলের সমান ভাগ · সদস্যের নামে ট্যাপ করলে তার প্রোফাইল ও মাসের বিবরণী খুলবে</p></div>';
+        return html;
+      }
+
+      /* ---------- মিল ---------- */
+      function mealCountFor(data, memberId, date) {
+        var row = data.meals.find(function (m) { return m.memberId === memberId && m.date === date; });
+        return row ? row.count : 0;
+      }
+      function mealsHtml(data) {
+        if (data.members.length === 0) return emptyHtml("আগে সদস্য যোগ করুন, তারপর মিল তোলা যাবে।");
+        var date = ui.mealDate && ui.mealDate.indexOf(S.month) === 0 ? ui.mealDate : defaultDate();
+        ui.mealDate = date;
+        var active = data.members.filter(function (m) { return m.active; });
+        var dayTotal = active.reduce(function (s, m) { return s + mealCountFor(data, m.id, date); }, 0);
+        var html = '<div class="stack"><div class="card">' +
+          '<label class="f bold" for="meal-date">কোন দিনের মিল?</label>' +
+          '<input id="meal-date" type="date" class="input" value="' + date + '" min="' + S.month + '-01" max="' + S.month + '-31" onchange="setMealDate(this.value)" />' +
+          '<p class="dim" style="margin:.5rem 0 0">' + dateLabel(date) + ' — মোট মিল: <strong style="color:var(--text)">' + num(dayTotal) + "</strong></p></div>";
+        html += '<ul class="plain stack-sm">';
+        active.forEach(function (m) {
+          var c = mealCountFor(data, m.id, date);
+          html += '<li class="card row" style="gap:.5rem"><div class="grow">' +
+            '<p class="bold truncate" style="margin:0">' + esc(m.name) + '</p>' +
+            '<p class="small dim" style="margin:0">এ মাসে মোট ' + num(m.meals) + " মিল</p></div>" +
+            '<button class="stepbtn minus" aria-label="' + esc(m.name) + '-এর মিল কমান"' + (c <= 0 ? " disabled" : "") +
+              ' onclick="stepMeal(' + m.id + ',-0.5)">−</button>' +
+            '<input class="meal-input" aria-label="' + esc(m.name) + '-এর মিল ম্যানুয়ালি লিখুন" type="number" inputmode="decimal" step="0.5" placeholder="০" value="' + (c || "") +
+              '" onchange="manualMeal(' + m.id + ',this)" />' +
+            '<button class="stepbtn plus" aria-label="' + esc(m.name) + '-এর মিল বাড়ান"' + (c >= 10 ? " disabled" : "") +
+              ' onclick="stepMeal(' + m.id + ',0.5)">+</button></li>';
+        });
+        html += "</ul>";
+        html += '<p class="small dim center" style="margin:0">+ / − চাপলে আধা মিল করে বাড়বে-কমবে, অথবা মাঝের বাক্সে নিজে সংখ্যা লিখে বাইরে ট্যাপ করুন।</p>';
+        html += '<button class="btn" style="width:100%" onclick="fillDayMeals()">যাদের মিল ওঠেনি, সবার ৩ মিল বসান</button>';
+        var memberOptions = active.map(function (m) { return '<option value="' + m.id + '">' + esc(m.name) + "</option>"; }).join("");
+        var totalOptions = active.map(function (m) {
+          return '<option value="' + m.id + '">' + esc(m.name) + " (এখন " + num(m.meals) + " মিল)</option>";
+        }).join("");
+        html += '<section class="card stack" style="gap:.75rem"><h2 class="sec">📅 পুরো মাসের মিল একবারে</h2>' +
+          '<div><label class="f" for="bulk-member">কার জন্য</label>' +
+          '<select id="bulk-member" class="input"><option value="">সব সক্রিয় সদস্য</option>' + memberOptions + "</select></div>" +
+          '<div><label class="f" for="bulk-perday">প্রতিদিন কয় মিল</label>' +
+          '<input id="bulk-perday" type="number" inputmode="decimal" step="0.5" class="input" value="3" placeholder="৩" /></div>' +
+          '<label class="check"><input type="checkbox" id="bulk-overwrite" /> আগের বসানো মিলও বদলে দিন</label>' +
+          '<button class="btn" style="width:100%" onclick="bulkMonthMeals()">পুরো মাসে বসান</button>' +
+          '<p class="small dim" style="margin:0">টিক না দিলে শুধু যেদিনগুলোতে মিল ওঠেনি সেদিনগুলোতেই বসবে।</p></section>';
+        html += '<section class="card stack" style="gap:.75rem"><h2 class="sec">🧮 মাসের মোট মিল একবারে</h2>' +
+          '<div><label class="f" for="total-member">সদস্য</label>' +
+          '<select id="total-member" class="input">' + totalOptions + "</select></div>" +
+          '<div><label class="f" for="total-meals">এ মাসে মোট কয় মিল</label>' +
+          '<input id="total-meals" type="number" inputmode="decimal" step="0.5" class="input" placeholder="যেমন: ৭৫" /></div>' +
+          '<button class="btn" style="width:100%" onclick="monthMealTotal()">মোট মিল বসান</button>' +
+          '<p class="small dim" style="margin:0">মাস শেষে হিসাব মেলাতে কাজে লাগবে — ওই সদস্যের আগের মিল বদলে এই মোটটাই বসবে।</p>';
+        if (ui.bulkError) html += '<p class="err" role="alert">' + esc(ui.bulkError) + "</p>";
+        html += "</section></div>";
+        return html;
+      }
+      function setMealDate(v) { if (v) { ui.mealDate = v; render(); } }
+      function setMeal(memberId, date, count) {
+        var row = S.meals.find(function (m) { return m.memberId === memberId && m.date === date; });
+        if (count <= 0) { if (row) S.meals = S.meals.filter(function (m) { return m !== row; }); }
+        else if (row) row.count = count;
+        else S.meals.push({ id: S.nextId++, memberId: memberId, date: date, count: count });
+      }
+      function stepMeal(memberId, delta) {
+        var data = compute(S.month);
+        var c = mealCountFor(data, memberId, ui.mealDate);
+        setMeal(memberId, ui.mealDate, Math.min(10, Math.max(0, c + delta)));
+        showToast("মিল বসানো হয়েছে ✓");
+        render();
+      }
+      function manualMeal(memberId, input) {
+        var v = Number(input.value);
+        if (input.value === "" || isNaN(v) || v < 0 || v > 10) { render(); return; }
+        setMeal(memberId, ui.mealDate, v);
+        showToast("মিল বসানো হয়েছে ✓");
+        render();
+      }
+      function fillDayMeals() {
+        var data = compute(S.month);
+        data.members.filter(function (m) { return m.active; }).forEach(function (m) {
+          if (mealCountFor(data, m.id, ui.mealDate) === 0) setMeal(m.id, ui.mealDate, 3);
+        });
+        showToast("মিল বসানো হয়েছে ✓");
+        render();
+      }
+      function daysInMonth(month) {
+        var p = month.split("-").map(Number);
+        return new Date(p[0], p[1], 0).getDate();
+      }
+      function bulkMonthMeals() {
+        var v = Number($("bulk-perday").value);
+        if ($("bulk-perday").value === "" || isNaN(v) || v < 0 || v > 10) {
+          ui.bulkError = "প্রতিদিনের মিল ০ থেকে ১০-এর মধ্যে লিখুন"; render(); return;
+        }
+        ui.bulkError = "";
+        var memberId = $("bulk-member").value ? Number($("bulk-member").value) : null;
+        var overwrite = $("bulk-overwrite").checked;
+        var targets = memberId != null
+          ? S.members.filter(function (m) { return m.id === memberId; })
+          : S.members.filter(function (m) { return m.active; });
+        var days = daysInMonth(S.month);
+        targets.forEach(function (m) {
+          for (var d = 1; d <= days; d++) {
+            var date = S.month + "-" + pad(d);
+            var exists = S.meals.some(function (x) { return x.memberId === m.id && x.date === date; });
+            if (exists && !overwrite) continue;
+            setMeal(m.id, date, v);
+          }
+        });
+        showToast("পুরো মাসের মিল বসানো হয়েছে ✓");
+        render();
+      }
+      function monthMealTotal() {
+        var v = Number($("total-meals").value);
+        var memberId = $("total-member").value ? Number($("total-member").value) : null;
+        if (memberId == null) { ui.bulkError = "সদস্য বেছে নিন"; render(); return; }
+        if ($("total-meals").value === "" || isNaN(v) || v < 0 || v > 310) {
+          ui.bulkError = "মোট মিল সঠিকভাবে লিখুন"; render(); return;
+        }
+        ui.bulkError = "";
+        S.meals = S.meals.filter(function (m) {
+          return !(m.memberId === memberId && m.date.indexOf(S.month + "-") === 0);
+        });
+        if (v > 0) {
+          var days = daysInMonth(S.month);
+          var halfUnits = Math.round(v * 2);
+          var base = Math.floor(halfUnits / days);
+          var remainder = halfUnits - base * days;
+          for (var d = 1; d <= days; d++) {
+            var units = base;
+            if (remainder > 0) { units += 1; remainder -= 1; }
+            if (units > 0) setMeal(memberId, S.month + "-" + pad(d), units / 2);
+          }
+        }
+        showToast("মাসের মোট মিল বসানো হয়েছে ✓");
+        render();
+      }
+
+      /* ---------- খরচ ---------- */
+      function expensesHtml(data) {
+        var editing = ui.editingExpenseId != null
+          ? S.expenses.find(function (e) { return e.id === ui.editingExpenseId; }) : null;
+        var f = editing || { title: "", amount: "", date: defaultDate(), category: "বাজার", paidBy: null };
+        var html = '<div class="stack"><form class="card stack' + (editing ? " editing" : "") +
+          '" style="gap:.75rem" onsubmit="return submitExpense(event)">' +
+          '<h2 class="sec">' + (editing ? "✏️ খরচ বদলান" : "🛒 নতুন খরচ") + "</h2>" +
+          '<div><label class="f" for="exp-title">বিবরণ</label>' +
+          '<input id="exp-title" class="input" value="' + esc(f.title) + '" placeholder="যেমন: চাল ২৫ কেজি, মাছ-সবজি" /></div>' +
+          '<div class="grid2">' +
+          '<div><label class="f" for="exp-amount">টাকা (৳)</label>' +
+          '<input id="exp-amount" type="number" inputmode="decimal" step="any" class="input" value="' + (f.amount === "" ? "" : f.amount) + '" placeholder="৫০০" /></div>' +
+          '<div><label class="f" for="exp-date">তারিখ</label>' +
+          '<input id="exp-date" type="date" class="input" value="' + f.date + '" /></div>' +
+          '<div><label class="f" for="exp-cat">ধরন</label><select id="exp-cat" class="input">' +
+          CATEGORIES.map(function (c) {
+            return '<option' + (c === f.category ? " selected" : "") + ">" + c + "</option>";
+          }).join("") + "</select></div>" +
+          '<div><label class="f" for="exp-paid">কে খরচ করেছেন</label><select id="exp-paid" class="input">' +
+          '<option value="">মেসের টাকা থেকে (কারো নামে জমা নয়)</option>' +
+          S.members.map(function (m) {
+            return '<option value="' + m.id + '"' + (f.paidBy === m.id ? " selected" : "") + ">" + esc(m.name) + "</option>";
+          }).join("") + "</select></div></div>" +
+          '<p class="small dim" style="margin:0">বাসা ভাড়া, গ্যাস বিল ও বিদ্যুৎ বিল সক্রিয় সদস্যদের মধ্যে সমান ভাগ হবে; বাকি খরচ (বাজার, অন্যান্য) মিল রেটে যাবে। কোনো সদস্য নিজের পকেট থেকে খরচ করলে তাকে বেছে নিন — সেই টাকা অটোমেটিক তার নামে জমা হয়ে জমার তালিকায় দেখাবে।</p>';
+        if (ui.formError) html += '<p class="err" role="alert">' + esc(ui.formError) + "</p>";
+        html += '<div class="row"><button type="submit" class="btn grow">' +
+          (editing ? "বদল সংরক্ষণ করুন" : "খরচ যোগ করুন") + "</button>" +
+          (editing ? '<button type="button" class="btn-ghost" onclick="cancelEditExpense()">বাতিল</button>' : "") +
+          "</div></form>";
+        html += '<h2 class="sec">এ মাসের খরচ — মোট ' + taka(data.totalExpense) + "</h2>";
+        var byCat = CATEGORIES.map(function (c) {
+          return { category: c, total: data.expenses.filter(function (e) { return e.category === c; })
+            .reduce(function (s, e) { return s + e.amount; }, 0) };
+        }).filter(function (c) { return c.total > 0; });
+        if (byCat.length > 0) {
+          var icons = { "বাসা ভাড়া": "🏠", "গ্যাস বিল": "🔥", "বিদ্যুৎ বিল": "💡", "বাজার": "🛒", "অন্যান্য": "📌" };
+          html += '<ul class="plain grid2" aria-label="ধরন অনুযায়ী খরচ">' + byCat.map(function (c) {
+            return '<li class="card row" style="justify-content:space-between;padding:.75rem 1rem"><span>' +
+              icons[c.category] + " " + c.category + "</span><strong>" + taka(c.total) + "</strong></li>";
+          }).join("") + "</ul>";
+        }
+        if (data.expenses.length === 0) html += emptyHtml("এ মাসে এখনো কোনো খরচ ওঠেনি।");
+        else {
+          html += '<ul class="plain stack-sm">' + data.expenses.map(function (e) {
+            var payer = e.paidBy != null ? memberById(e.paidBy) : null;
+            return '<li class="card row" style="gap:.5rem' + (ui.editingExpenseId === e.id ? ";border:2px solid var(--accent)" : "") + '">' +
+              '<div class="grow"><p class="bold truncate" style="margin:0">' + esc(e.title) + "</p>" +
+              '<p class="small dim" style="margin:0">' + dateLabel(e.date) + " · " + esc(e.category) +
+              (payer ? " · " + esc(payer.name) : "") + "</p></div>" +
+              '<p class="bold" style="margin:0">' + taka(e.amount) + "</p>" +
+              '<button class="iconbtn" aria-label="' + esc(e.title) + ' খরচ বদলান" onclick="startEditExpense(' + e.id + ')">✏️</button>' +
+              '<button class="iconbtn" style="color:var(--red)" aria-label="' + esc(e.title) + ' খরচ মুছুন" onclick="deleteExpense(' + e.id + ')">🗑</button></li>';
+          }).join("") + "</ul>";
+        }
+        html += "</div>";
+        return html;
+      }
+      function submitExpense(ev) {
+        ev.preventDefault();
+        var title = $("exp-title").value.trim();
+        var amount = Number($("exp-amount").value);
+        if (!title) { ui.formError = "খরচের বিবরণ লিখুন (যেমন: চাল, মাছ, সবজি)"; render(); return false; }
+        if (!amount || amount <= 0) { ui.formError = "সঠিক টাকার পরিমাণ লিখুন"; render(); return false; }
+        ui.formError = "";
+        var payload = {
+          title: title, amount: amount, date: $("exp-date").value || defaultDate(),
+          category: $("exp-cat").value,
+          paidBy: $("exp-paid").value ? Number($("exp-paid").value) : null
+        };
+        if (ui.editingExpenseId != null) {
+          var e = S.expenses.find(function (x) { return x.id === ui.editingExpenseId; });
+          if (e) Object.assign(e, payload);
+          ui.editingExpenseId = null;
+          showToast("খরচ বদলানো হয়েছে ✓");
+        } else {
+          payload.id = S.nextId++;
+          S.expenses.push(payload);
+          showToast("খরচ যোগ হয়েছে ✓");
+        }
+        render();
+        return false;
+      }
+      function startEditExpense(id) {
+        ui.editingExpenseId = id; ui.formError = "";
+        render(); window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+      function cancelEditExpense() { ui.editingExpenseId = null; ui.formError = ""; render(); }
+      function deleteExpense(id) {
+        S.expenses = S.expenses.filter(function (e) { return e.id !== id; });
+        if (ui.editingExpenseId === id) ui.editingExpenseId = null;
+        showToast("খরচ মুছে ফেলা হয়েছে");
+        render();
+      }
+
+      /* ---------- জমা ---------- */
+      function depositsHtml(data) {
+        if (data.members.length === 0) return emptyHtml("আগে সদস্য যোগ করুন, তারপর জমা তোলা যাবে।");
+        var html = '<div class="stack"><form class="card stack" style="gap:.75rem" onsubmit="return submitDeposit(event)">' +
+          '<h2 class="sec">💰 নতুন জমা</h2>' +
+          '<div><label class="f" for="dep-member">সদস্য</label><select id="dep-member" class="input">' +
+          S.members.map(function (m) { return '<option value="' + m.id + '">' + esc(m.name) + "</option>"; }).join("") +
+          "</select></div>" +
+          '<div class="grid2"><div><label class="f" for="dep-amount">টাকা (৳)</label>' +
+          '<input id="dep-amount" type="number" inputmode="decimal" step="any" class="input" placeholder="৩০০০" /></div>' +
+          '<div><label class="f" for="dep-date">তারিখ</label>' +
+          '<input id="dep-date" type="date" class="input" value="' + defaultDate() + '" /></div></div>' +
+          '<div><label class="f" for="dep-note">নোট (ঐচ্ছিক)</label>' +
+          '<input id="dep-note" class="input" placeholder="যেমন: বিকাশে পাঠিয়েছেন" /></div>';
+        if (ui.formError) html += '<p class="err" role="alert">' + esc(ui.formError) + "</p>";
+        html += '<button type="submit" class="btn" style="width:100%">জমা যোগ করুন</button></form>';
+        html += '<h2 class="sec">এ মাসের জমা — মোট ' + taka(data.totalDeposit) + "</h2>";
+        var rows = data.deposits.map(function (d) {
+          var m = memberById(d.memberId);
+          return { key: "dep" + d.id, name: m ? m.name : "", amount: d.amount, date: d.date, sub: d.note, depositId: d.id };
+        }).concat(data.expenses.filter(function (e) { return e.paidBy != null; }).map(function (e) {
+          var m = memberById(e.paidBy);
+          return { key: "exp" + e.id, name: m ? m.name : "", amount: e.amount, date: e.date,
+            sub: "নিজের খরচ থেকে জমা · " + e.title, depositId: null };
+        })).sort(function (a, b) { return b.date.localeCompare(a.date); });
+        if (rows.length === 0) html += emptyHtml("এ মাসে এখনো কোনো জমা ওঠেনি।");
+        else {
+          html += '<ul class="plain stack-sm">' + rows.map(function (d) {
+            return '<li class="card row"><div class="grow"><p class="bold truncate" style="margin:0">' + esc(d.name) + "</p>" +
+              '<p class="small dim" style="margin:0">' + dateLabel(d.date) + (d.sub ? " · " + esc(d.sub) : "") + "</p></div>" +
+              '<p class="bold pos" style="margin:0">' + taka(d.amount) + "</p>" +
+              (d.depositId != null
+                ? '<button class="iconbtn" style="color:var(--red)" aria-label="' + esc(d.name) + '-এর জমা মুছুন" onclick="deleteDeposit(' + d.depositId + ')">🗑</button>'
+                : '<span class="iconbtn dim" title="খরচের পেজ থেকে মুছতে হবে">🛒</span>') +
+              "</li>";
+          }).join("") + "</ul>";
+        }
+        html += '<p class="small dim center" style="margin:0">🛒 চিহ্নিত জমাগুলো সদস্যের নিজের খরচ থেকে এসেছে — মুছতে হলে খরচের পেজ থেকে ওই খরচটা মুছুন।</p></div>';
+        return html;
+      }
+      function submitDeposit(ev) {
+        ev.preventDefault();
+        var memberId = Number($("dep-member").value);
+        var amount = Number($("dep-amount").value);
+        if (!memberId) { ui.formError = "সদস্য বেছে নিন"; render(); return false; }
+        if (!amount || amount <= 0) { ui.formError = "সঠিক টাকার পরিমাণ লিখুন"; render(); return false; }
+        ui.formError = "";
+        S.deposits.push({ id: S.nextId++, memberId: memberId, amount: amount,
+          date: $("dep-date").value || defaultDate(), note: $("dep-note").value.trim() });
+        showToast("জমা যোগ হয়েছে ✓");
+        render();
+        return false;
+      }
+      function deleteDeposit(id) {
+        S.deposits = S.deposits.filter(function (d) { return d.id !== id; });
+        showToast("জমা মুছে ফেলা হয়েছে");
+        render();
+      }
+
+      /* ---------- সদস্য ---------- */
+      function membersHtml(data) {
+        var html = '<div class="stack"><form class="card stack" style="gap:.75rem" onsubmit="return submitMember(event)">' +
+          '<h2 class="sec">👥 নতুন সদস্য</h2>' +
+          '<div><label class="f" for="mem-name">নাম</label>' +
+          '<input id="mem-name" class="input" placeholder="যেমন: রাহিম" /></div>' +
+          '<div><label class="f" for="mem-phone">WhatsApp নম্বর (ঐচ্ছিক)</label>' +
+          '<input id="mem-phone" type="tel" class="input" placeholder="01XXXXXXXXX" /></div>' +
+          '<div class="row">' +
+          (ui.newMemberPhoto
+            ? '<img class="avatar md" src="' + ui.newMemberPhoto + '" alt="বেছে নেওয়া ছবি" />'
+            : '<span class="avatar md" style="background:var(--bg);border:1px solid var(--border)" aria-hidden="true">📷</span>') +
+          '<label class="filebtn">' + (ui.newMemberPhoto ? "ছবি বদলান" : "ছবি যোগ করুন (ঐচ্ছিক)") +
+          '<input aria-label="নতুন সদস্যের ছবি বেছে নিন" type="file" accept="image/*" class="hidden-file" onchange="pickNewPhoto(this)" /></label>' +
+          (ui.newMemberPhoto ? '<button type="button" class="iconbtn" style="color:var(--red);font-size:1rem;font-weight:600" onclick="clearNewPhoto()">ছবি বাদ দিন</button>' : "") +
+          "</div>";
+        if (ui.formError) html += '<p class="err" role="alert">' + esc(ui.formError) + "</p>";
+        html += '<button type="submit" class="btn" style="width:100%">সদস্য যোগ করুন</button></form>';
+
+        var editing = ui.editingMemberId != null ? memberById(ui.editingMemberId) : null;
+        if (editing) {
+          html += '<form class="card stack editing" style="gap:.75rem" onsubmit="return submitEditMember(event)">' +
+            '<h2 class="sec">তথ্য বদলান</h2>' +
+            '<div><label class="f" for="edit-name">নাম</label>' +
+            '<input id="edit-name" class="input" value="' + esc(editing.name) + '" /></div>' +
+            '<div><label class="f" for="edit-phone">WhatsApp নম্বর</label>' +
+            '<input id="edit-phone" type="tel" class="input" value="' + esc(editing.phone) + '" /></div>' +
+            '<div class="row">' + avatarHtml(editing, "md") +
+            '<label class="filebtn">' + (editing.photo ? "📷 ছবি বদলান" : "📷 ছবি যোগ করুন") +
+            '<input aria-label="' + esc(editing.name) + '-এর ছবি বেছে নিন" type="file" accept="image/*" class="hidden-file" onchange="pickEditPhoto(this)" /></label>' +
+            (editing.photo ? '<button type="button" class="iconbtn" style="color:var(--red);font-size:1rem;font-weight:600" onclick="removeEditPhoto()">ছবি মুছুন</button>' : "") +
+            "</div>" +
+            '<label class="check"><input type="checkbox" id="edit-active"' + (editing.active ? " checked" : "") +
+            ' /> সক্রিয় সদস্য (মিলের তালিকায় থাকবেন, ভাড়া-বিলের ভাগ পাবেন)</label>' +
+            '<div class="row"><button type="submit" class="btn grow">সংরক্ষণ করুন</button>' +
+            '<button type="button" class="btn-ghost" onclick="cancelEditMember()">বাতিল</button></div></form>';
+        }
+
+        html += '<h2 class="sec">সদস্য তালিকা (' + bn(data.members.length) + " জন)</h2>";
+        if (data.members.length === 0) html += emptyHtml("এখনো কোনো সদস্য নেই। উপরে নাম লিখে প্রথম সদস্য যোগ করুন।");
+        else {
+          html += '<ul class="plain stack-sm">' + data.members.map(function (m) {
+            var row = '<li class="card"' + (m.active ? "" : ' style="opacity:.6"') + '><div class="row">' +
+              avatarHtml(m) +
+              '<button class="member-btn grow" aria-label="' + esc(m.name) + '-এর প্রোফাইল ও বিবরণী দেখুন" onclick="openProfile(' + m.id + ')">' +
+              '<span class="grow"><span class="bold truncate" style="display:block">' + esc(m.name) + (m.active ? "" : " (নিষ্ক্রিয়)") + "</span>" +
+              '<span class="small dim" style="display:block">' + esc(m.phone || "নম্বর নেই") +
+              " · জমা " + taka(m.deposit) + " · মিল " + num(m.meals) + " · প্রোফাইল ›</span></span></button>" +
+              '<button class="iconbtn" aria-label="' + esc(m.name) + '-এর তথ্য বদলান" onclick="startEditMember(' + m.id + ')">✏️</button>' +
+              '<button class="iconbtn" aria-label="' + esc(m.name) + '-কে মুছুন" onclick="askDeleteMember(' + m.id + ')">🗑</button></div>';
+            if (ui.confirmDeleteId === m.id) {
+              row += '<div class="confirm"><p style="font-weight:500;margin:0 0 .5rem">' + esc(m.name) +
+                "-কে মুছলে তার সব জমা ও মিলের হিসাবও মুছে যাবে। নিশ্চিত?</p>" +
+                '<div class="row"><button class="danger-btn" onclick="deleteMember(' + m.id + ')">হ্যাঁ, মুছুন</button>' +
+                '<button class="btn-ghost" onclick="askDeleteMember(null)">না, থাক</button></div></div>';
+            }
+            return row + "</li>";
+          }).join("") + "</ul>";
+        }
+        html += "</div>";
+        return html;
+      }
+      function submitMember(ev) {
+        ev.preventDefault();
+        var name = $("mem-name").value.trim();
+        if (!name) { ui.formError = "সদস্যের নাম লিখুন"; render(); return false; }
+        ui.formError = "";
+        S.members.push({ id: S.nextId++, name: name, phone: $("mem-phone").value.trim(),
+          photo: ui.newMemberPhoto, active: true });
+        ui.newMemberPhoto = null;
+        showToast("সদস্য যোগ হয়েছে ✓");
+        render();
+        return false;
+      }
+      function startEditMember(id) { ui.editingMemberId = id; render(); }
+      function cancelEditMember() { ui.editingMemberId = null; render(); }
+      function submitEditMember(ev) {
+        ev.preventDefault();
+        var m = memberById(ui.editingMemberId);
+        var name = $("edit-name").value.trim();
+        if (m && name) {
+          m.name = name;
+          m.phone = $("edit-phone").value.trim();
+          m.active = $("edit-active").checked;
+        }
+        ui.editingMemberId = null;
+        showToast("সদস্যের তথ্য বদলেছে ✓");
+        render();
+        return false;
+      }
+      function askDeleteMember(id) { ui.confirmDeleteId = id; render(); }
+      function deleteMember(id) {
+        S.members = S.members.filter(function (m) { return m.id !== id; });
+        S.deposits = S.deposits.filter(function (d) { return d.memberId !== id; });
+        S.meals = S.meals.filter(function (m) { return m.memberId !== id; });
+        S.expenses.forEach(function (e) { if (e.paidBy === id) e.paidBy = null; });
+        ui.confirmDeleteId = null;
+        if (ui.editingMemberId === id) ui.editingMemberId = null;
+        showToast("সদস্য মুছে ফেলা হয়েছে");
+        render();
+      }
+
+      /* ---------- ছবি ---------- */
+      function processPhoto(file, done) {
+        var url = URL.createObjectURL(file);
+        var img = new Image();
+        img.onload = function () {
+          try {
+            var side = Math.min(img.naturalWidth, img.naturalHeight);
+            var size = Math.min(512, side);
+            var canvas = document.createElement("canvas");
+            canvas.width = size; canvas.height = size;
+            canvas.getContext("2d").drawImage(img,
+              (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, size, size);
+            done(canvas.toDataURL("image/jpeg", 0.85));
+          } catch (e) { showToast("হয়নি: ছবি তৈরি করা যায়নি"); }
+          URL.revokeObjectURL(url);
+        };
+        img.onerror = function () {
+          URL.revokeObjectURL(url);
+          showToast("হয়নি: ছবিটা পড়া যায়নি, JPG বা PNG ছবি দিন");
+        };
+        img.src = url;
+      }
+      function pickNewPhoto(input) {
+        var f = input.files && input.files[0];
+        input.value = "";
+        if (!f) return;
+        processPhoto(f, function (dataUrl) { ui.newMemberPhoto = dataUrl; render(); });
+      }
+      function clearNewPhoto() { ui.newMemberPhoto = null; render(); }
+      function pickEditPhoto(input) {
+        var f = input.files && input.files[0];
+        input.value = "";
+        if (!f) return;
+        processPhoto(f, function (dataUrl) {
+          var m = memberById(ui.editingMemberId);
+          if (m) m.photo = dataUrl;
+          showToast("সদস্যের ছবি যোগ হয়েছে ✓");
+          render();
+        });
+      }
+      function removeEditPhoto() {
+        var m = memberById(ui.editingMemberId);
+        if (m) m.photo = null;
+        showToast("সদস্যের ছবি মুছে ফেলা হয়েছে");
+        render();
+      }
+      function pickProfilePhoto(input) {
+        var f = input.files && input.files[0];
+        input.value = "";
+        if (!f) return;
+        processPhoto(f, function (dataUrl) {
+          var m = memberById(S.profileId);
+          if (m) m.photo = dataUrl;
+          preparedStatement = null;
+          showToast("সদস্যের ছবি যোগ হয়েছে ✓");
+          render();
+        });
+      }
+      function removeProfilePhoto() {
+        var m = memberById(S.profileId);
+        if (m) m.photo = null;
+        preparedStatement = null;
+        showToast("সদস্যের ছবি মুছে ফেলা হয়েছে");
+        render();
+      }
+
+      /* ---------- প্রোফাইল ও বিবরণী ---------- */
+      function statementText(p) {
+        var m = p.member;
+        var status = m.balance < 0 ? "দিতে হবে: " + taka(-m.balance)
+          : m.balance > 0 ? "ফেরত পাবেন: " + taka(m.balance) : "হিসাব মিলেছে";
+        var lines = [
+          "*🍛 মেসের হিসাব বিবরণী*",
+          "আসসালামু আলাইকুম " + m.name + ", " + monthLabel(p.month) + " মাসের হিসাব:",
+          "মোট মিল: " + num(m.meals),
+          "মিল রেট: " + taka(p.mealRate),
+          "মিল খরচ: " + taka(m.mealCost),
+          "ভাড়া-বিলের সমান ভাগ: " + taka(m.fixedShare),
+          "মোট খরচ: " + taka(m.mealCost + m.fixedShare),
+          "মোট জমা: " + taka(m.deposit) + " (নগদ " + taka(m.depositCash) + " + নিজের খরচ থেকে " + taka(m.expensePaid) + ")",
+          "*" + status + "*"
+        ];
+        if (S.preparerName) lines.push("হিসাব প্রস্তুতকারী: " + S.preparerName);
+        lines.push("", CREDIT + " (" + CREDIT_URL + ")");
+        return lines.join("\n");
+      }
+
+      function profileHtml() {
+        var p = profileData(S.profileId, S.month);
+        if (!p.member) {
+          return '<section class="card welcome"><p>এই সদস্যকে পাওয়া যায়নি।</p>' +
+            '<button class="btn" onclick="closeProfile()">ফিরে যান</button></section>';
+        }
+        var m = p.member;
+        var summary = [
+          ["মোট মিল", num(m.meals) + "টি"], ["মিল রেট", taka(p.mealRate)],
+          ["মিল খরচ", taka(m.mealCost)], ["ভাড়া-বিলের ভাগ", taka(m.fixedShare)],
+          ["মোট খরচ", taka(m.mealCost + m.fixedShare)], ["মোট জমা", taka(m.deposit)]
+        ];
+        var html = '<div class="stack"><div><button class="backbtn" onclick="closeProfile()">‹ ফিরে যান</button></div>' +
+          '<section class="hero" style="padding:1.25rem"><div class="row">' + avatarHtml(m, "lg") +
+          '<div class="grow"><h2 class="truncate" style="font-size:1.5rem;margin:0">' + esc(m.name) +
+          (m.active ? "" : " (নিষ্ক্রিয়)") + "</h2>" +
+          '<p style="opacity:.85;margin:0">' +
+          (m.phone ? '<a href="tel:' + esc(m.phone) + '" style="color:#fff">' + esc(m.phone) + "</a>" : "WhatsApp নম্বর দেওয়া নেই") +
+          " · " + monthLabel(S.month) + "</p></div></div>" +
+          '<div style="margin-top:1rem;border-radius:1rem;background:rgba(255,255,255,.1);padding:.75rem;text-align:center">' +
+          '<p class="small" style="opacity:.8;margin:0">' +
+          (m.balance < 0 ? "দিতে হবে" : m.balance > 0 ? "ফেরত পাবেন" : "হিসাব মিলেছে") + "</p>" +
+          '<p class="big" style="margin:0">' + taka(Math.abs(m.balance)) + "</p></div>" +
+          '<div class="grid3" style="margin-top:.75rem">' + summary.map(function (x) {
+            return '<div class="cell"><div class="l">' + x[0] + '</div><div class="v">' + x[1] + "</div></div>";
+          }).join("") + "</div>";
+        if (S.preparerName) {
+          html += '<p class="center" style="opacity:.9;margin:.75rem 0 0">হিসাব প্রস্তুতকারী: <strong>' +
+            esc(S.preparerName) + "</strong></p>";
+        }
+        html += '<div class="row" style="justify-content:center;margin-top:1rem">' +
+          '<label class="pillbtn">' + (m.photo ? "📷 ছবি বদলান" : "📷 ছবি যোগ করুন") +
+          '<input aria-label="' + esc(m.name) + '-এর ছবি বেছে নিন" type="file" accept="image/*" class="hidden-file" onchange="pickProfilePhoto(this)" /></label>' +
+          (m.photo ? '<button class="pillbtn" onclick="removeProfilePhoto()">ছবি মুছুন</button>' : "") +
+          "</div></section>";
+
+        html += '<section class="card stack" style="gap:.75rem"><h3 class="sec">📤 বিবরণী পাঠান</h3>' +
+          '<div><label class="f" for="preparer-name">হিসাব প্রস্তুতকারীর নাম</label>' +
+          '<div class="row"><input id="preparer-name" class="input grow" value="' + esc(S.preparerName) +
+          '" placeholder="যেমন: শাহিদ" list="member-names" onchange="setPreparer(this.value)" />' +
+          '<datalist id="member-names">' + S.members.map(function (x) {
+            return '<option value="' + esc(x.name) + '"></option>';
+          }).join("") + "</datalist>" +
+          '<button type="button" class="btn" onclick="savePreparer()">সংরক্ষণ</button></div>' +
+          '<p class="small dim" style="margin:.25rem 0 0">এই নাম বিবরণীর ছবি ও WhatsApp বার্তায় উল্লেখ থাকবে।</p></div>' +
+          '<button class="btn" style="width:100%" onclick="sendWhatsAppStatement()">WhatsApp-এ হিসাব বিবরণী পাঠান</button>' +
+          '<details class="box"><summary>📝 লিখিত বিবরণী দেখুন</summary><pre>' +
+          esc(statementText(p).replace(/\*/g, "")) + "</pre>" +
+          '<button type="button" class="btn-ghost" onclick="copyWrittenStatement()">লিখিত হিসাব কপি করুন</button></details>' +
+          '<details class="box"><summary>🖼️ বিবরণীর ছবি দেখুন</summary>' +
+          '<img id="statement-img" alt="' + esc(m.name) + "-এর " + monthLabel(S.month) + ' মাসের হিসাব বিবরণীর ছবি" />' +
+          '<p class="small dim">ডাউনলোড হওয়া ছবি খুঁজে না পেলে এই ছবিটার স্ক্রিনশট নিয়ে WhatsApp চ্যাটে অ্যাটাচ করে পাঠাতে পারবেন।</p></details>' +
+          '<button class="btn-ghost" style="width:100%" onclick="downloadStatementImage()">⬇️ ছবি ডাউনলোড</button>' +
+          '<p class="small dim" style="margin:0">বাটনে চাপ দিলে বিবরণীর ছবি শেয়ার হবে আর লিখিত হিসাব কপি হয়ে থাকবে — শেয়ার মেনু থেকে WhatsApp বেছে সদস্যের চ্যাটে ছবি পাঠিয়ে, কপি করা লিখিত হিসাবটা পেস্ট করে দিন।</p></section>';
+
+        html += '<section class="stack-sm"><h3 class="sec">📅 মাস অনুযায়ী বিবরণী</h3><ul class="plain stack-sm">' +
+          p.months.map(function (x) {
+            return '<li><button class="card monthrow' + (x.month === S.month ? " current" : "") +
+              '" aria-label="' + monthLabel(x.month) + ' মাসের বিবরণী দেখুন"' +
+              (x.month === S.month ? ' aria-current="true"' : "") +
+              ' onclick="setProfileMonth(\'' + x.month + '\')">' +
+              '<span class="row" style="justify-content:space-between"><strong>' + monthLabel(x.month) +
+              (x.month === S.month ? " (দেখছেন)" : "") + '</strong><strong class="' +
+              (x.balance < 0 ? "neg" : "pos") + '">' + taka(x.balance) + "</strong></span>" +
+              '<span class="small dim" style="display:block;margin-top:.25rem">মিল ' + num(x.meals) +
+              "টি · জমা " + taka(x.deposit) + " · নিজের খরচ " + taka(x.expensePaid) +
+              " · মিল খরচ " + taka(x.mealCost) +
+              (x.fixedShare > 0 ? " · ভাড়া-বিলের ভাগ " + taka(x.fixedShare) : "") + "</span></button></li>";
+          }).join("") + "</ul></section>";
+
+        var depositRows = p.deposits.map(function (d) {
+          return { date: d.date, label: d.note || "নগদ জমা", amount: d.amount };
+        }).concat(p.expensesPaid.map(function (e) {
+          return { date: e.date, label: "নিজের খরচ থেকে জমা · " + e.title, amount: e.amount };
+        })).sort(function (a, b) { return b.date.localeCompare(a.date); });
+        html += '<section class="stack-sm"><h3 class="sec">💰 ' + monthLabel(S.month) + " — জমার বিবরণ</h3>" +
+          (depositRows.length === 0 ? emptyHtml("এ মাসে কোনো জমা ওঠেনি।")
+            : '<ul class="plain stack-sm">' + depositRows.map(function (d) {
+              return '<li class="card row" style="padding:.75rem 1rem"><div class="grow">' +
+                '<p class="truncate" style="font-weight:500;margin:0">' + esc(d.label) + "</p>" +
+                '<p class="small dim" style="margin:0">' + dateLabel(d.date) + "</p></div>" +
+                '<p class="bold pos" style="margin:0">' + taka(d.amount) + "</p></li>";
+            }).join("") + "</ul>") + "</section>";
+
+        html += '<section class="stack-sm"><h3 class="sec">🛒 ' + monthLabel(S.month) + " — নিজে করা খরচ</h3>" +
+          (p.expensesPaid.length === 0 ? emptyHtml("এ মাসে নিজের পকেট থেকে কোনো খরচ করেননি।")
+            : '<ul class="plain stack-sm">' + p.expensesPaid.map(function (e) {
+              return '<li class="card row" style="padding:.75rem 1rem"><div class="grow">' +
+                '<p class="truncate" style="font-weight:500;margin:0">' + esc(e.title) + "</p>" +
+                '<p class="small dim" style="margin:0">' + dateLabel(e.date) + " · " + esc(e.category) + "</p></div>" +
+                '<p class="bold" style="margin:0">' + taka(e.amount) + "</p></li>";
+            }).join("") + "</ul>") + "</section>";
+
+        if (p.dailyMeals.length > 0) {
+          html += '<section class="stack-sm"><h3 class="sec">🍛 ' + monthLabel(S.month) + " — দিন অনুযায়ী মিল</h3>" +
+            '<ul class="chips">' + p.dailyMeals.map(function (d) {
+              return "<li>" + dateLabel(d.date) + ": " + num(d.count) + "</li>";
+            }).join("") + "</ul></section>";
+        }
+        html += "</div>";
+        return html;
+      }
+      function setProfileMonth(month) { S.month = month; ui.mealDate = null; render(); }
+      function setPreparer(v) { S.preparerName = v.trim(); preparedStatement = null; render(); }
+      function savePreparer() {
+        S.preparerName = $("preparer-name").value.trim();
+        preparedStatement = null;
+        showToast("প্রস্তুতকারীর নাম বসানো হয়েছে ✓");
+        render();
+      }
+      function copyText(text) {
+        function fallback() {
+          try {
+            var ta = document.createElement("textarea");
+            ta.value = text;
+            ta.style.position = "fixed"; ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            ta.remove();
+          } catch (e) { /* কপি না হলেও শেয়ার চলবে */ }
+        }
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).catch(fallback);
+          } else fallback();
+        } catch (e) { fallback(); }
+      }
+      function copyWrittenStatement() {
+        copyText(statementText(profileData(S.profileId, S.month)));
+        showToast("লিখিত হিসাব কপি হয়েছে ✓");
+      }
+
+      function makeStatementImage(p) {
+        return new Promise(function (resolve, reject) {
+          var m = p.member;
+          function draw(photo) {
+            var W = 1080, H = 1980;
+            var canvas = document.createElement("canvas");
+            canvas.width = W; canvas.height = H;
+            var ctx = canvas.getContext("2d");
+            if (!ctx) { reject(new Error("ছবি বানানো যায়নি")); return; }
+            function font(size, weight) {
+              return (weight || 400) + " " + size + 'px "Hind Siliguri", system-ui, sans-serif';
+            }
+            function roundRect(x, y, w, h, r) {
+              ctx.beginPath();
+              ctx.moveTo(x + r, y);
+              ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+              ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r);
+              ctx.closePath();
+            }
+            ctx.fillStyle = "#fffbeb"; ctx.fillRect(0, 0, W, H);
+            ctx.fillStyle = "#ffffff"; roundRect(48, 48, W - 96, H - 96, 48); ctx.fill();
+            ctx.strokeStyle = "#e7e0c8"; ctx.lineWidth = 3; roundRect(48, 48, W - 96, H - 96, 48); ctx.stroke();
+            ctx.fillStyle = "#14532d"; roundRect(48, 48, W - 96, 430, 48); ctx.fill();
+            ctx.fillRect(48, 410, W - 96, 68);
+            ctx.textAlign = "center"; ctx.fillStyle = "#ffffff";
+            ctx.font = font(52, 700); ctx.fillText("🍛 মেস ম্যানেজার", W / 2, 140);
+            var pcx = W / 2, pcy = 252, pr = 72;
+            ctx.save();
+            ctx.beginPath(); ctx.arc(pcx, pcy, pr, 0, Math.PI * 2); ctx.closePath(); ctx.clip();
+            if (photo) {
+              var side = Math.min(photo.naturalWidth, photo.naturalHeight);
+              ctx.drawImage(photo, (photo.naturalWidth - side) / 2, (photo.naturalHeight - side) / 2,
+                side, side, pcx - pr, pcy - pr, pr * 2, pr * 2);
+            } else {
+              ctx.fillStyle = "rgba(255,255,255,0.18)"; ctx.fillRect(pcx - pr, pcy - pr, pr * 2, pr * 2);
+              ctx.fillStyle = "#ffffff"; ctx.font = font(76, 700);
+              ctx.fillText(m.name.slice(0, 1), pcx, pcy + 27);
+            }
+            ctx.restore();
+            ctx.strokeStyle = "rgba(255,255,255,0.55)"; ctx.lineWidth = 4;
+            ctx.beginPath(); ctx.arc(pcx, pcy, pr, 0, Math.PI * 2); ctx.stroke();
+            ctx.fillStyle = "#ffffff";
+            ctx.font = font(64, 700); ctx.fillText(m.name, W / 2, 392);
+            ctx.font = font(44, 500); ctx.globalAlpha = 0.85;
+            ctx.fillText(monthLabel(p.month) + " মাসের বিবরণী", W / 2, 450);
+            ctx.globalAlpha = 1;
+            var rows = [
+              ["মোট মিল", num(m.meals) + "টি"],
+              ["মিল রেট (প্রতি মিল)", taka(p.mealRate)],
+              ["মিল খরচ", taka(m.mealCost)],
+              ["ভাড়া-বিলের সমান ভাগ", taka(m.fixedShare)],
+              ["মোট খরচ", taka(m.mealCost + m.fixedShare)],
+              ["নগদ জমা", taka(m.depositCash)],
+              ["নিজের খরচ থেকে জমা", taka(m.expensePaid)],
+              ["মোট জমা", taka(m.deposit)]
+            ];
+            var y = 600;
+            rows.forEach(function (row) {
+              ctx.textAlign = "left"; ctx.fillStyle = "#64748b"; ctx.font = font(46, 500);
+              ctx.fillText(row[0], 120, y);
+              ctx.textAlign = "right"; ctx.fillStyle = "#1a2e1d"; ctx.font = font(46, 700);
+              ctx.fillText(row[1], W - 120, y);
+              ctx.strokeStyle = "#e7e0c8"; ctx.lineWidth = 2;
+              ctx.beginPath(); ctx.moveTo(120, y + 34); ctx.lineTo(W - 120, y + 34); ctx.stroke();
+              y += 104;
+            });
+            var negative = m.balance < 0;
+            ctx.fillStyle = negative ? "#fef2f2" : "#f0fdf4";
+            roundRect(96, y + 6, W - 192, 190, 36); ctx.fill();
+            ctx.textAlign = "center";
+            ctx.fillStyle = "#64748b"; ctx.font = font(44, 600);
+            ctx.fillText(negative ? "দিতে হবে" : m.balance > 0 ? "ফেরত পাবেন" : "হিসাব মিলেছে", W / 2, y + 78);
+            ctx.fillStyle = negative ? "#dc2626" : "#15803d"; ctx.font = font(84, 700);
+            ctx.fillText(taka(Math.abs(m.balance)), W / 2, y + 168);
+            if (S.preparerName) {
+              ctx.fillStyle = "#14532d"; ctx.font = font(44, 700);
+              ctx.fillText("হিসাব প্রস্তুতকারী: " + S.preparerName, W / 2, H - 265);
+            }
+            ctx.fillStyle = "#94a3b8"; ctx.font = font(36, 400);
+            ctx.fillText("ব্যালেন্স = জমা − মিল খরচ − ভাড়া-বিলের সমান ভাগ", W / 2, H - 195);
+            ctx.fillStyle = "#14532d"; ctx.font = font(42, 700);
+            ctx.fillText(CREDIT, W / 2, H - 115);
+            canvas.toBlob(function (b) {
+              if (b) resolve(b); else reject(new Error("ছবি বানানো যায়নি"));
+            }, "image/png");
+          }
+          function start() {
+            if (!m.photo) { draw(null); return; }
+            var img = new Image();
+            img.onload = function () { draw(img); };
+            img.onerror = function () { draw(null); };
+            img.src = m.photo;
+          }
+          if (document.fonts && document.fonts.ready) document.fonts.ready.then(start, start);
+          else start();
+        });
+      }
+      function statementKey(p) {
+        var m = p.member;
+        return [S.profileId, S.month, m.balance, m.meals, m.deposit, m.fixedShare,
+          m.photo ? m.photo.length : 0, S.preparerName].join("|");
+      }
+      function prepareStatement() {
+        var p = profileData(S.profileId, S.month);
+        if (!p.member) return;
+        var key = statementKey(p);
+        if (preparedStatement && preparedStatement.key === key) {
+          var img0 = $("statement-img");
+          if (img0) img0.src = preparedStatement.url;
+          return;
+        }
+        makeStatementImage(p).then(function (blob) {
+          var file = new File([blob], "mess-hisab-" + S.month + ".png", { type: "image/png" });
+          preparedStatement = { key: key, file: file, url: URL.createObjectURL(blob) };
+          var img = $("statement-img");
+          if (img && S.profileId != null) img.src = preparedStatement.url;
+        }).catch(function () { /* পাঠানোর সময় আবার চেষ্টা হবে */ });
+      }
+      function downloadBlob(blob, filename) {
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url; a.download = filename;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      }
+      function downloadStatementImage() {
+        var p = profileData(S.profileId, S.month);
+        makeStatementImage(p).then(function (blob) {
+          downloadBlob(blob, "mess-hisab-" + S.month + ".png");
+          showToast("বিবরণীর ছবি ডাউনলোড হয়েছে ✓");
+        }).catch(function () { showToast("ছবি বানানো যায়নি"); });
+      }
+      function sendWhatsAppStatement() {
+        var p = profileData(S.profileId, S.month);
+        copyText(statementText(p));
+        var filename = "mess-hisab-" + S.month + ".png";
+        function shareFile(file) {
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            navigator.share({ files: [file] }).then(function () {
+              showToast("ছবি শেয়ার হয়েছে, লিখিত হিসাব কপি হয়েছে ✓ চ্যাটে পেস্ট করে পাঠিয়ে দিন");
+            }).catch(function (e) {
+              if (e && e.name === "AbortError") {
+                showToast("শেয়ার বাতিল হয়েছে — লিখিত হিসাব কপি করা আছে");
+              } else {
+                downloadBlob(file, filename);
+                showToast("ছবি ডাউনলোড হয়েছে, লিখিত হিসাব কপি হয়েছে ✓ WhatsApp চ্যাটে ছবি অ্যাটাচ করে লেখা পেস্ট করে পাঠান");
+              }
+            });
+            return;
+          }
+          downloadBlob(file, filename);
+          showToast("ছবি ডাউনলোড হয়েছে, লিখিত হিসাব কপি হয়েছে ✓ WhatsApp চ্যাটে ছবি অ্যাটাচ করে লেখা পেস্ট করে পাঠান");
+        }
+        if (preparedStatement && preparedStatement.key === statementKey(p)) {
+          shareFile(preparedStatement.file);
+          return;
+        }
+        makeStatementImage(p).then(function (blob) {
+          shareFile(new File([blob], filename, { type: "image/png" }));
+        }).catch(function () {
+          showToast("লিখিত হিসাব কপি হয়েছে — ছবি বানানো যায়নি, নিচে ছবি দেখে স্ক্রিনশট নিয়ে পাঠান");
+        });
+      }
+
+      loadState();
+      render();
+    </script>
+  <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js").catch(()=>{}));}</script>
+  </body>
+</html>
