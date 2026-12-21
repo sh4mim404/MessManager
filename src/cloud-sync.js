@@ -1,6 +1,7 @@
 const CONFIG_KEY = "mess-manager-cloud-config-v1";
 let client = null, authListener = null, revision = 0, channel = null;
-function getConfig(){try{return JSON.parse(localStorage.getItem(CONFIG_KEY)||"null")}catch(_){return null}}
+const DEFAULT_CONFIG={url:"https://matldhmoytjsoyydgiqn.supabase.co",anonKey:"sb_publishable_W7ZYhDYVs6IJgY61jPfDqw_Vgq4y2W8"};
+function getConfig(){try{return JSON.parse(localStorage.getItem(CONFIG_KEY)||"null")||DEFAULT_CONFIG}catch(_){return DEFAULT_CONFIG}}
 function configure(url,anonKey){
  const cleanUrl=String(url||"").trim().replace(/\/$/,""),cleanKey=String(anonKey||"").trim();
  if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(cleanUrl))throw new Error("Supabase Project URL সঠিক নয়");
