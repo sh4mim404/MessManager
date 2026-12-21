@@ -1,4 +1,3 @@
-import { createClient } from "@supabase/supabase-js";
 const CONFIG_KEY = "mess-manager-cloud-config-v1";
 let client = null, authListener = null, revision = 0, channel = null;
 function getConfig(){try{return JSON.parse(localStorage.getItem(CONFIG_KEY)||"null")}catch(_){return null}}
