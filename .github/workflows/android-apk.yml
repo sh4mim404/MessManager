@@ -2,6 +2,8 @@ name: Build Mess Manager APK
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [ main, master ]
   push:
     branches: [ main, master ]
 
@@ -11,33 +13,138 @@ jobs:
     steps:
       - name: Checkout project
         uses: actions/checkout@v4
-
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
-
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-
       - name: Install Node dependencies
         run: npm install
-
       - name: Bundle native share bridge
         run: npm run build:plugins
-
       - name: Add Android platform
         run: npx cap add android
-
       - name: Sync web app to Android
         run: npx cap sync android
+      - name: Apply custom Android launcher icon
+        shell: bash
+        run: |
+          mkdir -p android/app/src/main/res/drawable android/app/src/main/res/values android/app/src/main/res/mipmap-anydpi-v26 android/app/src/main/res/mipmap-anydpi
+          cat > android/app/src/main/res/values/mess_icon.xml <<'EOF'
+          <resources><color name="mess_icon_background">#075E50</color></resources>
+          EOF
+          cat > android/app/src/main/res/drawable/ic_launcher_foreground.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+            <path android:fillColor="#FFFFFFFF" android:pathData="M54,15 A35,35 0,1 0,54 85 A35,35 0,1 0,54 15"/>
+            <path android:strokeColor="#FF087E68" android:strokeWidth="3.5" android:fillColor="#00FFFFFF" android:pathData="M54,25 A29,29 0,1 0,54 83 A29,29 0,1 0,54 25"/>
+            <path android:fillColor="#FF087E68" android:pathData="M34,54 L74,54 C71,68 64,75 54,75 C44,75 37,68 34,54 Z"/>
+            <path android:strokeColor="#FFA7F3D0" android:strokeWidth="2.8" android:strokeLineCap="round" android:fillColor="#00FFFFFF" android:pathData="M43,59 Q54,67 65,59"/>
+            <path android:strokeColor="#FFFBBF24" android:strokeWidth="3.5" android:strokeLineCap="round" android:fillColor="#00FFFFFF" android:pathData="M44,39 Q39,34 44,28 M54,39 Q49,34 54,28 M64,39 Q59,34 64,28"/>
+            <path android:fillColor="#FFFBBF24" android:pathData="M79,72 A13,13 0,1 0,79 98 A13,13 0,1 0,79 72"/>
+            <path android:strokeColor="#FF075E50" android:strokeWidth="3" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00FFFFFF" android:pathData="M73,85 L78,90 L86,80"/>
+          </vector>
+          EOF
+          cat > android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+            <background android:drawable="@color/mess_icon_background"/>
+            <foreground android:drawable="@drawable/ic_launcher_foreground"/>
+          </adaptive-icon>
+          EOF
+          cp android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+          cat > android/app/src/main/res/mipmap-anydpi/ic_launcher.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="108" android:viewportHeight="108">
+            <path android:fillColor="#FF075E50" android:pathData="M0,0 L108,0 L108,108 L0,108 Z"/>
+            <path android:fillColor="#FFFFFFFF" android:pathData="M54,13 L88,40 L88,82 Q88,88 82,88 L26,88 Q20,88 20,82 L20,40 Z"/>
+            <path android:fillColor="#FF087E68" android:pathData="M34,57 C34,46 43,37 54,37 C65,37 74,46 74,57 L34,57 Z M32,61 L76,61 C74,75 66,83 54,83 C42,83 34,75 32,61 Z"/>
+          </vector>
+          EOF
+          cp android/app/src/main/res/mipmap-anydpi/ic_launcher.xml android/app/src/main/res/mipmap-anydpi/ic_launcher_round.xml
+      - name: Add Android Save As backup plugin
+        shell: bash
+        run: |
+          MAIN_ACTIVITY="$(find android/app/src/main/java -name MainActivity.java -print -quit)"
+          test -n "$MAIN_ACTIVITY"
+          PACKAGE="$(awk '$1 == "package" {gsub(";", "", $2); print $2; exit}' "$MAIN_ACTIVITY")"
+          test -n "$PACKAGE"
+          PLUGIN_DIR="$(dirname "$MAIN_ACTIVITY")"
+          cat > "$PLUGIN_DIR/BackupSaverPlugin.java" <<EOF
+          package $PACKAGE;
 
+          import android.app.Activity;
+          import android.content.Intent;
+          import android.net.Uri;
+          import android.util.Base64;
+          import java.io.OutputStream;
+          import androidx.activity.result.ActivityResult;
+          import com.getcapacitor.JSObject;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.ActivityCallback;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+
+          @CapacitorPlugin(name = "BackupSaver")
+          public class BackupSaverPlugin extends Plugin {
+            @PluginMethod
+            public void saveFile(PluginCall call) {
+              String filename = call.getString("filename");
+              String data = call.getString("data");
+              if (filename == null || data == null) {
+                call.reject("ব্যাকআপ ফাইলের তথ্য পাওয়া যায়নি");
+                return;
+              }
+              Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+              intent.addCategory(Intent.CATEGORY_OPENABLE);
+              intent.setType("application/json");
+              intent.putExtra(Intent.EXTRA_TITLE, filename);
+              startActivityForResult(call, intent, "saveFileResult");
+            }
+
+            @ActivityCallback
+            private void saveFileResult(PluginCall call, ActivityResult result) {
+              if (call == null) return;
+              if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null || result.getData().getData() == null) {
+                JSObject cancelled = new JSObject();
+                cancelled.put("cancelled", true);
+                call.resolve(cancelled);
+                return;
+              }
+              Uri uri = result.getData().getData();
+              try (OutputStream output = getContext().getContentResolver().openOutputStream(uri)) {
+                if (output == null) throw new IllegalStateException("ফাইল লেখা যায়নি");
+                byte[] bytes = Base64.decode(call.getString("data"), Base64.DEFAULT);
+                output.write(bytes);
+                output.flush();
+                JSObject saved = new JSObject();
+                saved.put("uri", uri.toString());
+                saved.put("cancelled", false);
+                call.resolve(saved);
+              } catch (Exception error) {
+                call.reject("ব্যাকআপ ফাইলে লেখা যায়নি: " + error.getMessage(), error);
+              }
+            }
+          }
+          EOF
+          python3 - "$MAIN_ACTIVITY" <<'PY'
+          import pathlib, sys
+          p = pathlib.Path(sys.argv[1])
+          src = p.read_text()
+          needle = "public class MainActivity extends BridgeActivity {"
+          replacement = "\n".join(["public class MainActivity extends BridgeActivity {", "    @Override", "    public void onCreate(android.os.Bundle savedInstanceState) {", "        registerPlugin(BackupSaverPlugin.class);", "        super.onCreate(savedInstanceState);", "    }"])
+          if "BackupSaverPlugin.class" not in src:
+              if needle not in src:
+                  raise SystemExit("Unexpected MainActivity template")
+              src = src.replace(needle, replacement, 1)
+          p.write_text(src)
+          PY
       - name: Build installable debug APK
-        run: cd android && ./gradlew assembleDebug
-
+        run: |
+          echo "Building Advanced Mess Manager APK with Android Save As support"
+          cd android && ./gradlew assembleDebug
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
