@@ -166,6 +166,7 @@
     <nav class="tabs" aria-label="প্রধান মেনু"><div class="inner" id="tabs"></div></nav>
 
     <script src="./native-share.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
     <script src="./cloud-sync.js"></script>
   <script>
       "use strict";
@@ -1442,6 +1443,7 @@ function historyHtml() {
         });
       }
 
+      window.addEventListener("online", scheduleCloudSync);
       loadState();
       if(window.MessCloud&&window.MessCloud.init()){
         window.MessCloud.getSession().then(async function(session){
