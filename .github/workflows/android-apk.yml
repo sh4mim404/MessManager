@@ -24,7 +24,7 @@ jobs:
           java-version: '21'
       - name: Install Node dependencies
         run: npm install
-      - name: Bundle native and cloud bridges
+      - name: Bundle native share bridge
         run: npm run build:plugins
       - name: Add Android platform
         run: npx cap add android
