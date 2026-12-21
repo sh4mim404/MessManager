@@ -6,7 +6,8 @@ function configure(url,anonKey){
  if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(cleanUrl))throw new Error("Supabase Project URL সঠিক নয়");
  if(cleanKey.length<30)throw new Error("Supabase Publishable/Anon Key সঠিক নয়");
  localStorage.setItem(CONFIG_KEY,JSON.stringify({url:cleanUrl,anonKey:cleanKey}));
- client=createClient(cleanUrl,cleanKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false},realtime:{params:{eventsPerSecond:5}}});return true;
+ if(!window.supabase||typeof window.supabase.createClient!=="function")throw new Error("Supabase লাইব্রেরি লোড হয়নি। ইন্টারনেট সংযোগ পরীক্ষা করে অ্যাপ আবার খুলুন।");
+ client=window.supabase.createClient(cleanUrl,cleanKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false},realtime:{params:{eventsPerSecond:5}}});return true;
 }
 function init(){const c=getConfig();if(!c)return false;configure(c.url,c.anonKey);return true}
 function requireClient(){if(!client&&!init())throw new Error("আগে Supabase সংযোগ সেটআপ করুন");return client}
