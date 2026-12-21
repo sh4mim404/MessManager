@@ -138,6 +138,8 @@
       nav.tabs button[aria-current="page"]{font-weight:700}
       .monthbtn{box-shadow:0 2px 8px rgba(20,60,45,.05)}
       @media(prefers-color-scheme:dark){:root{--bg:#0d1915;--surface:#14241d;--text:#edf7f1;--dim:#a4b8ad;--border:#294237;--accent:#34b996;--on-accent:#06271e;--green:#4adea5;--red:#fb7185;--hero:#075e50}.input{background:#102019}}
+      body[data-cloud-role="user"] #app button:not(.cloud-action),body[data-cloud-role="user"] #app input:not([type="hidden"]),body[data-cloud-role="user"] #app select,body[data-cloud-role="user"] #app textarea,body[data-cloud-role="user"] #app .filebtn{pointer-events:none;opacity:.55}body[data-cloud-role="user"] #app button:not(.cloud-action){filter:grayscale(.5)}
+      .cloud-users{display:flex;flex-direction:column;gap:.6rem}.cloud-user{display:flex;align-items:center;gap:.5rem;justify-content:space-between;padding:.55rem 0;border-bottom:1px solid var(--border)}.cloud-user .meta{min-width:0;flex:1}.cloud-user select{max-width:7rem}
       @media print {
         nav.tabs, .monthbtn, .notice-bar, #toast-slot, .card button, .filebtn { display:none !important; }
         body { background:#fff !important; color:#000 !important; }
@@ -164,6 +166,7 @@
     <nav class="tabs" aria-label="প্রধান মেনু"><div class="inner" id="tabs"></div></nav>
 
     <script src="./native-share.js"></script>
+    <script src="./cloud-sync.js"></script>
   <script>
       "use strict";
       var CATEGORIES = ["বাজার", "বুয়ার বেতন", "বাসা ভাড়া", "গ্যাস বিল", "বিদ্যুৎ বিল", "পানি বিল", "অন্যান্য"];
@@ -335,6 +338,7 @@
               expenses:S.expenses, meals:S.meals, preparerName:S.preparerName, nextId:S.nextId, history:S.history, settings:S.settings }
           };
           localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+          scheduleCloudSync();
         } catch (e) {
           var status = document.getElementById("save-status");
           if (status) status.textContent = "⚠️ সংরক্ষণ হয়নি—ব্যাকআপ নিন";
@@ -433,7 +437,7 @@
       function printReport() { window.print(); }
 
       function render() {
-        applyTheme(); saveState(); document.title = (S.settings.messName || "মেস ম্যানেজার") + " · হিসাব";
+        applyTheme(); document.body.dataset.cloudRole = S.cloudProfile && S.cloudProfile.status === "active" ? S.cloudProfile.role : "local"; saveState(); document.title = (S.settings.messName || "মেস ম্যানেজার") + " · হিসাব";
         $("month-label").textContent = monthLabel(S.month); var brand=$("brand-title"); if(brand) brand.textContent=S.settings.messName||"মেস ম্যানেজার";
         $("tabs").innerHTML = TABS.map(function (t) {
           var cur = S.tab === t.id && S.profileId == null;
@@ -926,6 +930,69 @@
         render();
       }
 
+      var cloudSyncTimer = null;
+      var cloudApplyingRemote = false;
+      var cloudUsersCache = [];
+      function cloudPayload(){return {month:S.month,members:S.members,deposits:S.deposits,expenses:S.expenses,meals:S.meals,preparerName:S.preparerName,nextId:S.nextId,history:S.history||[],settings:S.settings};}
+      function applyCloudPayload(d){
+        if(!d||!Array.isArray(d.members)||!Array.isArray(d.meals)||!Array.isArray(d.expenses)||!Array.isArray(d.deposits))throw new Error("অনলাইন হিসাবের ডেটা সঠিক নয়");
+        cloudApplyingRemote=true;
+        S.month=d.month||S.month;S.members=d.members;S.deposits=d.deposits;S.expenses=d.expenses;S.meals=d.meals;
+        S.preparerName=d.preparerName||"";S.nextId=Number(d.nextId)||1;S.history=Array.isArray(d.history)?d.history:[];
+        S.settings=Object.assign({},S.settings,d.settings||{});
+        saveState();cloudApplyingRemote=false;
+      }
+      function scheduleCloudSync(){
+        if(cloudApplyingRemote||!S.cloudProfile||S.cloudProfile.status!=="active"||S.cloudProfile.role!=="admin"||!window.MessCloud)return;
+        clearTimeout(cloudSyncTimer);
+        cloudSyncTimer=setTimeout(async function(){
+          try{await window.MessCloud.pushState(cloudPayload());var el=document.getElementById("cloud-sync-status");if(el)el.textContent="☁️ অনলাইনে সিঙ্ক হয়েছে";}
+          catch(e){console.error("Cloud sync failed",e);var el=document.getElementById("cloud-sync-status");if(el)el.textContent=e.code==="SYNC_CONFLICT"?"⚠️ অন্য Admin পরিবর্তন করেছেন—সর্বশেষ তথ্য লোড করুন":"⚠️ সিঙ্ক হয়নি—ইন্টারনেট সংযোগ পরীক্ষা করুন";}
+        },900);
+      }
+      function cloudPanelHtml(){
+        var cfg=window.MessCloud&&window.MessCloud.getConfig();
+        if(!cfg)return '<section class="card stack-sm"><h2 class="sec">☁️ Admin / User ও Online Sync</h2><p class="small dim">অনলাইন সিস্টেম চালু করতে Supabase Project URL ও Publishable Key দিন। এগুলো Supabase Dashboard → Project Settings → API থেকে পাবেন।</p><label class="f">Project URL</label><input id="cloud-url" class="input" type="url" placeholder="https://your-project.supabase.co"><label class="f">Publishable / anon key</label><input id="cloud-key" class="input" type="password" autocomplete="off" placeholder="sb_publishable_..."><button class="btn cloud-action" onclick="cloudConfigure()">অনলাইন সংযোগ সেটআপ</button></section>';
+        if(!S.cloudSession)return '<section class="card stack-sm"><h2 class="sec">☁️ Online Account</h2><p class="small dim">একই মেসের Admin বা User হিসেবে প্রবেশ করুন। নতুন অ্যাকাউন্ট Admin অনুমোদন না দেওয়া পর্যন্ত Pending থাকবে।</p><label class="f">Email</label><input id="cloud-email" class="input" type="email" autocomplete="username" placeholder="name@example.com"><label class="f">Password</label><input id="cloud-password" class="input" type="password" autocomplete="current-password" placeholder="কমপক্ষে ৬ অক্ষর"><div class="grid2"><button class="btn cloud-action" onclick="cloudLogin()">Login</button><button class="btn-ghost cloud-action" onclick="cloudSignup()">নতুন অ্যাকাউন্ট</button></div><button class="btn-ghost cloud-action" onclick="cloudResetPassword()">Password Reset Email</button><button class="btn-ghost cloud-action" onclick="cloudForgetConfig()">সংযোগ সেটিংস পরিবর্তন</button></section>';
+        var p=S.cloudProfile;
+        if(!p)return '<section class="card stack-sm"><h2 class="sec">☁️ Online Account</h2><p class="err">অ্যাকাউন্টের অনুমতি যাচাই করা যাচ্ছে না।</p><button class="btn cloud-action" onclick="cloudLogout()">Logout</button></section>';
+        if(p.status!=="active")return '<section class="card stack-sm"><h2 class="sec">☁️ অ্যাকাউন্ট অনুমোদনের অপেক্ষায়</h2><p>'+esc(p.email)+'</p><p class="small dim">Admin আপনার অ্যাকাউন্ট Active করলে একই ইমেইল দিয়ে আবার Login করুন।</p><button class="btn cloud-action" onclick="cloudLogout()">Logout</button></section>';
+        var role=p.role==="admin"?"Admin":"User";
+        var html='<section class="card stack-sm"><h2 class="sec">☁️ Online Sync</h2><p><strong>'+esc(p.email)+'</strong> · '+role+'</p><p id="cloud-sync-status" class="small dim">☁️ সংযোগ প্রস্তুত</p><div class="grid2"><button class="btn-ghost cloud-action" onclick="cloudRefresh()">সর্বশেষ হিসাব আনুন</button><button class="btn-ghost cloud-action" onclick="cloudLogout()">Logout</button></div>';
+        if(p.role==="admin"){
+          html+='<p class="small dim">এই ডিভাইসের পুরোনো Local হিসাব প্রথমবার অনলাইনে তুলতে নিচের Import ব্যবহার করুন। এতে বর্তমান Online হিসাব প্রতিস্থাপিত হবে।</p><button class="btn cloud-action" onclick="cloudImportLocal()">এই ডিভাইসের হিসাব Online-এ Import</button><button class="btn-ghost cloud-action" onclick="cloudLoadUsers()">User Account পরিচালনা</button>';
+          if(cloudUsersCache.length)html+='<div class="cloud-users">'+cloudUsersCache.map(function(u){return '<div class="cloud-user"><div class="meta"><strong>'+esc(u.email)+'</strong><div class="small dim">'+esc(u.role)+' · '+esc(u.status)+'</div></div><select class="input" aria-label="Role" onchange="cloudSetUser(\''+u.user_id+'\',\'role\',this.value)" '+(u.user_id===p.user_id?'disabled':'')+'><option value="user"'+(u.role==="user"?" selected":"")+'>User</option><option value="admin"'+(u.role==="admin"?" selected":"")+'>Admin</option></select><select class="input" aria-label="Status" onchange="cloudSetUser(\''+u.user_id+'\',\'status\',this.value)" '+(u.user_id===p.user_id?'disabled':'')+'><option value="pending"'+(u.status==="pending"?" selected":"")+'>Pending</option><option value="active"'+(u.status==="active"?" selected":"")+'>Active</option><option value="disabled"'+(u.status==="disabled"?" selected":"")+'>Disabled</option></select></div>';}).join("")+'</div>';
+        }else html+='<p class="small dim">User অ্যাকাউন্টে হিসাব দেখা যাবে; পরিবর্তন Admin-এর অনুমতিতে হবে।</p>';
+        return html+'</section>';
+      }
+      function cloudConfigure(){
+        try{window.MessCloud.configure(document.getElementById("cloud-url").value,document.getElementById("cloud-key").value);render();showToast("Supabase সংযোগ সেটআপ হয়েছে");}
+        catch(e){showToast(e.message||"সংযোগ সেটআপ হয়নি");}
+      }
+      async function cloudLogin(){
+        try{var email=document.getElementById("cloud-email").value,password=document.getElementById("cloud-password").value;await window.MessCloud.signIn(email,password);await cloudAfterLogin();showToast("Login সফল");}
+        catch(e){showToast(e.message||"Login করা যায়নি");}
+      }
+      async function cloudSignup(){
+        try{var email=document.getElementById("cloud-email").value,password=document.getElementById("cloud-password").value;if(password.length<6)throw new Error("Password কমপক্ষে ৬ অক্ষরের হতে হবে");var d=await window.MessCloud.signUp(email,password);if(d.session){await cloudAfterLogin();showToast("অ্যাকাউন্ট তৈরি হয়েছে; Admin অনুমোদন প্রয়োজন");}else showToast("অ্যাকাউন্ট তৈরি হয়েছে। ইমেইল Confirm করে Login করুন।");render();}
+        catch(e){showToast(e.message||"অ্যাকাউন্ট তৈরি হয়নি");}
+      }
+      async function cloudResetPassword(){try{var email=document.getElementById("cloud-email").value;if(!email)throw new Error("আগে Email লিখুন");await window.MessCloud.resetPassword(email);showToast("Password reset ইমেইল পাঠানো হয়েছে");}catch(e){showToast(e.message||"Reset ইমেইল পাঠানো যায়নি");}}
+      async function cloudAfterLogin(){
+        S.cloudSession=await window.MessCloud.getSession();S.cloudProfile=await window.MessCloud.getMyProfile();
+        if(S.cloudProfile&&S.cloudProfile.status==="active"){
+          var remote=await window.MessCloud.pullState();
+          if(remote.data&&Array.isArray(remote.data.members))applyCloudPayload(remote.data);
+          window.MessCloud.subscribe(function(row){if(row.data&&Array.isArray(row.data.members)){applyCloudPayload(row.data);render();showToast("☁️ অন্য Admin-এর পরিবর্তন Sync হয়েছে");}});
+        }
+        render();
+      }
+      async function cloudLogout(){try{await window.MessCloud.signOut();}catch(e){}S.cloudSession=null;S.cloudProfile=null;cloudUsersCache=[];render();showToast("Logout হয়েছে");}
+      function cloudForgetConfig(){if(!confirm("এই ডিভাইসের Supabase সংযোগ তথ্য মুছবেন?"))return;localStorage.removeItem("mess-manager-cloud-config-v1");S.cloudSession=null;S.cloudProfile=null;render();}
+      async function cloudRefresh(){try{var remote=await window.MessCloud.pullState();if(remote.data&&Array.isArray(remote.data.members))applyCloudPayload(remote.data);render();showToast("সর্বশেষ অনলাইন হিসাব লোড হয়েছে");}catch(e){showToast(e.message||"সিঙ্ক করা যায়নি");}}
+      async function cloudImportLocal(){if(!confirm("এই ডিভাইসের সব সদস্য, মিল, জমা, খরচ ও ইতিহাস অনলাইন ডেটা দিয়ে প্রতিস্থাপন করবেন? আগে অন্য ডিভাইসের হিসাব থাকলে তা ওভাররাইট হতে পারে।"))return;try{await window.MessCloud.pushState(cloudPayload());S.cloudNeedsImport=false;render();showToast("এই ডিভাইসের হিসাব Online-এ Import হয়েছে ✓");}catch(e){showToast(e.message||"Import হয়নি");}}
+      async function cloudLoadUsers(){try{cloudUsersCache=await window.MessCloud.listProfiles();render();}catch(e){showToast(e.message||"User তালিকা আনা যায়নি");}}
+      async function cloudSetUser(id,field,value){if(!S.cloudProfile||S.cloudProfile.role!=="admin")return;try{var change={};change[field]=value;await window.MessCloud.updateProfile(id,change);cloudUsersCache=await window.MessCloud.listProfiles();render();showToast("User permission আপডেট হয়েছে");}catch(e){showToast(e.message||"Permission আপডেট হয়নি");}}
       function settingsHtml() {
         var st=S.settings,bytes=0;try{bytes=new Blob([localStorage.getItem(STORAGE_KEY)||""]).size;}catch(e){}
         var last=st.lastBackupAt?new Date(st.lastBackupAt).toLocaleString("bn-BD"):"এখনো ব্যাকআপ নেওয়া হয়নি";
@@ -937,6 +1004,7 @@
         '<section class="card stack-sm"><h2 class="sec">💾 ব্যাকআপ ও পুনরুদ্ধার</h2><button class="btn" onclick="saveBackupToDevice()">📥 ফোনে ব্যাকআপ সংরক্ষণ</button><button class="btn-ghost" onclick="backupData()">↗️ ব্যাকআপ শেয়ার করুন</button><label class="filebtn">⬆️ ব্যাকআপ থেকে পুনরুদ্ধার<input type="file" accept="application/json,.json" class="hidden-file" onchange="restoreData(this)"></label><button class="btn-ghost" onclick="restoreSafetySnapshot()">↩️ রিস্টোরের আগের তথ্য ফেরত</button></section>'+
         '<section class="card stack-sm"><h2 class="sec">📚 ইতিহাস ও তথ্য</h2><button class="btn-ghost" onclick="goTab(&quot;history&quot;)">🕘 সম্পাদনা ও মুছে ফেলার ইতিহাস</button><button class="btn-ghost" onclick="exportCSV()">📊 সারণি ফাইল তৈরি</button><button class="btn-ghost" onclick="printReport()">🖨️ পিডিএফ / প্রিন্ট</button></section>'+
         '<section class="card stack-sm"><h2 class="sec">📱 ডেটা ও স্টোরেজ</h2><div class="settings-stat"><span>এই ডিভাইসে সংরক্ষিত ডেটা</span><strong>'+(bytes/1024).toFixed(1)+' KB</strong></div><div class="settings-stat"><span>সদস্য</span><strong>'+bn(S.members.length)+' জন</strong></div><div class="settings-stat"><span>ইতিহাস</span><strong>'+bn((S.history||[]).length)+'টি</strong></div><p class="small dim">ডেটা এই ডিভাইসের অ্যাপ স্টোরেজে থাকে। অ্যাপের ডেটা মুছে ফেললে ব্যাকআপ ছাড়া তথ্য ফেরত পাওয়া যাবে না।</p></section>'+
+        cloudPanelHtml()+
         '<section class="card stack-sm"><h2 class="sec">ℹ️ অ্যাপ সম্পর্কে</h2><p class="small dim">অ্যাডভান্সড মেস ম্যানেজার · বাংলা সংস্করণ · সংস্করণ ২.০</p></section></div>';
       }
       function applyTheme(){var mode=(S.settings&&S.settings.theme)||"system";document.documentElement.setAttribute("data-theme",mode);document.documentElement.style.colorScheme=mode==="system"?"light dark":mode;}
@@ -1375,6 +1443,12 @@ function historyHtml() {
       }
 
       loadState();
+      if(window.MessCloud&&window.MessCloud.init()){
+        window.MessCloud.getSession().then(async function(session){
+          if(session){try{await cloudAfterLogin();}catch(e){console.error("Cloud login restore failed",e);S.cloudSession=session;render();showToast(e.message||"অনলাইন ডেটা লোড হয়নি");}}
+          else render();
+        }).catch(function(e){console.error(e);render();});
+      }
       render();
       if (S.settings.lastBackupAt && (Date.now()-new Date(S.settings.lastBackupAt).getTime()) > S.settings.backupReminderDays*86400000) showToast("🔔 ব্যাকআপ নেওয়ার সময় হয়েছে — সেটিংসে গিয়ে ব্যাকআপ নিন");
     </script>
