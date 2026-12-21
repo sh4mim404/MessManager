@@ -30,14 +30,17 @@ jobs:
         run: npx cap add android
       - name: Sync web app to Android
         run: npx cap sync android
-      - name: Apply custom Android launcher icon
+      - name: Apply Mess Manager launcher icon to all Android resources
         shell: bash
         run: |
-          mkdir -p android/app/src/main/res/drawable android/app/src/main/res/values android/app/src/main/res/mipmap-anydpi-v26 android/app/src/main/res/mipmap-anydpi
-          cat > android/app/src/main/res/values/mess_icon.xml <<'EOF'
-          <resources><color name="mess_icon_background">#075E50</color></resources>
+          RES="android/app/src/main/res"
+          mkdir -p "$RES/drawable" "$RES/values" "$RES/mipmap-anydpi-v26" "$RES/mipmap-anydpi"
+          # Remove generated default launcher PNGs so they cannot override the new icon.
+          find "$RES" -type f \( -name 'ic_launcher.png' -o -name 'ic_launcher_round.png' \) -delete
+          cat > "$RES/values/mess_icon.xml" <<'EOF'
+          <resources><color name="mess_icon_background">#073B35</color></resources>
           EOF
-          cat > android/app/src/main/res/drawable/ic_launcher_foreground.xml <<'EOF'
+          cat > "$RES/drawable/mess_manager_foreground.xml" <<'EOF'
           <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
             <path android:fillColor="#FFFFFFFF" android:pathData="M54,15 A35,35 0,1 0,54 85 A35,35 0,1 0,54 15"/>
             <path android:strokeColor="#FF087E68" android:strokeWidth="3.5" android:fillColor="#00FFFFFF" android:pathData="M54,25 A29,29 0,1 0,54 83 A29,29 0,1 0,54 25"/>
@@ -48,21 +51,38 @@ jobs:
             <path android:strokeColor="#FF075E50" android:strokeWidth="3" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00FFFFFF" android:pathData="M73,85 L78,90 L86,80"/>
           </vector>
           EOF
-          cat > android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF'
+          cat > "$RES/mipmap-anydpi-v26/mess_manager_launcher.xml" <<'EOF'
           <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
             <background android:drawable="@color/mess_icon_background"/>
-            <foreground android:drawable="@drawable/ic_launcher_foreground"/>
+            <foreground android:drawable="@drawable/mess_manager_foreground"/>
           </adaptive-icon>
           EOF
-          cp android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
-          cat > android/app/src/main/res/mipmap-anydpi/ic_launcher.xml <<'EOF'
+          cp "$RES/mipmap-anydpi-v26/mess_manager_launcher.xml" "$RES/mipmap-anydpi-v26/mess_manager_launcher_round.xml"
+          cat > "$RES/mipmap-anydpi/mess_manager_launcher.xml" <<'EOF'
           <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="108" android:viewportHeight="108">
-            <path android:fillColor="#FF075E50" android:pathData="M0,0 L108,0 L108,108 L0,108 Z"/>
-            <path android:fillColor="#FFFFFFFF" android:pathData="M54,13 L88,40 L88,82 Q88,88 82,88 L26,88 Q20,88 20,82 L20,40 Z"/>
-            <path android:fillColor="#FF087E68" android:pathData="M34,57 C34,46 43,37 54,37 C65,37 74,46 74,57 L34,57 Z M32,61 L76,61 C74,75 66,83 54,83 C42,83 34,75 32,61 Z"/>
+            <path android:fillColor="#FF087E68" android:pathData="M0,0 L108,0 L108,108 L0,108 Z"/>
+            <path android:fillColor="#FFFFFFFF" android:pathData="M54,15 A35,35 0,1 0,54 85 A35,35 0,1 0,54 15"/>
+            <path android:fillColor="#FF087E68" android:pathData="M34,54 L74,54 C71,68 64,75 54,75 C44,75 37,68 34,54 Z"/>
+            <path android:strokeColor="#FFFBBF24" android:strokeWidth="4" android:strokeLineCap="round" android:pathData="M44,39 L44,28 M54,39 L54,28 M64,39 L64,28"/>
           </vector>
           EOF
-          cp android/app/src/main/res/mipmap-anydpi/ic_launcher.xml android/app/src/main/res/mipmap-anydpi/ic_launcher_round.xml
+          cp "$RES/mipmap-anydpi/mess_manager_launcher.xml" "$RES/mipmap-anydpi/mess_manager_launcher_round.xml"
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          src = p.read_text()
+          match = re.search(r'<application\b[^>]*>', src, re.S)
+          if not match:
+              raise SystemExit("AndroidManifest.xml has no application element")
+          tag = match.group(0)
+          tag = re.sub(r'\s+android:icon="[^"]*"', '', tag)
+          tag = re.sub(r'\s+android:roundIcon="[^"]*"', '', tag)
+          tag = tag[:-1] + ' android:icon="@mipmap/mess_manager_launcher" android:roundIcon="@mipmap/mess_manager_launcher_round">'
+          src = src[:match.start()] + tag + src[match.end():]
+          p.write_text(src)
+          print("Launcher icon manifest:", tag)
+          PY
       - name: Add Android Save As backup plugin
         shell: bash
         run: |
