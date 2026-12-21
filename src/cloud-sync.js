@@ -1,0 +1,26 @@
+import { createClient } from "@supabase/supabase-js";
+const CONFIG_KEY = "mess-manager-cloud-config-v1";
+let client = null, authListener = null, revision = 0, channel = null;
+function getConfig(){try{return JSON.parse(localStorage.getItem(CONFIG_KEY)||"null")}catch(_){return null}}
+function configure(url,anonKey){
+ const cleanUrl=String(url||"").trim().replace(/\/$/,""),cleanKey=String(anonKey||"").trim();
+ if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(cleanUrl))throw new Error("Supabase Project URL সঠিক নয়");
+ if(cleanKey.length<30)throw new Error("Supabase Publishable/Anon Key সঠিক নয়");
+ localStorage.setItem(CONFIG_KEY,JSON.stringify({url:cleanUrl,anonKey:cleanKey}));
+ client=createClient(cleanUrl,cleanKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false},realtime:{params:{eventsPerSecond:5}}});return true;
+}
+function init(){const c=getConfig();if(!c)return false;configure(c.url,c.anonKey);return true}
+function requireClient(){if(!client&&!init())throw new Error("আগে Supabase সংযোগ সেটআপ করুন");return client}
+async function signUp(email,password){const {data,error}=await requireClient().auth.signUp({email:email.trim(),password});if(error)throw error;return data}
+async function signIn(email,password){const {data,error}=await requireClient().auth.signInWithPassword({email:email.trim(),password});if(error)throw error;return data}
+async function signOut(){const {error}=await requireClient().auth.signOut();if(error)throw error}
+async function resetPassword(email){const {error}=await requireClient().auth.resetPasswordForEmail(email.trim());if(error)throw error}
+async function getSession(){const {data,error}=await requireClient().auth.getSession();if(error)throw error;return data.session}
+function onAuthStateChange(cb){if(authListener)authListener.unsubscribe();authListener=requireClient().auth.onAuthStateChange((event,session)=>cb(event,session)).data.subscription;return authListener}
+async function getMyProfile(){const c=requireClient(),{data:{user}}=await c.auth.getUser();if(!user)return null;const {data,error}=await c.from("mess_profiles").select("user_id,email,role,status,created_at").eq("user_id",user.id).single();if(error)throw error;return data}
+async function pullState(){const {data,error}=await requireClient().from("mess_state").select("data,revision,updated_at").eq("id",1).single();if(error)throw error;revision=Number(data.revision)||0;return data}
+async function pushState(state){const expected=revision;const {data,error}=await requireClient().from("mess_state").update({data:state,revision:expected+1,updated_at:new Date().toISOString()}).eq("id",1).eq("revision",expected).select("revision,updated_at").maybeSingle();if(error)throw error;if(!data){const latest=await pullState();const e=new Error("অন্য Admin ইতোমধ্যে হিসাব পরিবর্তন করেছেন। সর্বশেষ তথ্য রিলোড করা হয়েছে।");e.code="SYNC_CONFLICT";e.latest=latest;throw e}revision=Number(data.revision);return data}
+async function listProfiles(){const {data,error}=await requireClient().from("mess_profiles").select("user_id,email,role,status,created_at").order("created_at",{ascending:true});if(error)throw error;return data||[]}
+async function updateProfile(userId,changes){const safe={};if(changes.role==="admin"||changes.role==="user")safe.role=changes.role;if(["active","pending","disabled"].includes(changes.status))safe.status=changes.status;const {data,error}=await requireClient().from("mess_profiles").update(safe).eq("user_id",userId).select("user_id,email,role,status").single();if(error)throw error;return data}
+function subscribe(cb){const c=requireClient();if(channel)c.removeChannel(channel);channel=c.channel("mess-state-live").on("postgres_changes",{event:"UPDATE",schema:"public",table:"mess_state",filter:"id=eq.1"},p=>{if(p.new&&Number(p.new.revision)>revision){revision=Number(p.new.revision);cb(p.new)}}).subscribe();return channel}
+window.MessCloud={getConfig,configure,init,signUp,signIn,signOut,resetPassword,getSession,onAuthStateChange,getMyProfile,pullState,pushState,listProfiles,updateProfile,subscribe};
