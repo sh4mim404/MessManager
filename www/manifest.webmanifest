@@ -1,6 +1,6 @@
 {
-  "name":"অ্যাডভান্সড মেস ম্যানেজার",
-  "short_name":"মেস ম্যানেজার",
+  "name":"Mess Manager",
+  "short_name":"Mess Manager",
   "lang":"bn",
   "start_url":"./",
   "scope":"./",
