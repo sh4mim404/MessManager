@@ -1,6 +1,6 @@
 {
   "appId":"com.messmanager.app",
-  "appName":"অ্যাডভান্সড মেস ম্যানেজার",
+  "appName":"Mess Manager",
   "webDir":"www",
   "server":{"androidScheme":"https"}
 }
