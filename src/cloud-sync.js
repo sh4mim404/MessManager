@@ -74,4 +74,4 @@ async function uploadProfileImage(file){
  return data.publicUrl+"?v="+Date.now();
 }
 function subscribe(cb){const c=requireClient();if(channel)c.removeChannel(channel);channel=c.channel("mess-state-live").on("postgres_changes",{event:"UPDATE",schema:"public",table:"mess_state",filter:"id=eq.1"},p=>{if(p.new&&Number(p.new.revision)>revision){revision=Number(p.new.revision);cb(p.new)}}).subscribe();return channel}
-window.MessCloud={getConfig,configure,init,signUp,signIn,signOut,resetPassword,getSession,onAuthStateChange,getMyProfile,pullState,pushState,listProfiles,updateProfile,subscribe};
+window.MessCloud={getConfig,configure,init,signUp,signIn,signOut,resetPassword,getSession,onAuthStateChange,getMyProfile,pullState,pushState,listProfiles,updateProfile,uploadProfileImage,subscribe};
