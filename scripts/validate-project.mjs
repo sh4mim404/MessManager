@@ -88,6 +88,8 @@ assert(cloudSource.includes('await c.auth.signOut({scope:"local"})'), "Logout mu
 assert(cloudSource.includes("clearPersistedAuth();revision=0;"), "Logout must clear persisted auth state and reset the revision");
 assert(cloudSource.includes('if(item.userId!==userId)throw new Error("অন্য অ্যাকাউন্টের অপেক্ষমাণ ডেটা সিঙ্ক করা যাবে না")'), "Pending data must never sync under a different account");
 assert(cloudSource.includes("if(item.blocked)return {synced:false,pending:true,blocked:true}"), "Blocked offline snapshots must remain blocked");
+assert(html.includes('async function cloudLoadUsers(){if(!S.cloudProfile||S.cloudProfile.role!=="admin"||S.cloudProfile.status!=="active")'), "User list refresh must require an active Admin");
+assert(html.includes('if(!S.cloudProfile||S.cloudProfile.role!=="admin"||S.cloudProfile.status!=="active"){showToast("শুধু সক্রিয় Admin অ্যাকাউন্ট পরিবর্তন করতে পারবেন")'), "Role/status changes must require an active Admin");
 assert(cloudSource.includes("if(Number(item.baseRevision)!==revision){item.blocked=true;await writePending(key,item);"), "Revision conflicts must preserve and block the pending snapshot");
 assert(cloudSource.includes('conflict.code="SYNC_CONFLICT";throw conflict;'), "Revision conflicts must be surfaced to the caller");
 assert(cloudSource.includes('if(!item.state||!Array.isArray(item.state.members)||!Array.isArray(item.state.meals))throw new Error("অপেক্ষমাণ ডেটার কাঠামো সঠিক নয়")'), "Malformed pending snapshots must not be uploaded");
