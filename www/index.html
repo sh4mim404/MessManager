@@ -639,10 +639,10 @@
               (m.fixedShare > 0 ? " · ভাড়া-বিল " + taka(m.fixedShare) : "") + "</span></span>" +
             '<span style="text-align:right;flex-shrink:0"><span class="bold ' + (m.balance < 0 ? "neg" : "pos") + '" style="display:block;font-size:1.125rem">' + taka(m.balance) + "</span>" +
             '<span class="dim" style="display:block;font-size:.75rem">' +
-              (m.balance < 0 ? "দিতে হবে" : m.balance > 0 ? "ফেরত পাবেন" : "হিসাব মিলেছে") + " ›</span></span>" +
+              (m.balance < 0 ? "দিতে হবে" : m.balance > 0 ? "ফেরত পাবেন" : "হিসাব মিলেছে") + (canOpenMemberProfiles ? " ›" : "") + "</span></span>" +
             (canOpenMemberProfiles ? "</button></li>" : "</div></li>");
         });
-        html += '</ul><p class="small dim center">ব্যালেন্স = জমা − মিল খরচ − ভাড়া-বিলের সমান ভাগ · সদস্যের নামে ট্যাপ করলে তার প্রোফাইল ও মাসের বিবরণী খুলবে</p></div>';
+        html += '</ul><p class="small dim center">ব্যালেন্স = জমা − মিল খরচ − ভাড়া-বিলের সমান ভাগ' + (canOpenMemberProfiles ? ' · সদস্যের নামে ট্যাপ করলে তার প্রোফাইল ও মাসের বিবরণী খুলবে' : '') + '</p></div>';
         return html;
       }
 
