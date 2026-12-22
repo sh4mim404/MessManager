@@ -27,8 +27,8 @@ assert(permissionSql.includes("p.permissions -> permission_key = 'true'::jsonb")
 assert(permissionSql.includes("mess_protect_last_active_admin"), "Last active Admin protection is missing");
 assert(cloudSource.includes("async function getMyPermissions()"), "Missing current-user permission loader");
 assert(cloudSource.includes("snapshotId:createPendingSnapshotId()"), "Pending sync snapshots must have unique IDs");
-assert(cloudSource.includes("latest.snapshotId===item.snapshotId"), "Pending sync cleanup must preserve a newer snapshot");
-assert(cloudSource.includes("!latest.snapshotId&&latest.createdAt===item.createdAt"), "Legacy pending snapshots must use guarded timestamp matching");
+assert(cloudSource.includes("expected.snapshotId?current.snapshotId===expected.snapshotId"), "Pending sync cleanup must preserve a newer snapshot");
+assert(cloudSource.includes("!current.snapshotId&&current.createdAt===expected.createdAt"), "Legacy pending snapshots must use guarded timestamp matching");
 assert(cloudSource.includes("async function removePendingIfMatches(key,expected)"), "Pending cleanup must compare-and-delete atomically");
 assert(cloudSource.includes("tx.objectStore(PENDING_STORE),request=store.get(key)"), "Pending cleanup must read within the IndexedDB write transaction");
 assert(cloudSource.includes("getMyPermissions,getUserPermissions"), "Current-user permission loader is not exported");
