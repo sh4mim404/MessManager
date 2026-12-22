@@ -195,7 +195,7 @@ begin
 
   return jsonb_build_object(
     'data', jsonb_build_object(
-      'month', case when can_dashboard or public.mess_has_permission('settings_manage')
+      'month', case when can_dashboard or can_backup or public.mess_has_permission('settings_manage')
         then current_data -> 'month' else null end,
       'members', case
         when can_members or can_dashboard or can_backup then coalesce(current_data -> 'members','[]'::jsonb)
@@ -209,7 +209,7 @@ begin
       'meals', case when can_meals or can_dashboard or can_backup then coalesce(current_data -> 'meals','[]'::jsonb) else '[]'::jsonb end,
       'deposits', case when can_deposits or can_dashboard or can_backup then coalesce(current_data -> 'deposits','[]'::jsonb) else '[]'::jsonb end,
       'expenses', case when can_expenses or can_dashboard or can_backup then coalesce(current_data -> 'expenses','[]'::jsonb) else '[]'::jsonb end,
-      'preparerName', case when can_dashboard or public.mess_has_permission('settings_manage')
+      'preparerName', case when can_dashboard or can_backup or public.mess_has_permission('settings_manage')
         then current_data -> 'preparerName' else null end,
       'nextId', coalesce(current_data -> 'nextId','1'::jsonb),
       'history', case when can_history then public.mess_filter_permitted_history(coalesce(current_data -> 'history','[]'::jsonb)) else '[]'::jsonb end,
