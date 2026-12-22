@@ -286,9 +286,13 @@ grant execute on function public.mess_push_permitted_state(jsonb,bigint) to auth
 
 -- Realtime publishes only revision metadata, never the JSON state.
 create table if not exists public.mess_state_events (
-  revision bigint primary key,
+  id integer primary key check (id = 1),
+  revision bigint not null,
   updated_at timestamptz not null default now()
 );
+insert into public.mess_state_events(id,revision,updated_at)
+select 1,revision,updated_at from public.mess_state where id=1
+on conflict(id) do update set revision=excluded.revision,updated_at=excluded.updated_at;
 alter table public.mess_state_events enable row level security;
 drop policy if exists "active members read mess state events" on public.mess_state_events;
 create policy "active members read mess state events"
@@ -304,9 +308,9 @@ security definer
 set search_path = public
 as $$
 begin
-  insert into public.mess_state_events(revision,updated_at)
-  values(new.revision,new.updated_at)
-  on conflict(revision) do nothing;
+  insert into public.mess_state_events(id,revision,updated_at)
+  values(1,new.revision,new.updated_at)
+  on conflict(id) do update set revision=excluded.revision,updated_at=excluded.updated_at;
   return new;
 end;
 $$;
