@@ -74,6 +74,17 @@
 - Release notes, versioning, migration guide ও rollback steps।
 - PR review শেষে user approval ছাড়া merge নয়।
 
+## বর্তমান বাস্তবায়ন অবস্থা (২০২৬-১২-২২)
+
+- [x] Node.js-ভিত্তিক zero-cost static validation script যোগ করা হয়েছে: `npm test`।
+- [x] GitHub Actions validation workflow যোগ করা হয়েছে; প্রথম run/result এখনও পাওয়া যায়নি।
+- [x] Per-user permission table, default-deny lookup function এবং last-active-admin protection-এর additive SQL migration তৈরি হয়েছে।
+- [ ] `202612220003_mess_user_permissions.sql` production Supabase-এ প্রয়োগ ও SQL verification বাকি; অনুমতি ছাড়া production database পরিবর্তন করা হয়নি।
+- [ ] Permission UI এবং granular data-write enforcement বাকি; বর্তমান একক `mess_state` JSON document-এ record-level authorization নিরাপদে প্রয়োগ করা যায় না।
+- [ ] Multi-Mess tenant migration, record-level relational sync, backup/restore QA ও Android release QA বাকি।
+
+**নিরাপত্তা সীমা:** permission migration প্রয়োগ এবং relational record model সম্পন্ন না হওয়া পর্যন্ত existing Admin-only `mess_state` write policy অপরিবর্তিত থাকবে। UI-তে permission toggle দেখালেই সেটিকে security enforcement বলা যাবে না।
+
 ## প্রথম কাজের অগ্রগতি
 - [x] Service Worker cache policy: Supabase/third-party/dynamic requests bypass cache; app shell/static assets only.
 - [ ] Verify offline navigation and static asset cache behavior on Android WebView + browser.
