@@ -340,7 +340,7 @@ begin
       end if;
     end if;
 
-    if can_manage_settings and public.mess_has_permission('reports_view') and p_data ? 'history' then
+    if public.mess_is_admin() and can_manage_settings and public.mess_has_permission('reports_view') and p_data ? 'history' then
       new_data := jsonb_set(new_data,'{history}',p_data -> 'history',true);
     elsif public.mess_has_permission('reports_view') and p_data ? 'history'
       and p_data -> 'history' is distinct from old_data -> 'history' then
