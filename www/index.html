@@ -1058,8 +1058,9 @@
       var cloudPermissionCache = {};
       var lastCloudSnapshot = null;
       function cloudHasPermission(key){
-        if(!S.cloudSession||!S.cloudProfile)return true;
-        if(S.cloudProfile.role==="admin"&&S.cloudProfile.status==="active")return true;
+        if(!S.cloudSession)return true;
+        if(!S.cloudProfile||S.cloudProfile.status!=="active")return false;
+        if(S.cloudProfile.role==="admin")return true;
         return cloudPermissionCache[key]===true;
       }
       function cloudRequirePermission(key){
@@ -1068,10 +1069,38 @@
         return false;
       }
       function cloudCanViewTab(tab){
-        if(tab==="settings")return cloudHasPermission("settings_manage")||cloudHasPermission("backup_export")||cloudHasPermission("backup_restore");
-        var permission={home:"dashboard_view",members:"members_view",meals:"meals_view",deposit:"deposits_view",expense:"expenses_view",history:"reports_view"}[tab];
-        return !permission||cloudHasPermission(permission);
+        if(tab==="settings")return ["settings_manage","backup_export","backup_restore"].some(cloudHasPermission);
+        var access={
+          home:["dashboard_view"],
+          members:["members_view","members_manage"],
+          meals:["meals_view","meals_add","meals_edit","meals_delete"],
+          deposit:["deposits_view","deposits_add","deposits_edit","deposits_delete"],
+          expense:["expenses_view","expenses_add","expenses_edit","expenses_delete"],
+          history:["reports_view"]
+        }[tab];
+        return !access||access.some(cloudHasPermission);
       }
+      var cloudPermissionRefreshPromise=null;
+      async function cloudRefreshPermissions(){
+        if(!S.cloudSession||!S.cloudProfile||!window.MessCloud||cloudPermissionRefreshPromise)return;
+        cloudPermissionRefreshPromise=(async function(){
+          try{
+            var profile=await window.MessCloud.getMyProfile();
+            var permissions=profile&&profile.status==="active"?await window.MessCloud.getMyPermissions():{};
+            var changed=JSON.stringify(profile)!==JSON.stringify(S.cloudProfile)||
+              JSON.stringify(permissions)!==JSON.stringify(cloudPermissionCache);
+            S.cloudProfile=profile;
+            cloudPermissionCache=permissions||{};
+            if(changed)render();
+          }catch(error){console.warn("Permission refresh deferred",error);}
+          finally{cloudPermissionRefreshPromise=null;}
+        })();
+        await cloudPermissionRefreshPromise;
+      }
+      document.addEventListener("visibilitychange",function(){
+        if(document.visibilityState==="visible")cloudRefreshPermissions();
+      });
+      window.addEventListener("focus",cloudRefreshPermissions);
       function cloudPayload(){return {month:S.month,members:S.members,deposits:S.deposits,expenses:S.expenses,meals:S.meals,preparerName:S.preparerName,nextId:S.nextId,history:S.history||[],settings:S.settings};}
       function applyCloudPayload(d){
         if(!d||!Array.isArray(d.members)||!Array.isArray(d.meals)||!Array.isArray(d.expenses)||!Array.isArray(d.deposits))throw new Error("অনলাইন হিসাবের ডেটা সঠিক নয়");
