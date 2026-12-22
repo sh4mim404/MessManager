@@ -98,7 +98,8 @@ declare
     or public.mess_has_permission('expenses_delete');
   can_settings boolean := public.mess_has_permission('settings_manage')
     or public.mess_has_permission('backup_export') or public.mess_has_permission('backup_restore');
-  can_history boolean := public.mess_has_permission('reports_view');
+  can_history boolean := public.mess_has_permission('reports_view') or public.mess_has_permission('backup_export');
+  can_backup boolean := public.mess_has_permission('backup_export');
 begin
   if not public.mess_is_active() then
     raise exception 'সক্রিয় অ্যাকাউন্ট ছাড়া হিসাব দেখা যাবে না';
@@ -114,10 +115,10 @@ begin
     'data', jsonb_build_object(
       'month', case when can_dashboard or public.mess_has_permission('settings_manage')
         then current_data -> 'month' else null end,
-      'members', case when can_members or can_dashboard then coalesce(current_data -> 'members','[]'::jsonb) else '[]'::jsonb end,
-      'meals', case when can_meals or can_dashboard then coalesce(current_data -> 'meals','[]'::jsonb) else '[]'::jsonb end,
-      'deposits', case when can_deposits or can_dashboard then coalesce(current_data -> 'deposits','[]'::jsonb) else '[]'::jsonb end,
-      'expenses', case when can_expenses or can_dashboard then coalesce(current_data -> 'expenses','[]'::jsonb) else '[]'::jsonb end,
+      'members', case when can_members or can_dashboard or can_backup then coalesce(current_data -> 'members','[]'::jsonb) else '[]'::jsonb end,
+      'meals', case when can_meals or can_dashboard or can_backup then coalesce(current_data -> 'meals','[]'::jsonb) else '[]'::jsonb end,
+      'deposits', case when can_deposits or can_dashboard or can_backup then coalesce(current_data -> 'deposits','[]'::jsonb) else '[]'::jsonb end,
+      'expenses', case when can_expenses or can_dashboard or can_backup then coalesce(current_data -> 'expenses','[]'::jsonb) else '[]'::jsonb end,
       'preparerName', case when can_dashboard or public.mess_has_permission('settings_manage')
         then current_data -> 'preparerName' else null end,
       'nextId', coalesce(current_data -> 'nextId','1'::jsonb),
