@@ -1025,8 +1025,10 @@
           if(!/^[0-9+() -]{8,20}$/.test(phone))throw new Error("সঠিক মোবাইল নম্বর লিখুন");
           if(file&&file.size>5*1024*1024)throw new Error("ছবির আকার ৫ MB-এর কম হতে হবে");
           if(button){button.disabled=true;button.textContent="সংরক্ষণ হচ্ছে…";}
-          await window.MessCloud.updateProfile(S.cloudProfile.user_id,{name:name,phone:phone});
-          if(file)await window.MessCloud.uploadProfileImage(file);
+          var changes={name:name,phone:phone};
+          // Upload first, then save the returned URL together with the text fields.
+          if(file)changes.profile_image=await window.MessCloud.uploadProfileImage(file);
+          await window.MessCloud.updateProfile(S.cloudProfile.user_id,changes);
           S.cloudSession=await window.MessCloud.getSession();
           S.cloudProfile=await window.MessCloud.getMyProfile();
           if(S.cloudProfile.status==="active"&&S.cloudProfile.name&&S.cloudProfile.phone){
@@ -1097,8 +1099,15 @@
         render();
       }
       async function cloudLogout(){
-        try{await window.MessCloud.signOut();S.cloudSession=null;S.cloudProfile=null;S.cloudReady=false;lastCloudSnapshot=null;cloudUsersCache=[];render();showToast("Logout হয়েছে। এখন অন্য অ্যাকাউন্টে প্রবেশ করুন।");}
-        catch(e){console.error("Logout failed",e);showToast(e.message||"Logout সম্পন্ন হয়নি। আবার চেষ্টা করুন।");}
+        clearTimeout(cloudSyncTimer);
+        try{await window.MessCloud.signOut();}
+        catch(e){console.error("Local logout cleanup",e);}
+        finally{
+          S.cloudSession=null;S.cloudProfile=null;S.cloudReady=false;
+          lastCloudSnapshot=null;cloudUsersCache=[];
+          render();
+        }
+        showToast("Logout হয়েছে। এখন অন্য অ্যাকাউন্টে প্রবেশ করুন।");
       }
       function cloudForgetConfig(){if(!confirm("এই ডিভাইসের Supabase সংযোগ তথ্য মুছবেন?"))return;localStorage.removeItem("mess-manager-cloud-config-v1");S.cloudSession=null;S.cloudProfile=null;render();}
       async function cloudRefresh(){try{var remote=await window.MessCloud.pullState();if(remote.data&&Array.isArray(remote.data.members)){applyCloudPayload(remote.data);S.cloudReady=true;}render();showToast("সর্বশেষ অনলাইন হিসাব লোড হয়েছে");}catch(e){showToast(e.message||"সিঙ্ক করা যায়নি");}}
@@ -1112,7 +1121,22 @@
         saveState();
       }
       async function cloudLoadUsers(){try{cloudUsersCache=await window.MessCloud.listProfiles();syncCloudProfilesToMembers(cloudUsersCache);render();showToast("সদস্যদের প্রোফাইল তালিকা আপডেট হয়েছে");}catch(e){showToast(e.message||"User তালিকা আনা যায়নি");}}
-      async function cloudSetUser(id,field,value){if(!S.cloudProfile||S.cloudProfile.role!=="admin")return;try{var change={};change[field]=value;await window.MessCloud.updateProfile(id,change);cloudUsersCache=await window.MessCloud.listProfiles();render();showToast("User permission আপডেট হয়েছে");}catch(e){showToast(e.message||"Permission আপডেট হয়নি");}}
+      async function cloudSetUser(id,field,value){
+        if(!S.cloudProfile||S.cloudProfile.role!=="admin")return;
+        if(field!=="role"&&field!=="status")return;
+        try{
+          var change={};change[field]=value;
+          await window.MessCloud.updateProfile(id,change);
+          cloudUsersCache=await window.MessCloud.listProfiles();
+          render();
+          showToast(field==="role"?"অ্যাকাউন্টের Role পরিবর্তন হয়েছে ✓":"অ্যাকাউন্টের Status পরিবর্তন হয়েছে ✓");
+        }catch(e){
+          console.error("User management update failed",e);
+          cloudUsersCache=await window.MessCloud.listProfiles().catch(function(){return cloudUsersCache;});
+          render();
+          showToast(e.message||"User permission আপডেট হয়নি");
+        }
+      }
       function settingsHtml() {
         var st=S.settings,bytes=0;try{bytes=new Blob([localStorage.getItem(STORAGE_KEY)||""]).size;}catch(e){}
         var last=st.lastBackupAt?new Date(st.lastBackupAt).toLocaleString("bn-BD"):"এখনো ব্যাকআপ নেওয়া হয়নি";
