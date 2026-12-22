@@ -54,6 +54,7 @@ assert(!pushRpcSql.includes("or public.mess_has_permission('dashboard_view') or 
 assert(html.includes("dashboardSummary=d.dashboard"), "Client must retain the aggregate dashboard separately from editable state arrays");
 assert(html.includes("S.tab===\"home\"&&S.dashboardSummary"), "Home screen must render the server aggregate for dashboard-only users");
 assert(html.includes("canOpenMemberProfiles=cloudCanViewTab(\"members\")"), "Dashboard-only users must not receive clickable member profile links");
+assert(html.includes("var quickActions=[];") && html.includes("if(cloudCanViewTab(\"meals\"))quickActions.push"), "Dashboard quick actions must be permission-filtered");
 assert(serverReadSql.includes("before_value := before_value - 'deposits' - 'meals' - 'linkedExpenses'"), "Member history must not expose linked finance records without their permissions");
 assert(serverReadSql.includes("এই তালিকায় নতুন তথ্য যোগ করার অনুমতি নেই"), "Unauthorized array additions must be rejected");
 assert(html.includes("cloudRequirePermission"), "Client permission guards are missing");
