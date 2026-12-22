@@ -1064,7 +1064,7 @@
         var html='<section class="card stack-sm"><h2 class="sec">☁️ Online Sync</h2><p><strong>'+esc(p.email)+'</strong> · '+role+'</p><p id="cloud-sync-status" class="small dim">☁️ সংযোগ প্রস্তুত</p><div class="settings-stat"><span>ইন্টারনেট</span><strong id="cloud-network-state">যাচাই হচ্ছে…</strong></div><div class="settings-stat"><span>অপেক্ষমাণ সিঙ্ক</span><strong id="cloud-pending-state">যাচাই হচ্ছে…</strong></div><div class="settings-stat"><span>সর্বশেষ সফল সিঙ্ক</span><strong id="cloud-last-sync">এখনও জানা নেই</strong></div><div class="grid2"><button class="btn-ghost cloud-action" onclick="cloudRefresh()">সর্বশেষ হিসাব আনুন</button><button class="btn-ghost cloud-action" onclick="cloudLogout()">Logout</button></div>';
         if(p.role==="admin"){
           html+='<p class="small dim">এই ডিভাইসের পুরোনো Local হিসাব প্রথমবার অনলাইনে তুলতে নিচের Import ব্যবহার করুন। এতে বর্তমান Online হিসাব প্রতিস্থাপিত হবে।</p><button class="btn cloud-action" onclick="cloudImportLocal()">এই ডিভাইসের হিসাব Online-এ Import</button><button class="btn-ghost cloud-action" onclick="cloudLoadUsers()">User Account পরিচালনা</button>';
-          if(cloudUsersCache.length)html+='<div class="cloud-users">'+cloudUsersCache.map(function(u){return '<div class="cloud-user"><div class="meta"><strong>'+esc(u.name||"নাম দেওয়া হয়নি")+'</strong><div class="small dim">'+esc(u.phone||"মোবাইল দেওয়া হয়নি")+' · '+esc(u.email)+'</div><div class="small dim">'+esc(u.role)+' · '+esc(u.status)+'</div></div><select class="input" aria-label="Role" onchange="cloudSetUser(\''+u.user_id+'\',\'role\',this.value)" '+(u.user_id===p.user_id?'disabled':'')+'><option value="user"'+(u.role==="user"?" selected":"")+'>User</option><option value="admin"'+(u.role==="admin"?" selected":"")+'>Admin</option></select><select class="input" aria-label="Status" onchange="cloudSetUser(\''+u.user_id+'\',\'status\',this.value)" '+(u.user_id===p.user_id?'disabled':'')+'><option value="pending"'+(u.status==="pending"?" selected":"")+'>Pending</option><option value="active"'+(u.status==="active"?" selected":"")+'>Active</option><option value="disabled"'+(u.status==="disabled"?" selected":"")+'>Disabled</option></select></div>';}).join("")+'</div>';
+          if(cloudUsersCache.length)html+='<div class="cloud-users">'+cloudUsersCache.map(function(u){return '<div class="cloud-user"><div class="meta"><strong>'+esc(u.name||"নাম দেওয়া হয়নি")+'</strong><div class="small dim">'+esc(u.phone||"মোবাইল দেওয়া হয়নি")+' · '+esc(u.email)+'</div><div class="small dim">'+esc(u.role)+' · '+esc(u.status)+'</div></div><select class="input" aria-label="Role" onchange="cloudSetUser(\''+u.user_id+'\',\'role\',this.value)" '+(u.user_id===p.user_id?'disabled':'')+'><option value="user"'+(u.role==="user"?" selected":"")+'>User</option><option value="admin"'+(u.role==="admin"?" selected":"")+'>Admin</option></select><select class="input" aria-label="Status" onchange="cloudSetUser(\''+u.user_id+'\',\'status\',this.value)" '+(u.user_id===p.user_id?'disabled':'')+'><option value="pending"'+(u.status==="pending"?" selected":"")+'>Pending</option><option value="active"'+(u.status==="active"?" selected":"")+'>Active</option><option value="disabled"'+(u.status==="disabled"?" selected":"")+'>Disabled</option></select><button class="btn-ghost cloud-action" type="button" onclick="cloudOpenPermissions(''+u.user_id+'')">অনুমতি</button></div>';}).join("")+'</div>'+cloudPermissionEditorHtml();
         }else html+='<p class="small dim">User অ্যাকাউন্টে হিসাব দেখা যাবে; পরিবর্তন Admin-এর অনুমতিতে হবে।</p>';
         return html+'</section>';
       }
@@ -1211,6 +1211,36 @@
           else{S.members.push({id:S.nextId++,name:p.name,phone:p.phone,photo:p.profile_image||null,active:true,cloudUserId:p.user_id});}
         });
         saveState();
+      }
+      var cloudPermissionTarget=null,cloudPermissionValues={};
+      var cloudPermissionCatalog=[
+        ["dashboard_view","ড্যাশবোর্ড দেখা"],["members_view","সদস্য তালিকা দেখা"],["members_manage","সদস্য পরিচালনা"],
+        ["meals_view","মিল দেখা"],["meals_add","মিল যোগ"],["meals_edit","মিল সম্পাদনা"],["meals_delete","মিল মুছে ফেলা"],
+        ["deposits_view","জমা দেখা"],["deposits_add","জমা যোগ"],["deposits_edit","জমা সম্পাদনা"],["deposits_delete","জমা মুছে ফেলা"],
+        ["expenses_view","খরচ দেখা"],["expenses_add","খরচ যোগ"],["expenses_edit","খরচ সম্পাদনা"],["expenses_delete","খরচ মুছে ফেলা"],
+        ["reports_view","রিপোর্ট দেখা"],["backup_export","ব্যাকআপ নেওয়া"],["backup_restore","ব্যাকআপ Restore"],
+        ["settings_manage","সেটিংস পরিচালনা"],["user_management","User পরিচালনা"],["approval_manage","অনুমোদন পরিচালনা"]
+      ];
+      function cloudPermissionEditorHtml(){
+        if(!cloudPermissionTarget)return "";
+        var u=cloudUsersCache.find(function(x){return x.user_id===cloudPermissionTarget;});if(!u)return "";
+        return '<section class="card stack-sm"><h3 class="sec">🔐 '+esc(u.name||u.email)+' — অনুমতি</h3>'+
+          '<p class="small dim">নিচের অনুমতিগুলো সংরক্ষিত হবে। সতর্কতা: বর্তমান একক mess_state ডেটা মডেলে এগুলো এখনো পৃথক Read/Write নিরাপত্তা নিয়ন্ত্রণ নয়; Admin-only database policy অপরিবর্তিত আছে।</p>'+
+          '<div class="stack-sm">'+cloudPermissionCatalog.map(function(item){return '<label class="row" style="justify-content:space-between;gap:.7rem"><span>'+item[1]+'</span><input type="checkbox" data-cloud-permission="'+item[0]+'" '+(cloudPermissionValues[item[0]]===true?'checked':'')+'></label>';}).join("")+'</div>'+
+          '<div class="row"><button class="btn cloud-action" onclick="cloudSavePermissions()">অনুমতি সংরক্ষণ</button><button class="btn-ghost cloud-action" onclick="cloudClosePermissions()">বন্ধ করুন</button></div></section>';
+      }
+      async function cloudOpenPermissions(userId){
+        if(!S.cloudProfile||S.cloudProfile.role!=="admin"||S.cloudProfile.status!=="active")return;
+        cloudPermissionTarget=userId;cloudPermissionValues={};
+        try{var row=await window.MessCloud.getUserPermissions(userId);cloudPermissionValues=row.permissions||{};render();}
+        catch(e){cloudPermissionTarget=null;showToast("Permission table পড়া যায়নি। SQL migration প্রয়োগ হয়েছে কি না দেখুন: "+(e.message||""));return;}
+      }
+      function cloudClosePermissions(){cloudPermissionTarget=null;cloudPermissionValues={};render();}
+      async function cloudSavePermissions(){
+        if(!cloudPermissionTarget)return;
+        var values={};document.querySelectorAll("[data-cloud-permission]").forEach(function(el){values[el.getAttribute("data-cloud-permission")]=!!el.checked;});
+        try{await window.MessCloud.setUserPermissions(cloudPermissionTarget,values);cloudPermissionValues=values;showToast("অনুমতি সংরক্ষিত হয়েছে ✓");render();}
+        catch(e){showToast("অনুমতি সংরক্ষণ হয়নি: "+(e.message||"SQL migration পরীক্ষা করুন"));}
       }
       async function cloudLoadUsers(){try{cloudUsersCache=await window.MessCloud.listProfiles();syncCloudProfilesToMembers(cloudUsersCache);render();showToast("সদস্যদের প্রোফাইল তালিকা আপডেট হয়েছে");}catch(e){showToast(e.message||"User তালিকা আনা যায়নি");}}
       async function cloudSetUser(id,field,value){
