@@ -383,7 +383,7 @@ begin
       if p_data ? 'members' then
         new_data := jsonb_set(new_data,'{members}',p_data -> 'members',true);
       end if;
-    elsif (public.mess_has_permission('members_view') or can_backup)
+    elsif (public.mess_has_permission('members_view') or can_export)
       and p_data ? 'members' and p_data -> 'members' is distinct from old_data -> 'members' then
       raise exception 'সদস্যের তথ্য পরিবর্তনের অনুমতি নেই';
     end if;
@@ -393,7 +393,7 @@ begin
       new_data := jsonb_set(new_data,'{meals}',
         public.mess_merge_permitted_array(old_data -> 'meals',coalesce(p_data -> 'meals','[]'::jsonb),
           'meals_add','meals_edit','meals_delete'),true);
-    elsif (public.mess_has_permission('meals_view') or can_backup)
+    elsif (public.mess_has_permission('meals_view') or can_export)
       and p_data ? 'meals' and p_data -> 'meals' is distinct from old_data -> 'meals' then
       raise exception 'মিলের তথ্য পরিবর্তনের অনুমতি নেই';
     end if;
@@ -403,7 +403,7 @@ begin
       new_data := jsonb_set(new_data,'{deposits}',
         public.mess_merge_permitted_array(old_data -> 'deposits',coalesce(p_data -> 'deposits','[]'::jsonb),
           'deposits_add','deposits_edit','deposits_delete'),true);
-    elsif (public.mess_has_permission('deposits_view') or can_backup)
+    elsif (public.mess_has_permission('deposits_view') or can_export)
       and p_data ? 'deposits' and p_data -> 'deposits' is distinct from old_data -> 'deposits' then
       raise exception 'জমার তথ্য পরিবর্তনের অনুমতি নেই';
     end if;
@@ -413,7 +413,7 @@ begin
       new_data := jsonb_set(new_data,'{expenses}',
         public.mess_merge_permitted_array(old_data -> 'expenses',coalesce(p_data -> 'expenses','[]'::jsonb),
           'expenses_add','expenses_edit','expenses_delete'),true);
-    elsif (public.mess_has_permission('expenses_view') or can_backup)
+    elsif (public.mess_has_permission('expenses_view') or can_export)
       and p_data ? 'expenses' and p_data -> 'expenses' is distinct from old_data -> 'expenses' then
       raise exception 'খরচের তথ্য পরিবর্তনের অনুমতি নেই';
     end if;
