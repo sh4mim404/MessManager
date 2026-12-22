@@ -83,6 +83,73 @@ $$;
 
 revoke all on function public.mess_merge_permitted_array(jsonb,jsonb,text,text,text) from public;
 
+create or replace function public.mess_filter_permitted_history(history_rows jsonb)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $
+declare
+  entry jsonb;
+  filtered_entry jsonb;
+  before_value jsonb;
+  after_value jsonb;
+  entry_type text;
+  result_rows jsonb := '[]'::jsonb;
+begin
+  if public.mess_is_admin() or public.mess_has_permission('backup_export') then
+    return coalesce(history_rows,'[]'::jsonb);
+  end if;
+  if jsonb_typeof(history_rows) is distinct from 'array' then return '[]'::jsonb; end if;
+
+  for entry in select value from jsonb_array_elements(history_rows)
+  loop
+    entry_type := entry ->> 'type';
+    if entry_type = 'সদস্য' and (
+      public.mess_has_permission('members_view') or public.mess_has_permission('members_manage')
+    ) then
+      before_value := entry -> 'before';
+      after_value := entry -> 'after';
+      -- Removing a member can contain linked finance records in the history snapshot.
+      if jsonb_typeof(before_value) = 'object' then
+        before_value := before_value - 'deposits' - 'meals' - 'linkedExpenses';
+      end if;
+      if jsonb_typeof(after_value) = 'object' then
+        after_value := after_value - 'deposits' - 'meals' - 'linkedExpenses';
+      end if;
+      filtered_entry := jsonb_set(
+        jsonb_set(entry,'{before}',coalesce(before_value,'null'::jsonb),true),
+        '{after}',coalesce(after_value,'null'::jsonb),true
+      );
+      result_rows := result_rows || jsonb_build_array(filtered_entry);
+    elsif entry_type = 'মিল' and (
+      public.mess_has_permission('meals_view') or public.mess_has_permission('meals_add')
+      or public.mess_has_permission('meals_edit') or public.mess_has_permission('meals_delete')
+    ) then
+      result_rows := result_rows || jsonb_build_array(entry);
+    elsif entry_type = 'জমা' and (
+      public.mess_has_permission('deposits_view') or public.mess_has_permission('deposits_add')
+      or public.mess_has_permission('deposits_edit') or public.mess_has_permission('deposits_delete')
+    ) then
+      result_rows := result_rows || jsonb_build_array(entry);
+    elsif entry_type = 'খরচ' and (
+      public.mess_has_permission('expenses_view') or public.mess_has_permission('expenses_add')
+      or public.mess_has_permission('expenses_edit') or public.mess_has_permission('expenses_delete')
+    ) then
+      result_rows := result_rows || jsonb_build_array(entry);
+    elsif entry_type in ('ব্যাকআপ','নিরাপত্তা কপি') and (
+      public.mess_has_permission('backup_export') or public.mess_has_permission('backup_restore')
+    ) then
+      result_rows := result_rows || jsonb_build_array(entry);
+    end if;
+  end loop;
+  return result_rows;
+end;
+$;
+
+revoke all on function public.mess_filter_permitted_history(jsonb) from public;
+
 create or replace function public.mess_get_permitted_state()
 returns jsonb
 language plpgsql
@@ -145,7 +212,7 @@ begin
       'preparerName', case when can_dashboard or public.mess_has_permission('settings_manage')
         then current_data -> 'preparerName' else null end,
       'nextId', coalesce(current_data -> 'nextId','1'::jsonb),
-      'history', case when can_history then coalesce(current_data -> 'history','[]'::jsonb) else '[]'::jsonb end,
+      'history', case when can_history then public.mess_filter_permitted_history(coalesce(current_data -> 'history','[]'::jsonb)) else '[]'::jsonb end,
       'settings', case when can_settings then coalesce(current_data -> 'settings','{}'::jsonb) else '{}'::jsonb end
     ),
     'revision', current_revision,
