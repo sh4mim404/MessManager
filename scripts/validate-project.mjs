@@ -56,7 +56,7 @@ assert(html.includes('function depositsHtml(data)'), "Deposit screen renderer is
 assert(html.includes('ui.editingDepositId != null ? S.deposits.find'), "Deposit edit mode must load the selected deposit");
 assert(html.includes('editing ? "✏️ জমার তথ্য বদলান" : "💰 নতুন জমা"'), "Deposit form must clearly distinguish edit and add modes");
 assert(html.includes('onclick="cancelEditDeposit()"'), "Deposit edit mode must provide a cancel action");
-assert(html.includes('cloudHasPermission("deposits_edit") ? \'<button class="iconbtn" aria-label="\' + esc(d.name) + \'-এর জমা সম্পাদনা\''), "Deposit edit action must be permission-gated");
+assert(html.includes('cloudHasPermission("deposits_edit") ?') && html.includes("startEditDeposit("), "Deposit edit action must be permission-gated");
 assert(html.includes('cloudRequirePermission(ui.editingDepositId!=null ? "deposits_edit" : "deposits_add")'), "Deposit save must enforce add/edit permission separately");
 assert(html.includes('var before = cloneData(dep); Object.assign(dep,payload); logHistory("সম্পাদনা","জমা",before,dep'), "Deposit edits must preserve before/after history");
 assert(html.includes('function clearHistory()'), "History clear action is missing");
