@@ -536,7 +536,7 @@
         downloadBlob(new Blob([csv],{type:"text/csv;charset=utf-8"}),"mess-manager-"+S.month+".csv");
         showToast("সারণি ফাইল তৈরি হয়েছে ✓");
       }
-      function printReport() { window.print(); }
+      function printReport() { if(!cloudRequirePermission("reports_view"))return; window.print(); }
 
       function render() {
         applyTheme(); document.body.dataset.cloudRole = S.cloudProfile ? (S.cloudProfile.status === "active" ? S.cloudProfile.role : "user") : "local"; document.body.dataset.cloudGate = (!S.cloudSession || !S.cloudProfile || S.cloudProfile.status!=="active" || !S.cloudProfile.name || !S.cloudProfile.phone) ? "auth" : "open"; saveState(); document.title = (S.settings.messName || "মেস ম্যানেজার") + " · হিসাব";
@@ -566,13 +566,14 @@
       }
       function goTab(tab) { if(!cloudCanViewTab(tab)){showToast("এই বিভাগ দেখার অনুমতি নেই");return;} S.tab = tab; S.profileId = null; ui.formError = ""; ui.bulkError = ""; render(); }
       function shiftMonthUI(delta) {
+        if(!cloudRequirePermission("settings_manage"))return;
         var p = S.month.split("-").map(Number);
         var d = new Date(p[0], p[1] - 1 + delta, 1);
         S.month = d.getFullYear() + "-" + pad(d.getMonth() + 1);
         ui.mealDate = null; ui.editingExpenseId = null;
         render();
       }
-      function openProfile(id) { S.profileId = id; render(); window.scrollTo(0, 0); }
+      function openProfile(id) { if(!cloudRequirePermission("members_view"))return; S.profileId = id; render(); window.scrollTo(0, 0); }
       function closeProfile() { S.profileId = null; render(); }
 
       /* ---------- হিসাব (হোম) ---------- */
@@ -1530,7 +1531,7 @@ function historyHtml() {
                 html += "</div>";
         return html;
       }
-      function setProfileMonth(month) { S.month = month; ui.mealDate = null; render(); }
+      function setProfileMonth(month) { if(!cloudRequirePermission("settings_manage"))return; S.month = month; ui.mealDate = null; render(); }
       function setPreparer(v) { S.preparerName = v.trim(); preparedStatement = null; render(); }
       function savePreparer() {
         if(!cloudRequirePermission("settings_manage"))return;
