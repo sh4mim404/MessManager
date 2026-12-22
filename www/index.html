@@ -224,6 +224,12 @@
       html[data-theme="dark"] .input{background:#102019}
       html[data-theme="dark"] .login-shell{background:linear-gradient(155deg,#172b23,#102019);border-color:#294237}
       html[data-theme="dark"] .btn-ghost:hover,html[data-theme="dark"] .filebtn:hover,html[data-theme="dark"] .monthbtn:hover{background:#1c382b}
+      /* Admin user cards: clear hierarchy and comfortable controls. */
+      .cloud-users{margin-top:.65rem;gap:.7rem}
+      .cloud-user{display:grid;grid-template-columns:minmax(0,1fr) minmax(6.1rem,7rem) minmax(6.1rem,7rem);align-items:center;gap:.55rem;padding:.8rem;border:1px solid var(--border);border-radius:1rem;background:color-mix(in srgb,var(--surface) 88%,var(--bg))}
+      .cloud-user .meta{min-width:0;overflow-wrap:anywhere}
+      .cloud-user select{width:100%;max-width:none;min-width:0;padding:.35rem .45rem}
+      @media(max-width:420px){.cloud-user{grid-template-columns:1fr 1fr;gap:.45rem}.cloud-user .meta{grid-column:1/-1;padding-bottom:.25rem}.cloud-user select{font-size:.82rem}}
       /* Mobile navigation: keep every destination reachable without squeezing labels. */
       nav.tabs .inner{scrollbar-width:none}
       nav.tabs .inner::-webkit-scrollbar{display:none}
