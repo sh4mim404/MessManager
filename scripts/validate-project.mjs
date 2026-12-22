@@ -13,9 +13,18 @@ const html = read("www/index.html");
 const cloudSource = read("src/cloud-sync.js");
 const cloudBundle = read("www/cloud-sync.js");
 const sw = read("www/service-worker.js");
+const permissionSql = read("supabase/migrations/202612220003_mess_user_permissions.sql");
 
 assert(cloudSource === cloudBundle, "src/cloud-sync.js and www/cloud-sync.js differ; run npm run build:plugins.");
 console.log("✓ Browser cloud bundle matches source");
+
+assert(cloudSource.includes("async function getUserPermissions(userId)"), "Missing getUserPermissions API");
+assert(cloudSource.includes("async function setUserPermissions(userId,permissions)"), "Missing setUserPermissions API");
+assert(cloudSource.includes("PERMISSION_KEYS.includes(key)"), "Permission API must reject unknown keys");
+assert(permissionSql.includes("alter table public.mess_user_permissions enable row level security"), "Permission table must enable RLS");
+assert(permissionSql.includes("p.permissions -> permission_key = 'true'::jsonb"), "Permission lookup must default-deny");
+assert(permissionSql.includes("mess_protect_last_active_admin"), "Last active Admin protection is missing");
+console.log("✓ Permission API and SQL security invariants");
 
 const scriptTags = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
 const openingCount = (html.match(/<script\b/gi) || []).length;
