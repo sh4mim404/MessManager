@@ -52,31 +52,63 @@ async function pullState(){const {data,error}=await requireClient().from("mess_s
 async function pushState(state){const expected=revision;const {data,error}=await requireClient().from("mess_state").update({data:state,revision:expected+1,updated_at:new Date().toISOString()}).eq("id",1).eq("revision",expected).select("revision,updated_at").maybeSingle();if(error)throw error;if(!data){const latest=await pullState();const e=new Error("অন্য Admin ইতোমধ্যে হিসাব পরিবর্তন করেছেন। সর্বশেষ তথ্য রিলোড করা হয়েছে।");e.code="SYNC_CONFLICT";e.latest=latest;throw e}revision=Number(data.revision);return data}
 const PENDING_SYNC_PREFIX = "mess-manager-pending-sync-v1:";
 function pendingKey(userId){return PENDING_SYNC_PREFIX+String(userId||"")}
+const PENDING_DB_NAME="mess-manager-offline-v1",PENDING_DB_VERSION=1,PENDING_STORE="pending";
+let pendingDbPromise=null;
+function openPendingDb(){
+ if(!("indexedDB" in window))return Promise.reject(new Error("IndexedDB unavailable"));
+ if(pendingDbPromise)return pendingDbPromise;
+ pendingDbPromise=new Promise((resolve,reject)=>{
+  const request=indexedDB.open(PENDING_DB_NAME,PENDING_DB_VERSION);
+  request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains(PENDING_STORE))db.createObjectStore(PENDING_STORE,{keyPath:"key"})};
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error||new Error("IndexedDB open failed"));
+  request.onblocked=()=>reject(new Error("IndexedDB upgrade blocked"));
+ }).catch(error=>{pendingDbPromise=null;throw error});
+ return pendingDbPromise;
+}
+async function writePending(key,item){
+ let stored=false;
+ try{const db=await openPendingDb();await new Promise((resolve,reject)=>{const tx=db.transaction(PENDING_STORE,"readwrite");tx.objectStore(PENDING_STORE).put({key,item});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("IndexedDB write aborted"))});stored=true}catch(error){console.warn("IndexedDB pending write fallback",error)}
+ try{localStorage.setItem(key,JSON.stringify(item));stored=true}catch(error){if(!stored)throw error}
+ if(!stored)throw new Error("অফলাইন ডেটা সংরক্ষণ করা যায়নি");
+}
+async function readPending(key){
+ try{const db=await openPendingDb();const item=await new Promise((resolve,reject)=>{const tx=db.transaction(PENDING_STORE,"readonly"),request=tx.objectStore(PENDING_STORE).get(key);request.onsuccess=()=>resolve(request.result?request.result.item:null);request.onerror=()=>reject(request.error)});if(item)return item}catch(error){console.warn("IndexedDB pending read fallback",error)}
+ const raw=localStorage.getItem(key);if(!raw)return null;
+ const item=JSON.parse(raw);
+ try{await writePending(key,item)}catch(error){console.warn("Pending data migration deferred",error)}
+ return item;
+}
+async function removePending(key){
+ let idbRemoved=false;
+ try{const db=await openPendingDb();await new Promise((resolve,reject)=>{const tx=db.transaction(PENDING_STORE,"readwrite");tx.objectStore(PENDING_STORE).delete(key);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("IndexedDB delete aborted"))});idbRemoved=true}catch(error){console.warn("IndexedDB pending delete fallback",error)}
+ try{localStorage.removeItem(key)}catch(error){if(!idbRemoved)throw error}
+}
 async function getCurrentUserId(){const {data,error}=await requireClient().auth.getUser();if(error)throw error;return data.user?data.user.id:null}
 async function enqueuePendingState(state,blocked){
  const userId=await getCurrentUserId();if(!userId)throw new Error("অফলাইন পরিবর্তন সংরক্ষণের জন্য আগে লগইন করুন");
  const key=pendingKey(userId),item={userId,createdAt:new Date().toISOString(),state,blocked:!!blocked,baseRevision:revision};
- localStorage.setItem(key,JSON.stringify(item));
+ await writePending(key,item);
  return {pending:true,createdAt:item.createdAt};
 }
 async function getPendingSyncInfo(){
  const userId=await getCurrentUserId();if(!userId)return {pending:false,count:0};
- try{const item=JSON.parse(localStorage.getItem(pendingKey(userId))||"null");return item?{pending:true,count:1,createdAt:item.createdAt}:{pending:false,count:0}}
+ try{const item=await readPending(pendingKey(userId));return item?{pending:true,count:1,createdAt:item.createdAt}:{pending:false,count:0}}
  catch(_){return {pending:true,count:1,corrupt:true}}
 }
 async function flushPendingState(){
  const userId=await getCurrentUserId();if(!userId)return {synced:false,reason:"no-session"};
  const key=pendingKey(userId);let item;
- try{item=JSON.parse(localStorage.getItem(key)||"null")}catch(_){throw new Error("অপেক্ষমাণ অফলাইন ডেটা পড়া যাচ্ছে না; ব্যাকআপ নিয়ে সহায়তা নিন")}
+ try{item=await readPending(key)}catch(_){throw new Error("অপেক্ষমাণ অফলাইন ডেটা পড়া যাচ্ছে না; ব্যাকআপ নিয়ে সহায়তা নিন")}
  if(!item)return {synced:false,pending:false};
  if(item.userId!==userId)throw new Error("অন্য অ্যাকাউন্টের অপেক্ষমাণ ডেটা সিঙ্ক করা যাবে না");
  if(item.blocked)return {synced:false,pending:true,blocked:true};
- if(Number(item.baseRevision)!==revision){item.blocked=true;localStorage.setItem(key,JSON.stringify(item));const conflict=new Error("অফলাইন থাকার সময় সার্ভারের হিসাব বদলেছে। আপনার পরিবর্তন রাখা হয়েছে; Admin review দরকার।");conflict.code="SYNC_CONFLICT";throw conflict;}
+ if(Number(item.baseRevision)!==revision){item.blocked=true;await writePending(key,item);const conflict=new Error("অফলাইন থাকার সময় সার্ভারের হিসাব বদলেছে। আপনার পরিবর্তন রাখা হয়েছে; Admin review দরকার।");conflict.code="SYNC_CONFLICT";throw conflict;}
  if(!item.state||!Array.isArray(item.state.members)||!Array.isArray(item.state.meals))throw new Error("অপেক্ষমাণ ডেটার কাঠামো সঠিক নয়");
  const result=await pushState(item.state);
  // Remove only if no newer snapshot replaced this one while the request was running.
- const latest=JSON.parse(localStorage.getItem(key)||"null");
- if(latest&&latest.createdAt===item.createdAt)localStorage.removeItem(key);
+ const latest=await readPending(key);
+ if(latest&&latest.createdAt===item.createdAt)await removePending(key);
  return {synced:true,result};
 }
 async function listProfiles(){const {data,error}=await requireClient().from("mess_profiles").select("user_id,email,name,phone,role,status,created_at").order("created_at",{ascending:true});if(error)throw error;return data||[]}
