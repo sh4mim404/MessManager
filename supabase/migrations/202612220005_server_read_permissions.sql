@@ -150,6 +150,121 @@ $$;
 
 revoke all on function public.mess_filter_permitted_history(jsonb) from public, anon, authenticated;
 
+create or replace function public.mess_get_dashboard_summary()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $
+declare
+  state_data jsonb;
+  month_value text;
+  summary jsonb;
+begin
+  if not public.mess_is_active() or not public.mess_has_permission('dashboard_view') then
+    raise exception 'ড্যাশবোর্ড দেখার অনুমতি নেই';
+  end if;
+
+  select data into state_data from public.mess_state where id = 1;
+  if state_data is null then raise exception 'অনলাইন হিসাব পাওয়া যায়নি'; end if;
+  month_value := state_data ->> 'month';
+
+  with
+  dep as (
+    select value from jsonb_array_elements(coalesce(state_data -> 'deposits','[]'::jsonb))
+    where value ->> 'date' like month_value || '-%'
+  ),
+  exp as (
+    select value from jsonb_array_elements(coalesce(state_data -> 'expenses','[]'::jsonb))
+    where value ->> 'date' like month_value || '-%'
+  ),
+  ml as (
+    select value from jsonb_array_elements(coalesce(state_data -> 'meals','[]'::jsonb))
+    where value ->> 'date' like month_value || '-%'
+  ),
+  totals as (
+    select
+      coalesce((select sum((value ->> 'amount')::numeric) from dep),0) as deposit_cash,
+      coalesce((select sum((value ->> 'amount')::numeric) from exp),0) as total_expense,
+      coalesce((select sum((value ->> 'amount')::numeric) from exp where value ->> 'paidBy' is not null),0) as member_paid,
+      coalesce((select sum((value ->> 'count')::numeric) from ml),0) as total_meals,
+      coalesce((select sum((value ->> 'amount')::numeric) from exp
+        where value ->> 'category' in ('বুয়ার বেতন','বাসা ভাড়া','গ্যাস বিল','বিদ্যুৎ বিল','পানি বিল')),0) as fixed_total
+  ),
+  member_rows as (
+    select
+      m.value,
+      m.ordinality,
+      coalesce((select sum((d.value ->> 'amount')::numeric) from dep d
+        where d.value -> 'memberId' = m.value -> 'id'),0) as deposit_cash,
+      coalesce((select sum((e.value ->> 'amount')::numeric) from exp e
+        where e.value -> 'paidBy' = m.value -> 'id'),0) as expense_paid,
+      coalesce((select sum((x.value ->> 'count')::numeric) from ml x
+        where x.value -> 'memberId' = m.value -> 'id'),0) as meals
+    from jsonb_array_elements(coalesce(state_data -> 'members','[]'::jsonb))
+      with ordinality as m(value, ordinality)
+  ),
+  counts as (
+    select count(*) as member_count,
+      count(*) filter (where coalesce((value ->> 'active')::boolean,false)) as active_count
+    from member_rows
+  ),
+  member_summary as (
+    select jsonb_agg(jsonb_build_object(
+      'id',m.value -> 'id',
+      'name',m.value -> 'name',
+      'active',coalesce((m.value ->> 'active')::boolean,false),
+      'deposit',round(m.deposit_cash + m.expense_paid,2),
+      'depositCash',round(m.deposit_cash,2),
+      'expensePaid',round(m.expense_paid,2),
+      'meals',m.meals,
+      'mealCost',round(m.meals * case when t.total_meals > 0
+        then (t.total_expense - t.fixed_total) / t.total_meals else 0 end,2),
+      'fixedShare',round(case
+        when (c.active_count > 0 and coalesce((m.value ->> 'active')::boolean,false))
+          or c.active_count = 0
+        then case when c.active_count > 0 then t.fixed_total / c.active_count
+          when c.member_count > 0 then t.fixed_total / c.member_count else 0 end
+        else 0 end,2),
+      'balance',round(m.deposit_cash + m.expense_paid
+        - m.meals * case when t.total_meals > 0
+          then (t.total_expense - t.fixed_total) / t.total_meals else 0 end
+        - case
+          when (c.active_count > 0 and coalesce((m.value ->> 'active')::boolean,false))
+            or c.active_count = 0
+          then case when c.active_count > 0 then t.fixed_total / c.active_count
+            when c.member_count > 0 then t.fixed_total / c.member_count else 0 end
+          else 0 end,2)
+    ) order by m.ordinality) as members
+    from member_rows m cross join totals t cross join counts c
+  )
+  select jsonb_build_object(
+    'month',month_value,
+    'members',coalesce(ms.members,'[]'::jsonb),
+    'deposits','[]'::jsonb,
+    'expenses','[]'::jsonb,
+    'meals','[]'::jsonb,
+    'totalDeposit',round(t.deposit_cash + t.member_paid,2),
+    'totalExpense',round(t.total_expense,2),
+    'totalMeals',t.total_meals,
+    'mealRate',case when t.total_meals > 0 then (t.total_expense - t.fixed_total) / t.total_meals else 0 end,
+    'cashInHand',round(t.deposit_cash + t.member_paid - t.total_expense,2),
+    'fixedTotal',round(t.fixed_total,2),
+    'mealExpenseTotal',round(t.total_expense - t.fixed_total,2),
+    'fixedSharePerMember',case when c.active_count > 0 then round(t.fixed_total / c.active_count,2)
+      when c.member_count > 0 then round(t.fixed_total / c.member_count,2) else 0 end,
+    'splitCount',case when c.active_count > 0 then c.active_count else c.member_count end
+  ) into summary
+  from totals t cross join counts c cross join member_summary ms;
+
+  return summary;
+end;
+$;
+
+revoke all on function public.mess_get_dashboard_summary() from public, anon;
+grant execute on function public.mess_get_dashboard_summary() to authenticated;
+
 create or replace function public.mess_get_permitted_state()
 returns jsonb
 language plpgsql
@@ -195,10 +310,11 @@ begin
 
   return jsonb_build_object(
     'data', jsonb_build_object(
+      'dashboard', case when can_dashboard then public.mess_get_dashboard_summary() else null end,
       'month', case when can_dashboard or can_backup or public.mess_has_permission('settings_manage')
         then current_data -> 'month' else null end,
       'members', case
-        when can_members or can_dashboard or can_backup then coalesce(current_data -> 'members','[]'::jsonb)
+        when can_members or can_backup then coalesce(current_data -> 'members','[]'::jsonb)
         when can_reference_members then (
           select coalesce(jsonb_agg(jsonb_build_object(
             'id',m.value -> 'id','name',m.value -> 'name','active',m.value -> 'active'
@@ -206,9 +322,9 @@ begin
           from jsonb_array_elements(coalesce(current_data -> 'members','[]'::jsonb)) with ordinality as m(value,ordinality)
         )
         else '[]'::jsonb end,
-      'meals', case when can_meals or can_dashboard or can_backup then coalesce(current_data -> 'meals','[]'::jsonb) else '[]'::jsonb end,
-      'deposits', case when can_deposits or can_dashboard or can_backup then coalesce(current_data -> 'deposits','[]'::jsonb) else '[]'::jsonb end,
-      'expenses', case when can_expenses or can_dashboard or can_backup then coalesce(current_data -> 'expenses','[]'::jsonb) else '[]'::jsonb end,
+      'meals', case when can_meals or can_backup then coalesce(current_data -> 'meals','[]'::jsonb) else '[]'::jsonb end,
+      'deposits', case when can_deposits or can_backup then coalesce(current_data -> 'deposits','[]'::jsonb) else '[]'::jsonb end,
+      'expenses', case when can_expenses or can_backup then coalesce(current_data -> 'expenses','[]'::jsonb) else '[]'::jsonb end,
       'preparerName', case when can_dashboard or can_backup or public.mess_has_permission('settings_manage')
         then current_data -> 'preparerName' else null end,
       'nextId', coalesce(current_data -> 'nextId','1'::jsonb),
