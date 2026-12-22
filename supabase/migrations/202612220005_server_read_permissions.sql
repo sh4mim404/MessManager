@@ -1,0 +1,325 @@
+-- Server-enforced read permissions for the legacy shared JSON state.
+-- Additive, non-destructive: existing mess_state.data is not rewritten.
+-- Clients must use the filtered read and permission-aware write RPCs below.
+
+create or replace function public.mess_merge_permitted_array(
+  old_rows jsonb,
+  new_rows jsonb,
+  add_permission text,
+  edit_permission text,
+  delete_permission text
+)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  old_item jsonb;
+  new_item jsonb;
+  result_rows jsonb := '[]'::jsonb;
+  row_id jsonb;
+begin
+  if jsonb_typeof(old_rows) is distinct from 'array'
+     or jsonb_typeof(new_rows) is distinct from 'array' then
+    raise exception 'তালিকার ডেটা সঠিক নয়';
+  end if;
+
+  if exists (
+    select 1 from jsonb_array_elements(new_rows) e(value)
+    where jsonb_typeof(e.value) is distinct from 'object'
+       or not (e.value ? 'id')
+       or jsonb_typeof(e.value -> 'id') not in ('number','string')
+  ) or
+  (select count(*) from jsonb_array_elements(new_rows)) <>
+  (select count(distinct e.value -> 'id') from jsonb_array_elements(new_rows) e(value)) then
+    raise exception 'তালিকার ID সঠিক বা স্বতন্ত্র নয়';
+  end if;
+
+  for old_item in select value from jsonb_array_elements(old_rows)
+  loop
+    row_id := old_item -> 'id';
+    select value into new_item
+    from jsonb_array_elements(new_rows)
+    where value -> 'id' = row_id
+    limit 1;
+
+    if new_item is null then
+      if not public.mess_has_permission(delete_permission) then
+        result_rows := result_rows || jsonb_build_array(old_item);
+      end if;
+    elsif new_item is distinct from old_item
+      and public.mess_has_permission(edit_permission) then
+      result_rows := result_rows || jsonb_build_array(new_item);
+    else
+      result_rows := result_rows || jsonb_build_array(old_item);
+    end if;
+    new_item := null;
+  end loop;
+
+  for new_item in select value from jsonb_array_elements(new_rows)
+  loop
+    if not exists (
+      select 1 from jsonb_array_elements(old_rows) e(value)
+      where e.value -> 'id' = new_item -> 'id'
+    ) and public.mess_has_permission(add_permission) then
+      result_rows := result_rows || jsonb_build_array(new_item);
+    end if;
+  end loop;
+
+  return result_rows;
+end;
+$$;
+
+revoke all on function public.mess_merge_permitted_array(jsonb,jsonb,text,text,text) from public;
+
+create or replace function public.mess_get_permitted_state()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  current_data jsonb;
+  current_revision bigint;
+  current_updated_at timestamptz;
+  can_dashboard boolean := public.mess_has_permission('dashboard_view');
+  can_members boolean := public.mess_has_permission('members_view') or public.mess_has_permission('members_manage');
+  can_meals boolean := public.mess_has_permission('meals_view')
+    or public.mess_has_permission('meals_add') or public.mess_has_permission('meals_edit')
+    or public.mess_has_permission('meals_delete');
+  can_deposits boolean := public.mess_has_permission('deposits_view')
+    or public.mess_has_permission('deposits_add') or public.mess_has_permission('deposits_edit')
+    or public.mess_has_permission('deposits_delete');
+  can_expenses boolean := public.mess_has_permission('expenses_view')
+    or public.mess_has_permission('expenses_add') or public.mess_has_permission('expenses_edit')
+    or public.mess_has_permission('expenses_delete');
+  can_settings boolean := public.mess_has_permission('settings_manage')
+    or public.mess_has_permission('backup_export') or public.mess_has_permission('backup_restore');
+  can_history boolean := public.mess_has_permission('reports_view');
+begin
+  if not public.mess_is_active() then
+    raise exception 'সক্রিয় অ্যাকাউন্ট ছাড়া হিসাব দেখা যাবে না';
+  end if;
+
+  select data, revision, updated_at
+    into current_data, current_revision, current_updated_at
+  from public.mess_state where id = 1;
+
+  if current_data is null then raise exception 'অনলাইন হিসাব পাওয়া যায়নি'; end if;
+
+  return jsonb_build_object(
+    'data', jsonb_build_object(
+      'month', case when can_dashboard or public.mess_has_permission('settings_manage')
+        then current_data -> 'month' else null end,
+      'members', case when can_members or can_dashboard then coalesce(current_data -> 'members','[]'::jsonb) else '[]'::jsonb end,
+      'meals', case when can_meals or can_dashboard then coalesce(current_data -> 'meals','[]'::jsonb) else '[]'::jsonb end,
+      'deposits', case when can_deposits or can_dashboard then coalesce(current_data -> 'deposits','[]'::jsonb) else '[]'::jsonb end,
+      'expenses', case when can_expenses or can_dashboard then coalesce(current_data -> 'expenses','[]'::jsonb) else '[]'::jsonb end,
+      'preparerName', case when can_dashboard or public.mess_has_permission('settings_manage')
+        then current_data -> 'preparerName' else null end,
+      'nextId', coalesce(current_data -> 'nextId','1'::jsonb),
+      'history', case when can_history then coalesce(current_data -> 'history','[]'::jsonb) else '[]'::jsonb end,
+      'settings', case when can_settings then coalesce(current_data -> 'settings','{}'::jsonb) else '{}'::jsonb end
+    ),
+    'revision', current_revision,
+    'updated_at', current_updated_at
+  );
+end;
+$$;
+
+create or replace function public.mess_push_permitted_state(
+  p_data jsonb,
+  p_expected_revision bigint
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  old_data jsonb;
+  new_data jsonb;
+  current_revision bigint;
+  current_updated_at timestamptz;
+  domain_changed boolean := false;
+  can_restore boolean := public.mess_has_permission('backup_restore');
+  can_manage_settings boolean := public.mess_has_permission('settings_manage');
+  can_export boolean := public.mess_has_permission('backup_export');
+begin
+  if not public.mess_is_active() then
+    raise exception 'সক্রিয় সদস্য ছাড়া হিসাব পরিবর্তন করা যাবে না';
+  end if;
+  if jsonb_typeof(p_data) is distinct from 'object' then
+    raise exception 'হিসাবের ডেটা সঠিক JSON Object হতে হবে';
+  end if;
+
+  select data, revision, updated_at
+    into old_data, current_revision, current_updated_at
+  from public.mess_state where id = 1 for update;
+
+  if old_data is null then raise exception 'অনলাইন হিসাব পাওয়া যায়নি'; end if;
+  if current_revision <> p_expected_revision then
+    raise exception using errcode = '40001',
+      message = 'অন্য সদস্য ইতোমধ্যে হিসাব পরিবর্তন করেছেন। সর্বশেষ তথ্য Sync করুন';
+  end if;
+
+  if can_restore then
+    new_data := p_data;
+    domain_changed := true;
+  else
+    new_data := old_data;
+
+    if public.mess_has_permission('members_manage') then
+      if p_data ? 'members' then
+        new_data := jsonb_set(new_data,'{members}',p_data -> 'members',true);
+      end if;
+    end if;
+
+    if public.mess_has_permission('meals_add') or public.mess_has_permission('meals_edit')
+       or public.mess_has_permission('meals_delete') then
+      new_data := jsonb_set(new_data,'{meals}',
+        public.mess_merge_permitted_array(old_data -> 'meals',coalesce(p_data -> 'meals','[]'::jsonb),
+          'meals_add','meals_edit','meals_delete'),true);
+    end if;
+
+    if public.mess_has_permission('deposits_add') or public.mess_has_permission('deposits_edit')
+       or public.mess_has_permission('deposits_delete') then
+      new_data := jsonb_set(new_data,'{deposits}',
+        public.mess_merge_permitted_array(old_data -> 'deposits',coalesce(p_data -> 'deposits','[]'::jsonb),
+          'deposits_add','deposits_edit','deposits_delete'),true);
+    end if;
+
+    if public.mess_has_permission('expenses_add') or public.mess_has_permission('expenses_edit')
+       or public.mess_has_permission('expenses_delete') then
+      new_data := jsonb_set(new_data,'{expenses}',
+        public.mess_merge_permitted_array(old_data -> 'expenses',coalesce(p_data -> 'expenses','[]'::jsonb),
+          'expenses_add','expenses_edit','expenses_delete'),true);
+    end if;
+
+    if can_manage_settings and jsonb_typeof(p_data -> 'settings') = 'object' then
+      if can_export then
+        new_data := jsonb_set(new_data,'{settings}',p_data -> 'settings',true);
+      else
+        new_data := jsonb_set(new_data,'{settings}',
+          (p_data -> 'settings') || jsonb_build_object(
+            'lastBackupAt',coalesce(old_data -> 'settings' -> 'lastBackupAt','null'::jsonb)
+          ),true);
+      end if;
+    elsif can_export and jsonb_typeof(p_data -> 'settings') = 'object' then
+      new_data := jsonb_set(new_data,'{settings}',
+        (old_data -> 'settings') || jsonb_build_object(
+          'lastBackupAt',coalesce(p_data -> 'settings' -> 'lastBackupAt','null'::jsonb)
+        ),true);
+    end if;
+
+    if can_manage_settings then
+      if p_data ? 'month' then new_data := jsonb_set(new_data,'{month}',p_data -> 'month',true); end if;
+      if p_data ? 'preparerName' then new_data := jsonb_set(new_data,'{preparerName}',p_data -> 'preparerName',true); end if;
+    end if;
+
+    if public.mess_has_permission('members_manage')
+      or public.mess_has_permission('meals_add') or public.mess_has_permission('meals_edit') or public.mess_has_permission('meals_delete')
+      or public.mess_has_permission('deposits_add') or public.mess_has_permission('deposits_edit') or public.mess_has_permission('deposits_delete')
+      or public.mess_has_permission('expenses_add') or public.mess_has_permission('expenses_edit') or public.mess_has_permission('expenses_delete') then
+      if p_data ? 'nextId' then
+        new_data := jsonb_set(new_data,'{nextId}',
+          to_jsonb(greatest(coalesce((old_data ->> 'nextId')::bigint,1),coalesce((p_data ->> 'nextId')::bigint,1))),true);
+      end if;
+    end if;
+
+    if public.mess_has_permission('reports_view') and p_data ? 'history'
+       and can_manage_settings then
+      new_data := jsonb_set(new_data,'{history}',p_data -> 'history',true);
+    end if;
+  end if;
+
+  if new_data = old_data then
+    return jsonb_build_object('revision',current_revision,'updated_at',current_updated_at);
+  end if;
+
+  if not (new_data ? 'members' and jsonb_typeof(new_data -> 'members') = 'array'
+      and new_data ? 'meals' and jsonb_typeof(new_data -> 'meals') = 'array'
+      and new_data ? 'deposits' and jsonb_typeof(new_data -> 'deposits') = 'array'
+      and new_data ? 'expenses' and jsonb_typeof(new_data -> 'expenses') = 'array') then
+    raise exception 'হিসাবের প্রয়োজনীয় তালিকার কাঠামো সঠিক নয়';
+  end if;
+
+  update public.mess_state
+    set data = new_data, revision = current_revision + 1, updated_at = now()
+  where id = 1
+  returning revision, updated_at into current_revision, current_updated_at;
+
+  return jsonb_build_object('revision',current_revision,'updated_at',current_updated_at);
+end;
+$$;
+
+-- Remove direct row access. The SECURITY DEFINER RPCs are the only client data path.
+drop policy if exists "active members read shared mess state" on public.mess_state;
+drop policy if exists "admins update shared mess state" on public.mess_state;
+drop policy if exists "active members update permitted mess state" on public.mess_state;
+create policy "admins read raw mess state" on public.mess_state
+for select to authenticated using (public.mess_is_admin());
+revoke select, insert, update, delete on public.mess_state from anon, authenticated;
+
+revoke all on function public.mess_get_permitted_state() from public, anon;
+revoke all on function public.mess_push_permitted_state(jsonb,bigint) from public, anon;
+grant execute on function public.mess_get_permitted_state() to authenticated;
+grant execute on function public.mess_push_permitted_state(jsonb,bigint) to authenticated;
+
+-- Realtime publishes only revision metadata, never the JSON state.
+create table if not exists public.mess_state_events (
+  revision bigint primary key,
+  updated_at timestamptz not null default now()
+);
+alter table public.mess_state_events enable row level security;
+drop policy if exists "active members read mess state events" on public.mess_state_events;
+create policy "active members read mess state events"
+on public.mess_state_events for select to authenticated
+using (public.mess_is_active());
+revoke all on public.mess_state_events from anon, authenticated;
+grant select on public.mess_state_events to authenticated;
+
+create or replace function public.mess_publish_state_revision()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  insert into public.mess_state_events(revision,updated_at)
+  values(new.revision,new.updated_at)
+  on conflict(revision) do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists mess_publish_state_revision on public.mess_state;
+create trigger mess_publish_state_revision
+after update on public.mess_state
+for each row execute function public.mess_publish_state_revision();
+
+do $$
+begin
+  alter publication supabase_realtime drop table public.mess_state;
+exception
+  when undefined_object then null;
+  when undefined_table then null;
+end;
+$$;
+
+do $$
+begin
+  alter publication supabase_realtime add table public.mess_state_events;
+exception
+  when duplicate_object then null;
+  when undefined_object then raise notice 'supabase_realtime publication not found; enable Realtime for mess_state_events in Dashboard';
+end;
+$$;
+
+comment on function public.mess_get_permitted_state() is
+  'Returns only data domains granted by the authenticated user permissions.';
+comment on function public.mess_push_permitted_state(jsonb,bigint) is
+  'Applies only authorized data-domain changes and preserves all hidden/unpermitted rows.';
