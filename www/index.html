@@ -4,13 +4,13 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <link rel="icon" href="data:," />
+    <link rel="icon" type="image/svg+xml" href="./icons/mess-logo.svg" />
     <link rel="manifest" href="./manifest.webmanifest"><meta name="theme-color" content="#14532d">
     <title>Mess Manager</title>
   <meta name="application-name" content="Mess Manager">
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <style>
       :root{
         color-scheme:light dark;
@@ -24,7 +24,7 @@
       }
       *{ box-sizing:border-box; }
       body{ margin:0; background:var(--bg); color:var(--text);
-        font-family:"Hind Siliguri",system-ui,sans-serif; font-size:16px; line-height:1.5;
+        font-family:"Noto Sans Bengali",system-ui,sans-serif; font-size:16px; line-height:1.5;
         padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)); }
       button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]){ min-height:2.5rem; font-family:inherit; }
       button{ cursor:pointer; }
@@ -173,7 +173,58 @@
         main { max-width:none; padding:0; }
         .card,.hero { break-inside:avoid; box-shadow:none; }
       }
-    </style>
+
+      /* Visual system refresh — accessible, responsive, Bengali-first */
+      :root{--bg:#f4f8f6;--surface:#ffffff;--text:#142b23;--dim:#62766d;--border:#dce9e2;--accent:#087f68;--on-accent:#fff;--green:#0e956c;--red:#d94b61;--hero:#075e50;--shadow-sm:0 3px 12px rgba(10,55,39,.055);--shadow-lg:0 18px 48px rgba(10,55,39,.11);--radius-card:1.35rem}
+      html{font-family:"Noto Sans Bengali",system-ui,sans-serif;scroll-behavior:smooth}
+      body{font-family:"Noto Sans Bengali",system-ui,sans-serif;font-feature-settings:"kern";-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+      button,input,select,textarea{font-family:inherit;-webkit-tap-highlight-color:transparent}
+      button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 55%,transparent);outline-offset:3px}
+      .card{border-radius:var(--radius-card);box-shadow:var(--shadow-sm);transition:border-color .18s ease,box-shadow .18s ease,transform .18s ease}
+      .card.editing{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 14%,transparent),var(--shadow-sm)}
+      .hero,.settings-hero{position:relative;overflow:hidden;background:linear-gradient(128deg,#064e43 0%,#087f68 58%,#10a17d 100%);box-shadow:0 14px 32px rgba(7,94,80,.2)}
+      .hero:after,.settings-hero:after{content:"";position:absolute;width:13rem;height:13rem;right:-6rem;top:-8rem;border:1px solid rgba(255,255,255,.12);border-radius:50%;box-shadow:0 0 0 1.8rem rgba(255,255,255,.035),0 0 0 3.6rem rgba(255,255,255,.025);pointer-events:none}
+      .hero>* ,.settings-hero>*{position:relative;z-index:1}
+      .btn{background:linear-gradient(135deg,#087f68,#0b9876);box-shadow:0 5px 13px rgba(8,127,104,.17);transition:transform .15s ease,filter .15s ease,box-shadow .15s ease}
+      .btn:active,.btn-ghost:active,.monthbtn:active,.stepbtn:active{transform:scale(.975)}
+      .btn-ghost,.filebtn,.monthbtn{transition:background .15s ease,border-color .15s ease,transform .15s ease}
+      .btn-ghost:hover,.filebtn:hover,.monthbtn:hover{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
+      .input{min-height:3rem;border-radius:.9rem;border-color:var(--border);background:var(--surface);transition:border-color .15s ease,box-shadow .15s ease}
+      .input:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 12%,transparent)}
+      label.f{font-weight:600;letter-spacing:-.01em}
+      header{gap:.55rem;padding:1rem 0 1.1rem}
+      header h1{display:flex;align-items:center;justify-content:center;gap:.45rem;font-size:1.28rem;letter-spacing:-.035em}
+      header h1 img{width:2.5rem!important;height:2.5rem!important;border-radius:.8rem!important;box-shadow:0 4px 12px rgba(7,94,80,.14)}
+      header .month{font-size:.9rem;font-weight:600}
+      .monthbtn{flex:0 0 2.8rem;width:2.8rem;height:2.8rem;border-radius:1rem;background:var(--surface);box-shadow:var(--shadow-sm)}
+      nav.tabs{border-top:1px solid color-mix(in srgb,var(--border) 75%,transparent);background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 -8px 28px rgba(20,60,45,.07)}
+      nav.tabs .inner{padding:.15rem .3rem}
+      nav.tabs button{position:relative;min-height:3.7rem;justify-content:center;gap:.12rem;font-size:.73rem;font-weight:600;letter-spacing:-.02em;transition:color .15s ease}
+      nav.tabs button[aria-current="page"]{color:var(--accent)}
+      nav.tabs button[aria-current="page"]:before{content:"";position:absolute;top:0;left:24%;right:24%;height:3px;border-radius:0 0 5px 5px;background:var(--accent)}
+      nav.tabs .ic{font-size:1.3rem;line-height:1.35}
+      .avatar{box-shadow:0 3px 10px rgba(7,94,80,.12)}
+      .toast{border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(12px);box-shadow:var(--shadow-lg)}
+      .login-shell{border-radius:1.8rem;box-shadow:var(--shadow-lg)}
+      .login-logo{border-radius:1.35rem}
+      .login-title{font-weight:800;letter-spacing:-.035em}
+      .login-actions button{font-weight:700}
+      .cloud-user{gap:.65rem;padding:.75rem 0}
+      .cloud-user select{min-height:2.65rem;font-size:.88rem}
+      .chips li{border-radius:999px;padding:.35rem .8rem}
+      details.box{border-radius:1rem;background:color-mix(in srgb,var(--surface) 88%,var(--bg))}
+      .notice-bar{border-radius:1rem;box-shadow:var(--shadow-sm)}
+      .danger-btn{box-shadow:0 4px 12px rgba(217,72,95,.16)}
+      @media(max-width:390px){main{padding-left:.8rem;padding-right:.8rem}.card{padding:.9rem}.hero{padding:1rem}.grid2{gap:.55rem}nav.tabs button{font-size:.66rem}.login-shell{padding:1.15rem}}
+      @media(min-width:700px){main{max-width:54rem;padding-left:1.5rem;padding-right:1.5rem}.stack{gap:1.15rem}.card{padding:1.2rem}header{padding:1.2rem 0}}
+      @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+      html[data-theme="dark"] body{background:radial-gradient(ellipse at top,#17372b 0%,#0b1713 60%)}
+      html[data-theme="dark"] .card{box-shadow:0 5px 20px rgba(0,0,0,.16)}
+      html[data-theme="dark"] nav.tabs{background:rgba(20,36,29,.92);border-color:#294237}
+      html[data-theme="dark"] .input{background:#102019}
+      html[data-theme="dark"] .login-shell{background:linear-gradient(155deg,#172b23,#102019);border-color:#294237}
+      html[data-theme="dark"] .btn-ghost:hover,html[data-theme="dark"] .filebtn:hover,html[data-theme="dark"] .monthbtn:hover{background:#1c382b}
+\n    </style>
   </head>
   <body>
     <main>
@@ -1437,7 +1488,7 @@ function historyHtml() {
             var ctx = canvas.getContext("2d");
             if (!ctx) { reject(new Error("ছবি বানানো যায়নি")); return; }
             function font(size, weight) {
-              return (weight || 400) + " " + size + 'px "Hind Siliguri", system-ui, sans-serif';
+              return (weight || 400) + " " + size + 'px "Noto Sans Bengali", system-ui, sans-serif';
             }
             function roundRect(x, y, w, h, r) {
               ctx.beginPath();
