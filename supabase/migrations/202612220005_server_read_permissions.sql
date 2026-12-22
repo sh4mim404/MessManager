@@ -245,8 +245,7 @@ begin
       end if;
     end if;
 
-    if public.mess_has_permission('reports_view') and p_data ? 'history'
-       and can_manage_settings then
+    if can_manage_settings and p_data ? 'history' then
       new_data := jsonb_set(new_data,'{history}',p_data -> 'history',true);
     end if;
   end if;
