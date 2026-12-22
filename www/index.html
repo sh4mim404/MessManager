@@ -542,7 +542,9 @@
         applyTheme(); document.body.dataset.cloudRole = S.cloudProfile ? (S.cloudProfile.status === "active" ? S.cloudProfile.role : "user") : "local"; document.body.dataset.cloudGate = (!S.cloudSession || !S.cloudProfile || S.cloudProfile.status!=="active" || !S.cloudProfile.name || !S.cloudProfile.phone) ? "auth" : "open"; saveState(); document.title = (S.settings.messName || "মেস ম্যানেজার") + " · হিসাব";
         $("month-label").textContent = monthLabel(S.month); var brand=$("brand-title"); if(brand) brand.textContent=S.settings.messName||"মেস ম্যানেজার";
         if(document.body.dataset.cloudGate==="auth"){ $("tabs").innerHTML=""; $("app").innerHTML=cloudGateHtml(); return; }
-        $("tabs").innerHTML = TABS.map(function (t) {
+        var visibleTabs=TABS.filter(function(t){return cloudCanViewTab(t.id);});
+        if(S.profileId==null&&!cloudCanViewTab(S.tab))S.tab=visibleTabs.length?visibleTabs[0].id:"my-profile";
+        $("tabs").innerHTML = visibleTabs.map(function (t) {
           var cur = S.tab === t.id && S.profileId == null;
           return '<button aria-label="' + t.label + '"' + (cur ? ' aria-current="page"' : "") +
             ' onclick="goTab(\'' + t.id + '\')"><span class="ic">' + t.icon + "</span>" + t.label + "</button>";
@@ -562,7 +564,7 @@
         if (S.profileId != null) prepareStatement();
         if (S.tab === "settings" && S.cloudSession) refreshCloudDashboard();
       }
-      function goTab(tab) { S.tab = tab; S.profileId = null; ui.formError = ""; ui.bulkError = ""; render(); }
+      function goTab(tab) { if(!cloudCanViewTab(tab)){showToast("এই বিভাগ দেখার অনুমতি নেই");return;} S.tab = tab; S.profileId = null; ui.formError = ""; ui.bulkError = ""; render(); }
       function shiftMonthUI(delta) {
         var p = S.month.split("-").map(Number);
         var d = new Date(p[0], p[1] - 1 + delta, 1);
@@ -1062,6 +1064,10 @@
         if(cloudHasPermission(key))return true;
         showToast("এই কাজের অনুমতি আপনার অ্যাকাউন্টে নেই");
         return false;
+      }
+      function cloudCanViewTab(tab){
+        var permission={home:"dashboard_view",members:"members_view",meals:"meals_view",deposit:"deposits_view",expense:"expenses_view",history:"reports_view",settings:"settings_manage"}[tab];
+        return !permission||cloudHasPermission(permission);
       }
       function cloudPayload(){return {month:S.month,members:S.members,deposits:S.deposits,expenses:S.expenses,meals:S.meals,preparerName:S.preparerName,nextId:S.nextId,history:S.history||[],settings:S.settings};}
       function applyCloudPayload(d){
