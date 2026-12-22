@@ -79,10 +79,31 @@ async function readPending(key){
  try{await writePending(key,item)}catch(error){console.warn("Pending data migration deferred",error)}
  return item;
 }
-async function removePending(key){
- let idbRemoved=false;
- try{const db=await openPendingDb();await new Promise((resolve,reject)=>{const tx=db.transaction(PENDING_STORE,"readwrite");tx.objectStore(PENDING_STORE).delete(key);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("IndexedDB delete aborted"))});idbRemoved=true}catch(error){console.warn("IndexedDB pending delete fallback",error)}
- try{localStorage.removeItem(key)}catch(error){if(!idbRemoved)throw error}
+async function removePendingIfMatches(key,expected){
+ let idbChecked=false;
+ try{
+  const db=await openPendingDb();
+  await new Promise((resolve,reject)=>{
+   const tx=db.transaction(PENDING_STORE,"readwrite"),store=tx.objectStore(PENDING_STORE),request=store.get(key);
+   request.onsuccess=()=>{
+    const current=request.result&&request.result.item;
+    const matches=current&&(expected.snapshotId?current.snapshotId===expected.snapshotId:!current.snapshotId&&current.createdAt===expected.createdAt);
+    if(matches)store.delete(key);
+   };
+   request.onerror=()=>reject(request.error);
+   tx.oncomplete=()=>{idbChecked=true;resolve()};
+   tx.onerror=()=>reject(tx.error);
+   tx.onabort=()=>reject(tx.error||new Error("IndexedDB conditional delete aborted"));
+  });
+ }catch(error){console.warn("IndexedDB pending conditional delete fallback",error)}
+ try{
+  const raw=localStorage.getItem(key);
+  if(raw){
+   const current=JSON.parse(raw);
+   const matches=current&&(expected.snapshotId?current.snapshotId===expected.snapshotId:!current.snapshotId&&current.createdAt===expected.createdAt);
+   if(matches)localStorage.removeItem(key);
+  }
+ }catch(error){if(!idbChecked)throw error;console.warn("Pending local mirror cleanup deferred",error)}
 }
 async function getCurrentUserId(){const {data,error}=await requireClient().auth.getUser();if(error)throw error;return data.user?data.user.id:null}
 function createPendingSnapshotId(){
@@ -111,10 +132,7 @@ async function flushPendingState(){
  if(!item.state||!Array.isArray(item.state.members)||!Array.isArray(item.state.meals))throw new Error("অপেক্ষমাণ ডেটার কাঠামো সঠিক নয়");
  const result=await pushState(item.state);
  // Remove only if no newer snapshot replaced this one while the request was running.
- const latest=await readPending(key);
- // Prefer a unique snapshot ID; only compare timestamps for legacy snapshots that lack IDs.
- const sameSnapshot=latest&&(item.snapshotId?latest.snapshotId===item.snapshotId:!latest.snapshotId&&latest.createdAt===item.createdAt);
- if(sameSnapshot)await removePending(key);
+ await removePendingIfMatches(key,item);
  return {synced:true,result};
 }
 const PERMISSION_KEYS = Object.freeze([
