@@ -224,6 +224,18 @@
       html[data-theme="dark"] .input{background:#102019}
       html[data-theme="dark"] .login-shell{background:linear-gradient(155deg,#172b23,#102019);border-color:#294237}
       html[data-theme="dark"] .btn-ghost:hover,html[data-theme="dark"] .filebtn:hover,html[data-theme="dark"] .monthbtn:hover{background:#1c382b}
+      /* Mobile navigation: keep every destination reachable without squeezing labels. */
+      nav.tabs .inner{scrollbar-width:none}
+      nav.tabs .inner::-webkit-scrollbar{display:none}
+      nav.tabs button{touch-action:manipulation}
+      @media(max-width:520px){
+        nav.tabs{overflow:hidden}
+        nav.tabs .inner{display:flex;justify-content:flex-start;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scroll-snap-type:x proximity;padding:0 .35rem;gap:.1rem}
+        nav.tabs button{flex:1 0 4.15rem;min-width:4.15rem;min-height:3.85rem;scroll-snap-align:center;font-size:.7rem;white-space:nowrap}
+        nav.tabs button[aria-current="page"]:before{left:27%;right:27%}
+      }
+      @media(min-width:521px){nav.tabs .inner{grid-template-columns:repeat(8,minmax(0,1fr))}}
+      @media(max-width:350px){nav.tabs button{flex-basis:3.85rem;min-width:3.85rem;font-size:.66rem}}
 \n    </style>
   </head>
   <body>
