@@ -368,8 +368,6 @@ begin
 end;
 $$;
 
-revoke all on function public.mess_publish_state_revision() from public, anon, authenticated;
-
 -- Remove direct row access. The SECURITY DEFINER RPCs are the only client data path.
 drop policy if exists "active members read shared mess state" on public.mess_state;
 drop policy if exists "admins update shared mess state" on public.mess_state;
@@ -418,6 +416,8 @@ drop trigger if exists mess_publish_state_revision on public.mess_state;
 create trigger mess_publish_state_revision
 after update on public.mess_state
 for each row execute function public.mess_publish_state_revision();
+
+revoke all on function public.mess_publish_state_revision() from public, anon, authenticated;
 
 do $$
 begin
