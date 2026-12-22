@@ -21,6 +21,8 @@ declare
   matching_item jsonb;
   row_id jsonb;
 begin
+  if public.mess_is_admin() then return true; end if;
+
   if jsonb_typeof(old_rows) is distinct from 'array' or jsonb_typeof(new_rows) is distinct from 'array' then
     return false;
   end if;
