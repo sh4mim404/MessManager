@@ -1113,17 +1113,26 @@
       var cloudPermissionRefreshPromise=null;
       async function cloudRefreshPermissions(){
         if(!S.cloudSession||!S.cloudProfile||!window.MessCloud||cloudPermissionRefreshPromise)return;
+        var refreshUserId=S.cloudSession.user&&S.cloudSession.user.id;
+        if(!refreshUserId)return;
         cloudPermissionRefreshPromise=(async function(){
           try{
             var profile=await window.MessCloud.getMyProfile();
             var permissions=profile&&profile.status==="active"?await window.MessCloud.getMyPermissions():{};
+            // A request started for a previous account must never overwrite the
+            // profile or permission cache after logout or an account switch.
+            if(!S.cloudSession||!S.cloudSession.user||S.cloudSession.user.id!==refreshUserId)return;
+            if(profile&&profile.user_id!==refreshUserId)return;
             var changed=JSON.stringify(profile)!==JSON.stringify(S.cloudProfile)||
               JSON.stringify(permissions)!==JSON.stringify(cloudPermissionCache);
             S.cloudProfile=profile;
             cloudPermissionCache=permissions||{};
             if(changed)render();
           }catch(error){console.warn("Permission refresh deferred",error);}
-          finally{cloudPermissionRefreshPromise=null;}
+          finally{
+            cloudPermissionRefreshPromise=null;
+            if(S.cloudSession&&S.cloudSession.user&&S.cloudSession.user.id!==refreshUserId)cloudRefreshPermissions();
+          }
         })();
         await cloudPermissionRefreshPromise;
       }
