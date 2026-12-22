@@ -100,6 +100,12 @@ declare
     or public.mess_has_permission('backup_export') or public.mess_has_permission('backup_restore');
   can_history boolean := public.mess_has_permission('reports_view') or public.mess_has_permission('backup_export');
   can_backup boolean := public.mess_has_permission('backup_export');
+  can_reference_members boolean := public.mess_has_permission('meals_view') or public.mess_has_permission('meals_add')
+    or public.mess_has_permission('meals_edit') or public.mess_has_permission('meals_delete')
+    or public.mess_has_permission('deposits_view') or public.mess_has_permission('deposits_add')
+    or public.mess_has_permission('deposits_edit') or public.mess_has_permission('deposits_delete')
+    or public.mess_has_permission('expenses_view') or public.mess_has_permission('expenses_add')
+    or public.mess_has_permission('expenses_edit') or public.mess_has_permission('expenses_delete');
 begin
   if not public.mess_is_active() then
     raise exception 'সক্রিয় অ্যাকাউন্ট ছাড়া হিসাব দেখা যাবে না';
@@ -115,7 +121,15 @@ begin
     'data', jsonb_build_object(
       'month', case when can_dashboard or public.mess_has_permission('settings_manage')
         then current_data -> 'month' else null end,
-      'members', case when can_members or can_dashboard or can_backup then coalesce(current_data -> 'members','[]'::jsonb) else '[]'::jsonb end,
+      'members', case
+        when can_members or can_dashboard or can_backup then coalesce(current_data -> 'members','[]'::jsonb)
+        when can_reference_members then (
+          select coalesce(jsonb_agg(jsonb_build_object(
+            'id',m.value -> 'id','name',m.value -> 'name','active',m.value -> 'active'
+          ) order by m.ordinality),'[]'::jsonb)
+          from jsonb_array_elements(coalesce(current_data -> 'members','[]'::jsonb)) with ordinality as m(value,ordinality)
+        )
+        else '[]'::jsonb end,
       'meals', case when can_meals or can_dashboard or can_backup then coalesce(current_data -> 'meals','[]'::jsonb) else '[]'::jsonb end,
       'deposits', case when can_deposits or can_dashboard or can_backup then coalesce(current_data -> 'deposits','[]'::jsonb) else '[]'::jsonb end,
       'expenses', case when can_expenses or can_dashboard or can_backup then coalesce(current_data -> 'expenses','[]'::jsonb) else '[]'::jsonb end,
