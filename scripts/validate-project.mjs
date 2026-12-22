@@ -38,6 +38,19 @@ assert(permissionEnforcementSql.includes("active members update permitted mess s
 assert(permissionEnforcementSql.includes("backup_restore"), "Backup restore permission is not enforced");
 assert(html.includes("cloudRequirePermission"), "Client permission guards are missing");
 assert(html.includes("cloudCanViewTab"), "View permission navigation guards are missing");
+ 
+// Session restoration must finish before the login gate can render.
+assert(html.includes("var cloudSessionRestoring = true;"), "App startup must begin in session-restoration state");
+const renderStart = html.indexOf("function render()");
+const restoreGuard = html.indexOf("if(cloudSessionRestoring)", renderStart);
+const authGate = html.indexOf('if(document.body.dataset.cloudGate==="auth")', renderStart);
+assert(renderStart >= 0 && restoreGuard > renderStart && authGate > restoreGuard, "Session-restoration screen must render before the login/signup gate");
+assert(html.includes('window.MessCloud.getSession().then(async function(session){'), "Startup must await the persisted cloud session");
+assert(html.includes("cloudSessionRestoring=false;\n          render();"), "Successful session restoration must release the loading screen before rendering");
+assert(html.includes("Session restoration failed"), "Session restoration failures must be handled and release the loading screen");
+assert(html.includes("cloudSessionRestoring=false;\n        render();"), "No-cloud-config startup must release the loading screen");
+console.log("✓ Session restoration loading gate regression invariants");
+
 
 // Permission enforcement and account-isolation regression invariants.
 assert(cloudSource.includes('if(!profile||profile.role!=="admin"||profile.status!=="active")throw new Error("শুধু সক্রিয় Admin অনুমতি পরিবর্তন করতে পারবেন")'), "Only an active Admin may change another user's permissions");
