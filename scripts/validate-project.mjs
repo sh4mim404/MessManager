@@ -26,6 +26,9 @@ assert(permissionSql.includes("alter table public.mess_user_permissions enable r
 assert(permissionSql.includes("p.permissions -> permission_key = 'true'::jsonb"), "Permission lookup must default-deny");
 assert(permissionSql.includes("mess_protect_last_active_admin"), "Last active Admin protection is missing");
 assert(cloudSource.includes("async function getMyPermissions()"), "Missing current-user permission loader");
+assert(cloudSource.includes("snapshotId:createPendingSnapshotId()"), "Pending sync snapshots must have unique IDs");
+assert(cloudSource.includes("latest.snapshotId===item.snapshotId"), "Pending sync cleanup must preserve a newer snapshot");
+assert(cloudSource.includes("!latest.snapshotId&&latest.createdAt===item.createdAt"), "Legacy pending snapshots must use guarded timestamp matching");
 assert(cloudSource.includes("getMyPermissions,getUserPermissions"), "Current-user permission loader is not exported");
 assert(permissionEnforcementSql.includes("mess_enforce_state_permissions"), "Database permission trigger is missing");
 assert(permissionEnforcementSql.includes("mess_json_array_change_allowed"), "Array-level add/edit/delete enforcement is missing");
