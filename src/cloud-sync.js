@@ -50,6 +50,33 @@ function onAuthStateChange(cb){if(authListener)authListener.unsubscribe();authLi
 async function getMyProfile(){const c=requireClient(),{data:{user}}=await c.auth.getUser();if(!user)return null;const {data,error}=await c.from("mess_profiles").select("user_id,email,name,phone,profile_image,role,status,created_at").eq("user_id",user.id).single();if(error)throw error;return data}
 async function pullState(){const {data,error}=await requireClient().from("mess_state").select("data,revision,updated_at").eq("id",1).single();if(error)throw error;revision=Number(data.revision)||0;return data}
 async function pushState(state){const expected=revision;const {data,error}=await requireClient().from("mess_state").update({data:state,revision:expected+1,updated_at:new Date().toISOString()}).eq("id",1).eq("revision",expected).select("revision,updated_at").maybeSingle();if(error)throw error;if(!data){const latest=await pullState();const e=new Error("অন্য Admin ইতোমধ্যে হিসাব পরিবর্তন করেছেন। সর্বশেষ তথ্য রিলোড করা হয়েছে।");e.code="SYNC_CONFLICT";e.latest=latest;throw e}revision=Number(data.revision);return data}
+const PENDING_SYNC_PREFIX = "mess-manager-pending-sync-v1:";
+function pendingKey(userId){return PENDING_SYNC_PREFIX+String(userId||"")}
+async function getCurrentUserId(){const {data,error}=await requireClient().auth.getUser();if(error)throw error;return data.user?data.user.id:null}
+async function enqueuePendingState(state){
+ const userId=await getCurrentUserId();if(!userId)throw new Error("অফলাইন পরিবর্তন সংরক্ষণের জন্য আগে লগইন করুন");
+ const key=pendingKey(userId),item={userId,createdAt:new Date().toISOString(),state};
+ localStorage.setItem(key,JSON.stringify(item));
+ return {pending:true,createdAt:item.createdAt};
+}
+async function getPendingSyncInfo(){
+ const userId=await getCurrentUserId();if(!userId)return {pending:false,count:0};
+ try{const item=JSON.parse(localStorage.getItem(pendingKey(userId))||"null");return item?{pending:true,count:1,createdAt:item.createdAt}:{pending:false,count:0}}
+ catch(_){return {pending:true,count:1,corrupt:true}}
+}
+async function flushPendingState(){
+ const userId=await getCurrentUserId();if(!userId)return {synced:false,reason:"no-session"};
+ const key=pendingKey(userId);let item;
+ try{item=JSON.parse(localStorage.getItem(key)||"null")}catch(_){throw new Error("অপেক্ষমাণ অফলাইন ডেটা পড়া যাচ্ছে না; ব্যাকআপ নিয়ে সহায়তা নিন")}
+ if(!item)return {synced:false,pending:false};
+ if(item.userId!==userId)throw new Error("অন্য অ্যাকাউন্টের অপেক্ষমাণ ডেটা সিঙ্ক করা যাবে না");
+ if(!item.state||!Array.isArray(item.state.members)||!Array.isArray(item.state.meals))throw new Error("অপেক্ষমাণ ডেটার কাঠামো সঠিক নয়");
+ const result=await pushState(item.state);
+ // Remove only if no newer snapshot replaced this one while the request was running.
+ const latest=JSON.parse(localStorage.getItem(key)||"null");
+ if(latest&&latest.createdAt===item.createdAt)localStorage.removeItem(key);
+ return {synced:true,result};
+}
 async function listProfiles(){const {data,error}=await requireClient().from("mess_profiles").select("user_id,email,name,phone,role,status,created_at").order("created_at",{ascending:true});if(error)throw error;return data||[]}
 async function updateProfile(userId,changes){
  const safe={};
@@ -83,4 +110,4 @@ async function uploadProfileImage(file){
  return data.publicUrl+"?v="+Date.now();
 }
 function subscribe(cb){const c=requireClient();if(channel)c.removeChannel(channel);channel=c.channel("mess-state-live").on("postgres_changes",{event:"UPDATE",schema:"public",table:"mess_state",filter:"id=eq.1"},p=>{if(p.new&&Number(p.new.revision)>revision){revision=Number(p.new.revision);cb(p.new)}}).subscribe();return channel}
-window.MessCloud={getConfig,configure,init,signUp,signIn,signOut,resetPassword,getSession,onAuthStateChange,getMyProfile,pullState,pushState,listProfiles,updateProfile,uploadProfileImage,subscribe};
+window.MessCloud={getConfig,configure,init,signUp,signIn,signOut,resetPassword,getSession,onAuthStateChange,getMyProfile,pullState,pushState,listProfiles,updateProfile,uploadProfileImage,enqueuePendingState,getPendingSyncInfo,flushPendingState,subscribe};
