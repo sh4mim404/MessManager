@@ -87,7 +87,7 @@
       nav.tabs{ position:fixed; bottom:0; left:0; right:0; z-index:10; background:var(--surface);
         border-top:1px solid var(--border);
         padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)); }
-      nav.tabs .inner{ max-width:48rem; margin:0 auto; display:grid; grid-template-columns:repeat(6,1fr); }
+      nav.tabs .inner{ max-width:48rem; margin:0 auto; display:grid; grid-template-columns:repeat(7,1fr); }
       nav.tabs button{ display:flex; flex-direction:column; align-items:center; gap:0; padding:.5rem 0;
         background:none; border:0; font-size:.875rem; font-weight:600; color:var(--dim); }
       nav.tabs button[aria-current="page"]{ color:var(--accent); }
@@ -138,7 +138,7 @@
       nav.tabs button[aria-current="page"]{font-weight:700}
       .monthbtn{box-shadow:0 2px 8px rgba(20,60,45,.05)}
       @media(prefers-color-scheme:dark){:root{--bg:#0d1915;--surface:#14241d;--text:#edf7f1;--dim:#a4b8ad;--border:#294237;--accent:#34b996;--on-accent:#06271e;--green:#4adea5;--red:#fb7185;--hero:#075e50}.input{background:#102019}}
-      body[data-cloud-role="user"] #app button:not(.cloud-action),body[data-cloud-role="user"] #app input:not([type="hidden"]),body[data-cloud-role="user"] #app select,body[data-cloud-role="user"] #app textarea,body[data-cloud-role="user"] #app .filebtn{pointer-events:none;opacity:.55}body[data-cloud-role="user"] #app button:not(.cloud-action){filter:grayscale(.5)}
+      body[data-cloud-role="user"] #app button:not(.cloud-action):not(.profile-action),body[data-cloud-role="user"] #app input:not([type="hidden"]):not(.profile-input),body[data-cloud-role="user"] #app select,body[data-cloud-role="user"] #app textarea,body[data-cloud-role="user"] #app .filebtn{pointer-events:none;opacity:.55}body[data-cloud-role="user"] #app button:not(.cloud-action):not(.profile-action){filter:grayscale(.5)}
       body[data-cloud-gate="auth"] header,body[data-cloud-gate="auth"] nav.tabs,body[data-cloud-gate="auth"] footer{display:none!important}body[data-cloud-gate="auth"] main{padding-top:2rem}body[data-cloud-gate="auth"] #app{min-height:75vh;display:flex;align-items:center}
       .cloud-users{display:flex;flex-direction:column;gap:.6rem}.cloud-user{display:flex;align-items:center;gap:.5rem;justify-content:space-between;padding:.55rem 0;border-bottom:1px solid var(--border)}.cloud-user .meta{min-width:0;flex:1}.cloud-user select{max-width:7rem}
       /* Login screen redesign */
@@ -161,6 +161,12 @@
       .login-shell .btn{box-shadow:0 6px 15px rgba(8,126,104,.18)}
       @media(max-width:360px){.login-shell{padding:1.1rem}.login-logo{width:4.2rem;height:4.2rem}.login-brand-copy h2{font-size:1.25rem}}
       @media(prefers-color-scheme:dark){.login-shell{background:linear-gradient(160deg,#172b23,#102019);border-color:#294237}.login-brand-copy h2{color:#a7f3d0}.login-brand-copy p,.login-shell .f{color:#a4b8ad}.login-divider{background:linear-gradient(90deg,transparent,#345346,transparent)}.login-logo{background:#203c30}.login-eyebrow,.login-reset{color:#6ee7b7}.login-footnote{color:#82998e}}
+      .my-profile-card{display:flex;flex-direction:column;align-items:center;gap:.7rem;text-align:center;padding:1.4rem}
+      .profile-avatar{width:7rem;height:7rem;border-radius:50%;object-fit:cover;border:4px solid #d9f3e7;background:#e5f5ed}
+      .profile-avatar-fallback{display:flex;align-items:center;justify-content:center;font-size:2.5rem;font-weight:700;color:#087e68}
+      .profile-form{display:flex;flex-direction:column;gap:.55rem}.profile-form .input{margin-bottom:.35rem}
+      .profile-action{min-height:2.8rem}.profile-email{overflow-wrap:anywhere}
+      @media(max-width:390px){nav.tabs .inner{grid-template-columns:repeat(7,minmax(0,1fr))}nav.tabs button{font-size:.68rem}.profile-avatar{width:6rem;height:6rem}}
       @media print {
         nav.tabs, .monthbtn, .notice-bar, #toast-slot, .card button, .filebtn { display:none !important; }
         body { background:#fff !important; color:#000 !important; }
@@ -202,7 +208,8 @@
         { id: "expense", label: "খরচ", icon: "🛒" },
         { id: "deposit", label: "জমা", icon: "💰" },
         { id: "members", label: "সদস্য", icon: "👥" },
-        { id: "settings", label: "সেটিংস", icon: "⚙️" }
+        { id: "settings", label: "সেটিংস", icon: "⚙️" },
+        { id: "my-profile", label: "প্রোফাইল", icon: "👤" }
       ];
 
       /* সব ডেটা শুধু এই পেজের মেমোরিতে — রিলোডে মুছে যাবে */
@@ -477,6 +484,7 @@
         else if (S.tab === "members") html = membersHtml(data);
         else if (S.tab === "history") html = historyHtml();
         else if (S.tab === "settings") html = settingsHtml();
+        else if (S.tab === "my-profile") html = myProfileHtml();
         $("app").innerHTML = html;
         if (S.profileId != null) prepareStatement();
       }
@@ -994,9 +1002,40 @@
         if(!S.cloudSession)return cloudPanelHtml();
         var p=S.cloudProfile;
         if(!p)return '<section class="card stack-sm"><h2 class="sec">অ্যাকাউন্ট যাচাই</h2><p class="err">প্রোফাইল তথ্য আনা যাচ্ছে না। Logout করে আবার Login করুন।</p><button class="btn cloud-action" onclick="cloudLogout()">Logout</button></section>';
-        if(!p.name||!p.phone)return '<section class="card stack-sm"><h2 class="sec">সদস্যের পরিচিতি সম্পূর্ণ করুন</h2><p class="small dim">আপনার নাম ও মোবাইল নম্বর মেসের সদস্য তালিকায় আপনার পরিচয় হিসেবে ব্যবহৃত হবে।</p><label class="f">সদস্যের পূর্ণ নাম</label><input id="profile-name" class="input" maxlength="80" value="'+esc(p.name||"")+'" placeholder="আপনার নাম"><label class="f">মোবাইল নম্বর</label><input id="profile-phone" class="input" type="tel" maxlength="20" value="'+esc(p.phone||"")+'" placeholder="01XXXXXXXXX"><button class="btn cloud-action" onclick="cloudSaveProfile()">প্রোফাইল সংরক্ষণ</button><button class="btn-ghost cloud-action" onclick="cloudLogout()">Logout</button></section>';
+        if(!p.name||!p.phone)return '<section class="card stack-sm"><h2 class="sec">সদস্যের পরিচিতি সম্পূর্ণ করুন</h2><p class="small dim">নাম, মোবাইল নম্বর ও প্রোফাইল ছবি যোগ করুন। এগুলো মেসের সদস্য তালিকায় আপনার পরিচয় হিসেবে ব্যবহৃত হবে।</p>'+profileEditFields(p,true)+'</section>';
         if(p.status!=="active")return '<section class="card stack-sm"><h2 class="sec">অনুমোদনের অপেক্ষায়</h2><p>'+esc(p.name)+' · '+esc(p.phone)+'</p><p class="small dim">Admin আপনার অ্যাকাউন্ট Active করলে অ্যাপ ব্যবহার করতে পারবেন।</p><button class="btn cloud-action" onclick="cloudLogout()">Logout</button></section>';
         return '<section class="card stack-sm"><h2 class="sec">প্রোফাইল সম্পূর্ণ হয়েছে</h2><p>'+esc(p.name)+' · '+esc(p.phone)+'</p><p class="small dim">অ্যাকাউন্ট লোড হচ্ছে…</p></section>';
+      }
+      function profileEditFields(p,firstTime){
+        p=p||S.cloudProfile||{};
+        return '<div class="profile-form"><label class="f" for="my-profile-name">সদস্যের পূর্ণ নাম</label><input id="my-profile-name" class="input profile-input" maxlength="80" value="'+esc(p.name||"")+'" placeholder="আপনার নাম"><label class="f" for="my-profile-phone">মোবাইল নম্বর</label><input id="my-profile-phone" class="input profile-input" type="tel" maxlength="20" value="'+esc(p.phone||"")+'" placeholder="01XXXXXXXXX"><label class="f" for="my-profile-photo">প্রোফাইল ছবি</label><input id="my-profile-photo" class="input profile-input" type="file" accept="image/jpeg,image/png,image/webp" style="padding:.55rem"><p class="small dim">JPG, PNG বা WebP · সর্বোচ্চ ৫ MB</p><button class="btn profile-action" onclick="cloudSaveMyProfile('+!!firstTime+')">'+(firstTime?'প্রোফাইল সংরক্ষণ':'পরিবর্তন সংরক্ষণ')+'</button>'+(firstTime?'<button class="btn-ghost cloud-action" onclick="cloudLogout()">Logout</button>':'')+'</div>';
+      }
+      function myProfileHtml(){
+        var p=S.cloudProfile;if(!p)return '<section class="card"><p>প্রোফাইল লোড হচ্ছে…</p></section>';
+        return '<div class="stack"><section class="card my-profile-card">'+(p.profile_image?'<img class="profile-avatar" src="'+esc(p.profile_image)+'" alt="প্রোফাইল ছবি">':'<div class="profile-avatar profile-avatar-fallback">'+esc((p.name||p.email||'U').slice(0,1).toUpperCase())+'</div>')+'<h2 class="sec">'+esc(p.name||'নাম যোগ করুন')+'</h2><p class="small dim profile-email">'+esc(p.email)+'</p><p class="small dim">'+(p.role==='admin'?'Admin':'User')+' · '+(p.status==='active'?'সক্রিয়':'অনুমোদনের অপেক্ষায়')+'</p></section><section class="card stack-sm"><h2 class="sec">👤 আমার পরিচিতি</h2><p class="small dim">এখান থেকে নিজের নাম, মোবাইল নম্বর ও প্রোফাইল ছবি পরিবর্তন করতে পারবেন।</p>'+profileEditFields(p,false)+'</section><section class="card stack-sm"><button class="btn-ghost cloud-action" onclick="cloudLogout()">এই অ্যাকাউন্ট থেকে Logout</button></section></div>';
+      }
+      async function cloudSaveMyProfile(firstTime){
+        var button=document.querySelector("#app .profile-action");
+        try{
+          var name=document.getElementById("my-profile-name").value.trim();
+          var phone=document.getElementById("my-profile-phone").value.trim();
+          var fileInput=document.getElementById("my-profile-photo");
+          var file=fileInput&&fileInput.files&&fileInput.files[0];
+          if(name.length<2)throw new Error("সদস্যের পূর্ণ নাম লিখুন");
+          if(!/^[0-9+() -]{8,20}$/.test(phone))throw new Error("সঠিক মোবাইল নম্বর লিখুন");
+          if(file&&file.size>5*1024*1024)throw new Error("ছবির আকার ৫ MB-এর কম হতে হবে");
+          if(button){button.disabled=true;button.textContent="সংরক্ষণ হচ্ছে…";}
+          await window.MessCloud.updateProfile(S.cloudProfile.user_id,{name:name,phone:phone});
+          if(file)await window.MessCloud.uploadProfileImage(file);
+          S.cloudSession=await window.MessCloud.getSession();
+          S.cloudProfile=await window.MessCloud.getMyProfile();
+          if(S.cloudProfile.status==="active"&&S.cloudProfile.name&&S.cloudProfile.phone){
+            await cloudAfterLogin();S.tab=firstTime?"home":"my-profile";render();showToast("প্রোফাইল সংরক্ষণ হয়েছে ✓");
+          }else{render();showToast("প্রোফাইল সংরক্ষিত। Admin অনুমোদনের অপেক্ষায় আছেন।");}
+        }catch(e){
+          console.error("Profile update failed",e);showToast(e.message||"প্রোফাইল সংরক্ষণ হয়নি");
+          var b=document.querySelector("#app .profile-action");if(b){b.disabled=false;b.textContent=firstTime?"প্রোফাইল সংরক্ষণ":"পরিবর্তন সংরক্ষণ";}
+        }
       }
       async function cloudSaveProfile(){
         var button=document.querySelector("#app .cloud-action");
@@ -1057,15 +1096,18 @@
         }
         render();
       }
-      async function cloudLogout(){try{await window.MessCloud.signOut();}catch(e){}S.cloudSession=null;S.cloudProfile=null;S.cloudReady=false;lastCloudSnapshot=null;cloudUsersCache=[];render();showToast("Logout হয়েছে");}
+      async function cloudLogout(){
+        try{await window.MessCloud.signOut();S.cloudSession=null;S.cloudProfile=null;S.cloudReady=false;lastCloudSnapshot=null;cloudUsersCache=[];render();showToast("Logout হয়েছে। এখন অন্য অ্যাকাউন্টে প্রবেশ করুন।");}
+        catch(e){console.error("Logout failed",e);showToast(e.message||"Logout সম্পন্ন হয়নি। আবার চেষ্টা করুন।");}
+      }
       function cloudForgetConfig(){if(!confirm("এই ডিভাইসের Supabase সংযোগ তথ্য মুছবেন?"))return;localStorage.removeItem("mess-manager-cloud-config-v1");S.cloudSession=null;S.cloudProfile=null;render();}
       async function cloudRefresh(){try{var remote=await window.MessCloud.pullState();if(remote.data&&Array.isArray(remote.data.members)){applyCloudPayload(remote.data);S.cloudReady=true;}render();showToast("সর্বশেষ অনলাইন হিসাব লোড হয়েছে");}catch(e){showToast(e.message||"সিঙ্ক করা যায়নি");}}
       async function cloudImportLocal(){if(!confirm("এই ডিভাইসের সব সদস্য, মিল, জমা, খরচ ও ইতিহাস অনলাইন ডেটা দিয়ে প্রতিস্থাপন করবেন? আগে অন্য ডিভাইসের হিসাব থাকলে তা ওভাররাইট হতে পারে।"))return;try{await window.MessCloud.pushState(cloudPayload());S.cloudNeedsImport=false;S.cloudReady=true;lastCloudSnapshot=JSON.stringify(cloudPayload());render();showToast("এই ডিভাইসের হিসাব Online-এ Import হয়েছে ✓");}catch(e){showToast(e.message||"Import হয়নি");}}
       function syncCloudProfilesToMembers(profiles){
         (profiles||[]).filter(function(p){return p.status==="active"&&p.name&&p.phone;}).forEach(function(p){
           var m=S.members.find(function(x){return x.cloudUserId===p.user_id;})||S.members.find(function(x){return !x.cloudUserId&&String(x.phone||"").replace(/[^0-9]/g,"")===String(p.phone).replace(/[^0-9]/g,"");});
-          if(m){m.cloudUserId=p.user_id;m.name=p.name;m.phone=p.phone;}
-          else{S.members.push({id:S.nextId++,name:p.name,phone:p.phone,photo:null,active:true,cloudUserId:p.user_id});}
+          if(m){m.cloudUserId=p.user_id;m.name=p.name;m.phone=p.phone;if(p.profile_image)m.photo=p.profile_image;}
+          else{S.members.push({id:S.nextId++,name:p.name,phone:p.phone,photo:p.profile_image||null,active:true,cloudUserId:p.user_id});}
         });
         saveState();
       }
