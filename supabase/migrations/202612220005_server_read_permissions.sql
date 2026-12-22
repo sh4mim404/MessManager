@@ -13,7 +13,7 @@ returns jsonb
 language plpgsql
 stable
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   old_item jsonb;
@@ -81,7 +81,7 @@ begin
 end;
 $$;
 
-revoke all on function public.mess_merge_permitted_array(jsonb,jsonb,text,text,text) from public;
+revoke all on function public.mess_merge_permitted_array(jsonb,jsonb,text,text,text) from public, anon, authenticated;
 
 create or replace function public.mess_filter_permitted_history(history_rows jsonb)
 returns jsonb
@@ -148,7 +148,7 @@ begin
 end;
 $;
 
-revoke all on function public.mess_filter_permitted_history(jsonb) from public;
+revoke all on function public.mess_filter_permitted_history(jsonb) from public, anon, authenticated;
 
 create or replace function public.mess_get_permitted_state()
 returns jsonb
@@ -366,7 +366,9 @@ begin
 
   return jsonb_build_object('revision',current_revision,'updated_at',current_updated_at);
 end;
-$$;
+$;
+
+revoke all on function public.mess_publish_state_revision() from public, anon, authenticated;
 
 -- Remove direct row access. The SECURITY DEFINER RPCs are the only client data path.
 drop policy if exists "active members read shared mess state" on public.mess_state;
