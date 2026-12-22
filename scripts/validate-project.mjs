@@ -14,6 +14,7 @@ const cloudSource = read("src/cloud-sync.js");
 const cloudBundle = read("www/cloud-sync.js");
 const sw = read("www/service-worker.js");
 const permissionSql = read("supabase/migrations/202612220003_mess_user_permissions.sql");
+const permissionEnforcementSql = read("supabase/migrations/202612220004_mess_permission_enforcement.sql");
 
 assert(cloudSource === cloudBundle, "src/cloud-sync.js and www/cloud-sync.js differ; run npm run build:plugins.");
 console.log("✓ Browser cloud bundle matches source");
@@ -24,7 +25,15 @@ assert(cloudSource.includes("PERMISSION_KEYS.includes(key)"), "Permission API mu
 assert(permissionSql.includes("alter table public.mess_user_permissions enable row level security"), "Permission table must enable RLS");
 assert(permissionSql.includes("p.permissions -> permission_key = 'true'::jsonb"), "Permission lookup must default-deny");
 assert(permissionSql.includes("mess_protect_last_active_admin"), "Last active Admin protection is missing");
-console.log("✓ Permission API and SQL security invariants");
+assert(cloudSource.includes("async function getMyPermissions()"), "Missing current-user permission loader");
+assert(cloudSource.includes("getMyPermissions,getUserPermissions"), "Current-user permission loader is not exported");
+assert(permissionEnforcementSql.includes("mess_enforce_state_permissions"), "Database permission trigger is missing");
+assert(permissionEnforcementSql.includes("mess_json_array_change_allowed"), "Array-level add/edit/delete enforcement is missing");
+assert(permissionEnforcementSql.includes("active members update permitted mess state"), "Active-member update policy is missing");
+assert(permissionEnforcementSql.includes("backup_restore"), "Backup restore permission is not enforced");
+assert(html.includes("cloudRequirePermission"), "Client permission guards are missing");
+assert(html.includes("cloudCanViewTab"), "View permission navigation guards are missing");
+console.log("✓ Permission API, UI guards and database enforcement invariants");
 
 const scriptTags = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
 const openingCount = (html.match(/<script\b/gi) || []).length;
