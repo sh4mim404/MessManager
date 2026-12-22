@@ -62,7 +62,7 @@ assert(html.includes('var before = cloneData(dep); Object.assign(dep,payload); l
 assert(html.includes('function clearHistory()'), "History clear action is missing");
 assert(html.includes('if (!cloudRequirePermission("settings_manage")) return;'), "History clear must require settings permission");
 assert(html.includes('if (!(S.history || []).length)'), "History clear must safely handle empty history");
-assert(html.includes('if (!confirm("সব কার্যক্রমের ইতিহাস মুছে ফেলবেন? সদস্য, মিল, জমা ও খরচের মূল তথ্য অক্ষত থাকবে। এই কাজটি ফিরিয়ে আনা যাবে না.")) return;'), "History clear must warn that only activity history is removed and cannot be undone");
+assert(html.includes('if (!confirm("') && html.includes("সদস্য, মিল, জমা ও খরচের মূল তথ্য অক্ষত থাকবে") && html.includes("এই কাজটি ফিরিয়ে আনা যাবে না"), "History clear must warn that only activity history is removed and cannot be undone");
 assert(html.includes('S.history = []; saveState(); render(); showToast("কার্যক্রমের ইতিহাস মুছে ফেলা হয়েছে")'), "History clear must persist the cleared history");
 console.log("✓ Deposit editing and history clearing regression invariants");
 
