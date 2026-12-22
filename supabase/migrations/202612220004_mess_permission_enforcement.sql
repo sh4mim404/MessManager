@@ -129,6 +129,14 @@ begin
 
       case changed_key
         when 'members' then
+          if exists (
+            select 1 from jsonb_array_elements(new.data -> 'members') e(value)
+            where not (e.value ? 'id') or e.value -> 'id' = 'null'::jsonb
+          ) or
+          (select count(*) from jsonb_array_elements(new.data -> 'members')) <>
+          (select count(distinct e.value -> 'id') from jsonb_array_elements(new.data -> 'members') e(value)) then
+            raise exception 'সদস্য তালিকার ID সঠিক বা স্বতন্ত্র নয়';
+          end if;
           if not public.mess_has_permission('members_manage') then
             raise exception 'সদস্য পরিচালনার অনুমতি নেই';
           end if;
@@ -152,8 +160,19 @@ begin
           end if;
           domain_changed := true;
         when 'settings' then
-          if not public.mess_has_permission('settings_manage') then
-            raise exception 'সেটিংস পরিচালনার অনুমতি নেই';
+          if jsonb_typeof(new.data -> 'settings') is distinct from 'object' then
+            raise exception 'সেটিংসের কাঠামো সঠিক নয়';
+          end if;
+          if (old.data -> 'settings' - 'lastBackupAt') is distinct from
+             (new.data -> 'settings' - 'lastBackupAt') then
+            if not public.mess_has_permission('settings_manage') then
+              raise exception 'সেটিংস পরিচালনার অনুমতি নেই';
+            end if;
+          elsif (old.data -> 'settings' -> 'lastBackupAt') is distinct from
+                (new.data -> 'settings' -> 'lastBackupAt') then
+            if not public.mess_has_permission('backup_export') then
+              raise exception 'ব্যাকআপ নেওয়ার অনুমতি নেই';
+            end if;
           end if;
         when 'month', 'preparerName' then
           if not public.mess_has_permission('settings_manage') then
