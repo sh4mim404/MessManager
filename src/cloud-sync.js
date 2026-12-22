@@ -14,22 +14,25 @@ function init(){const c=getConfig();if(!c)return false;configure(c.url,c.anonKey
 function requireClient(){if(!client&&!init())throw new Error("আগে Supabase সংযোগ সেটআপ করুন");return client}
 async function signUp(email,password){const {data,error}=await requireClient().auth.signUp({email:email.trim(),password});if(error)throw error;return data}
 function clearPersistedAuth(){
- const cfg=getConfig(),ref=new URL(cfg.url).hostname.split(".")[0];
- try{localStorage.removeItem("sb-"+ref+"-auth-token")}catch(_){}
+ const cfg=getConfig(),ref=new URL(cfg.url).hostname.split(".")[0],key="sb-"+ref+"-auth-token";
+ try{localStorage.removeItem(key);sessionStorage.removeItem(key)}catch(_){}
 }
 async function signIn(email,password){
  const c=requireClient();
+ // Keep one Supabase client instance so its auth lock and storage stay consistent.
  try{await c.auth.signOut({scope:"local"})}catch(_){}
  clearPersistedAuth();
- client=null;init();
- const {data,error}=await requireClient().auth.signInWithPassword({email:email.trim(),password});
- if(error)throw error;return data;
+ const {data,error}=await c.auth.signInWithPassword({email:String(email||"").trim(),password:String(password||"")});
+ if(error){clearPersistedAuth();throw error}
+ return data;
 }
 async function signOut(){
- const c=requireClient();
- const {error}=await c.auth.signOut({scope:"local"});
- clearPersistedAuth();revision=0;
- if(channel){await c.removeChannel(channel);channel=null}
+ const c=requireClient();let error=null;
+ try{const result=await c.auth.signOut({scope:"local"});error=result.error||null}
+ finally{
+  clearPersistedAuth();revision=0;
+  if(channel){try{await c.removeChannel(channel)}catch(_){}channel=null}
+ }
  if(error)throw error;
 }
 async function resetPassword(email){const {error}=await requireClient().auth.resetPasswordForEmail(email.trim());if(error)throw error}
@@ -39,7 +42,19 @@ async function getMyProfile(){const c=requireClient(),{data:{user}}=await c.auth
 async function pullState(){const {data,error}=await requireClient().from("mess_state").select("data,revision,updated_at").eq("id",1).single();if(error)throw error;revision=Number(data.revision)||0;return data}
 async function pushState(state){const expected=revision;const {data,error}=await requireClient().from("mess_state").update({data:state,revision:expected+1,updated_at:new Date().toISOString()}).eq("id",1).eq("revision",expected).select("revision,updated_at").maybeSingle();if(error)throw error;if(!data){const latest=await pullState();const e=new Error("অন্য Admin ইতোমধ্যে হিসাব পরিবর্তন করেছেন। সর্বশেষ তথ্য রিলোড করা হয়েছে।");e.code="SYNC_CONFLICT";e.latest=latest;throw e}revision=Number(data.revision);return data}
 async function listProfiles(){const {data,error}=await requireClient().from("mess_profiles").select("user_id,email,name,phone,role,status,created_at").order("created_at",{ascending:true});if(error)throw error;return data||[]}
-async function updateProfile(userId,changes){const safe={};if(typeof changes.name==="string")safe.name=changes.name.trim();if(typeof changes.phone==="string")safe.phone=changes.phone.trim();if(typeof changes.profile_image==="string")safe.profile_image=changes.profile_image;if(changes.role==="admin"||changes.role==="user")safe.role=changes.role;if(["active","pending","disabled"].includes(changes.status))safe.status=changes.status;if(!Object.keys(safe).length)throw new Error("কোনো তথ্য দেওয়া হয়নি");const {data,error}=await requireClient().from("mess_profiles").update(safe).eq("user_id",userId).select("user_id,email,name,phone,profile_image,role,status").single();if(error)throw error;return data}
+async function updateProfile(userId,changes){
+ const safe={};
+ if(typeof changes.name==="string")safe.name=changes.name.trim();
+ if(typeof changes.phone==="string")safe.phone=changes.phone.trim();
+ if(typeof changes.profile_image==="string")safe.profile_image=changes.profile_image;
+ if(changes.role==="admin"||changes.role==="user")safe.role=changes.role;
+ if(["active","pending","disabled"].includes(changes.status))safe.status=changes.status;
+ if(!Object.keys(safe).length)throw new Error("কোনো তথ্য দেওয়া হয়নি");
+ const {data,error}=await requireClient().from("mess_profiles").update(safe).eq("user_id",userId).select("user_id,email,name,phone,profile_image,role,status").maybeSingle();
+ if(error)throw error;
+ if(!data)throw new Error("প্রোফাইল আপডেট হয়নি—Admin অনুমতি ও SQL migration পরীক্ষা করুন");
+ return data;
+}
 async function uploadProfileImage(file){
  if(!file||!/^image\/(jpeg|png|webp)$/.test(file.type))throw new Error("JPG, PNG বা WebP ছবি নির্বাচন করুন");
  const c=requireClient(),{data:{user},error:userError}=await c.auth.getUser();if(userError)throw userError;if(!user)throw new Error("আবার Login করুন");
@@ -56,9 +71,7 @@ async function uploadProfileImage(file){
  const path=user.id+"/avatar.jpg",bucket=c.storage.from("profile-images");
  const {error}=await bucket.upload(path,image,{contentType:"image/jpeg",upsert:true,cacheControl:"3600"});if(error)throw error;
  const {data}=bucket.getPublicUrl(path);
- const url=data.publicUrl+"?v="+Date.now();
- const {error:updateError}=await c.from("mess_profiles").update({profile_image:url}).eq("user_id",user.id);if(updateError)throw updateError;
- return url;
+ return data.publicUrl+"?v="+Date.now();
 }
 function subscribe(cb){const c=requireClient();if(channel)c.removeChannel(channel);channel=c.channel("mess-state-live").on("postgres_changes",{event:"UPDATE",schema:"public",table:"mess_state",filter:"id=eq.1"},p=>{if(p.new&&Number(p.new.revision)>revision){revision=Number(p.new.revision);cb(p.new)}}).subscribe();return channel}
 window.MessCloud={getConfig,configure,init,signUp,signIn,signOut,resetPassword,getSession,onAuthStateChange,getMyProfile,pullState,pushState,listProfiles,updateProfile,subscribe};
