@@ -38,7 +38,33 @@ assert(permissionEnforcementSql.includes("active members update permitted mess s
 assert(permissionEnforcementSql.includes("backup_restore"), "Backup restore permission is not enforced");
 assert(html.includes("cloudRequirePermission"), "Client permission guards are missing");
 assert(html.includes("cloudCanViewTab"), "View permission navigation guards are missing");
+
+// Permission enforcement and account-isolation regression invariants.
+assert(cloudSource.includes('if(!profile||profile.role!=="admin"||profile.status!=="active")throw new Error("শুধু সক্রিয় Admin অনুমতি পরিবর্তন করতে পারবেন")'), "Only an active Admin may change another user's permissions");
+assert(cloudSource.includes('if(target!==user.id){const profile=await getMyProfile();if(!profile||profile.role!=="admin"||profile.status!=="active")'), "Reading another user's permissions must require an active Admin");
+assert(cloudSource.includes('if(!user)throw new Error("আবার Login করুন")'), "Permission APIs must reject unauthenticated sessions");
+assert(cloudSource.includes('if(!PERMISSION_KEYS.includes(key))throw new Error("অজানা permission key: "+key)'), "Unknown permission keys must be rejected");
+assert(cloudSource.includes('if(typeof permissions[key]!=="boolean")throw new Error("অনুমতির মান true/false হতে হবে")'), "Permission values must be strict booleans");
+assert(permissionSql.includes("p.permissions -> permission_key = 'true'::jsonb"), "Missing permission records must default to deny");
+assert(permissionEnforcementSql.includes("if not public.mess_is_active()"), "Inactive accounts must be blocked by the database trigger");
+assert(permissionEnforcementSql.includes("if not public.mess_has_permission('members_manage')"), "Member changes must require members_manage");
+assert(permissionEnforcementSql.includes("'meals_add','meals_edit','meals_delete'"), "Meal changes must be split by operation");
+assert(permissionEnforcementSql.includes("'deposits_add','deposits_edit','deposits_delete'"), "Deposit changes must be split by operation");
+assert(permissionEnforcementSql.includes("'expenses_add','expenses_edit','expenses_delete'"), "Expense changes must be split by operation");
 console.log("✓ Permission API, UI guards and database enforcement invariants");
+console.log("✓ Default-deny, active-admin, account and domain permission regression invariants");
+
+// Account switching and offline conflict safety invariants.
+assert(cloudSource.includes('await c.auth.signOut({scope:"local"})'), "Logout must clear the current local auth session");
+assert(cloudSource.includes("clearPersistedAuth();revision=0;"), "Logout must clear persisted auth state and reset the revision");
+assert(cloudSource.includes('if(item.userId!==userId)throw new Error("অন্য অ্যাকাউন্টের অপেক্ষমাণ ডেটা সিঙ্ক করা যাবে না")'), "Pending data must never sync under a different account");
+assert(cloudSource.includes("if(item.blocked)return {synced:false,pending:true,blocked:true}"), "Blocked offline snapshots must remain blocked");
+assert(cloudSource.includes("if(Number(item.baseRevision)!==revision){item.blocked=true;await writePending(key,item);"), "Revision conflicts must preserve and block the pending snapshot");
+assert(cloudSource.includes('conflict.code="SYNC_CONFLICT";throw conflict;'), "Revision conflicts must be surfaced to the caller");
+assert(cloudSource.includes('if(!item.state||!Array.isArray(item.state.members)||!Array.isArray(item.state.meals))throw new Error("অপেক্ষমাণ ডেটার কাঠামো সঠিক নয়")'), "Malformed pending snapshots must not be uploaded");
+assert(cloudSource.includes('const expected=revision;') && cloudSource.includes('.eq("revision",expected)'), "Cloud writes must use optimistic revision matching");
+assert(cloudSource.includes('if(!data){const latest=await pullState();'), "A failed optimistic write must reload the latest server state");
+console.log("✓ Account-switching isolation and offline conflict regression invariants");
 
 const scriptTags = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
 const openingCount = (html.match(/<script\b/gi) || []).length;
