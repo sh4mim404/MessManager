@@ -85,9 +85,13 @@ async function removePending(key){
  try{localStorage.removeItem(key)}catch(error){if(!idbRemoved)throw error}
 }
 async function getCurrentUserId(){const {data,error}=await requireClient().auth.getUser();if(error)throw error;return data.user?data.user.id:null}
+function createPendingSnapshotId(){
+ try{if(window.crypto&&typeof window.crypto.randomUUID==="function")return window.crypto.randomUUID()}catch(_){}
+ return Date.now().toString(36)+"-"+Math.random().toString(36).slice(2)+"-"+Math.random().toString(36).slice(2);
+}
 async function enqueuePendingState(state,blocked){
  const userId=await getCurrentUserId();if(!userId)throw new Error("অফলাইন পরিবর্তন সংরক্ষণের জন্য আগে লগইন করুন");
- const key=pendingKey(userId),item={userId,createdAt:new Date().toISOString(),state,blocked:!!blocked,baseRevision:revision};
+ const key=pendingKey(userId),item={userId,snapshotId:createPendingSnapshotId(),createdAt:new Date().toISOString(),state,blocked:!!blocked,baseRevision:revision};
  await writePending(key,item);
  return {pending:true,createdAt:item.createdAt};
 }
@@ -108,7 +112,9 @@ async function flushPendingState(){
  const result=await pushState(item.state);
  // Remove only if no newer snapshot replaced this one while the request was running.
  const latest=await readPending(key);
- if(latest&&latest.createdAt===item.createdAt)await removePending(key);
+ // Prefer a unique snapshot ID; only compare timestamps for legacy snapshots that lack IDs.
+ const sameSnapshot=latest&&(item.snapshotId?latest.snapshotId===item.snapshotId:!latest.snapshotId&&latest.createdAt===item.createdAt);
+ if(sameSnapshot)await removePending(key);
  return {synced:true,result};
 }
 const PERMISSION_KEYS = Object.freeze([
