@@ -286,7 +286,7 @@
         tab: "home",
         month: todayStr().slice(0, 7),
         profileId: null,
-        members: [], deposits: [], expenses: [], meals: [],
+        members: [], deposits: [], expenses: [], meals: [], dashboardSummary: null,
         preparerName: "",
         nextId: 1, history: [], settings: { theme:"system", messName:"মেস ম্যানেজার", monthStartDay:1, backupReminderDays:7, lastBackupAt:null }
       };
@@ -570,6 +570,7 @@
             ' onclick="goTab(\'' + t.id + '\')"><span class="ic">' + t.icon + "</span>" + t.label + "</button>";
         }).join("");
         var data = compute(S.month);
+        if(S.tab==="home"&&S.dashboardSummary&&S.dashboardSummary.month===S.month)data=S.dashboardSummary;
         var html = "";
         if (S.profileId != null) html = profileHtml(data);
         else if (S.tab === "home") html = homeHtml(data);
@@ -626,9 +627,10 @@
           '<button class="btn-ghost" type="button" onclick="goTab(\'history\')">🕘 ইতিহাস দেখুন</button>' +
           '</div></section>';
         html += '<h2 class="sec">সদস্যদের ব্যালেন্স</h2><ul class="plain stack-sm">';
+        var canOpenMemberProfiles=cloudCanViewTab("members");
         data.members.forEach(function (m) {
           html += '<li class="card" style="padding:.75rem' + (m.active ? "" : ";opacity:.6") + '">' +
-            '<button class="member-btn" aria-label="' + esc(m.name) + '-এর প্রোফাইল ও বিবরণী দেখুন" onclick="openProfile(' + m.id + ')">' +
+            (canOpenMemberProfiles ? '<button class="member-btn" aria-label="' + esc(m.name) + '-এর প্রোফাইল ও বিবরণী দেখুন" onclick="openProfile(' + m.id + ')">' : '<div class="member-btn" aria-label="' + esc(m.name) + '-এর ব্যালেন্সের সারাংশ">') +
             avatarHtml(m) +
             '<span class="grow"><span class="bold truncate" style="display:block">' + esc(m.name) + (m.active ? "" : " (নিষ্ক্রিয়)") + "</span>" +
             '<span class="small dim" style="display:block">জমা ' + taka(m.deposit) +
@@ -638,7 +640,7 @@
             '<span style="text-align:right;flex-shrink:0"><span class="bold ' + (m.balance < 0 ? "neg" : "pos") + '" style="display:block;font-size:1.125rem">' + taka(m.balance) + "</span>" +
             '<span class="dim" style="display:block;font-size:.75rem">' +
               (m.balance < 0 ? "দিতে হবে" : m.balance > 0 ? "ফেরত পাবেন" : "হিসাব মিলেছে") + " ›</span></span>" +
-            "</button></li>";
+            (canOpenMemberProfiles ? "</button></li>" : "</div></li>");
         });
         html += '</ul><p class="small dim center">ব্যালেন্স = জমা − মিল খরচ − ভাড়া-বিলের সমান ভাগ · সদস্যের নামে ট্যাপ করলে তার প্রোফাইল ও মাসের বিবরণী খুলবে</p></div>';
         return html;
@@ -1144,7 +1146,7 @@
       function applyCloudPayload(d){
         if(!d||!Array.isArray(d.members)||!Array.isArray(d.meals)||!Array.isArray(d.expenses)||!Array.isArray(d.deposits))throw new Error("অনলাইন হিসাবের ডেটা সঠিক নয়");
         cloudApplyingRemote=true;
-        S.month=d.month||S.month;S.members=d.members;S.deposits=d.deposits;S.expenses=d.expenses;S.meals=d.meals;
+        S.month=d.month||S.month;S.members=d.members;S.deposits=d.deposits;S.expenses=d.expenses;S.meals=d.meals;S.dashboardSummary=d.dashboard&&typeof d.dashboard==="object"?d.dashboard:null;
         S.preparerName=d.preparerName||"";S.nextId=Number(d.nextId)||1;S.history=Array.isArray(d.history)?d.history:[];
         S.settings=Object.assign({},S.settings,d.settings||{});
         saveState();cloudApplyingRemote=false;lastCloudSnapshot=JSON.stringify(cloudPayload());
