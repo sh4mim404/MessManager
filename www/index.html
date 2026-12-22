@@ -1000,6 +1000,7 @@
         if(S.cloudProfile&&S.cloudProfile.status==="active"&&S.cloudProfile.name&&S.cloudProfile.phone){
           var remote=await window.MessCloud.pullState();
           if(remote.data&&Array.isArray(remote.data.members)){applyCloudPayload(remote.data);S.cloudReady=true;}
+          if(S.cloudProfile.role==="admin"){try{var profiles=await window.MessCloud.listProfiles();cloudUsersCache=profiles;syncCloudProfilesToMembers(profiles);}catch(profileError){console.warn("Member profiles could not be synchronized",profileError);}}
           window.MessCloud.subscribe(function(row){if(row.data&&Array.isArray(row.data.members)){applyCloudPayload(row.data);render();showToast("☁️ অন্য Admin-এর পরিবর্তন Sync হয়েছে");}});
         }
         render();
@@ -1008,7 +1009,15 @@
       function cloudForgetConfig(){if(!confirm("এই ডিভাইসের Supabase সংযোগ তথ্য মুছবেন?"))return;localStorage.removeItem("mess-manager-cloud-config-v1");S.cloudSession=null;S.cloudProfile=null;render();}
       async function cloudRefresh(){try{var remote=await window.MessCloud.pullState();if(remote.data&&Array.isArray(remote.data.members)){applyCloudPayload(remote.data);S.cloudReady=true;}render();showToast("সর্বশেষ অনলাইন হিসাব লোড হয়েছে");}catch(e){showToast(e.message||"সিঙ্ক করা যায়নি");}}
       async function cloudImportLocal(){if(!confirm("এই ডিভাইসের সব সদস্য, মিল, জমা, খরচ ও ইতিহাস অনলাইন ডেটা দিয়ে প্রতিস্থাপন করবেন? আগে অন্য ডিভাইসের হিসাব থাকলে তা ওভাররাইট হতে পারে।"))return;try{await window.MessCloud.pushState(cloudPayload());S.cloudNeedsImport=false;S.cloudReady=true;lastCloudSnapshot=JSON.stringify(cloudPayload());render();showToast("এই ডিভাইসের হিসাব Online-এ Import হয়েছে ✓");}catch(e){showToast(e.message||"Import হয়নি");}}
-      async function cloudLoadUsers(){try{cloudUsersCache=await window.MessCloud.listProfiles();render();}catch(e){showToast(e.message||"User তালিকা আনা যায়নি");}}
+      function syncCloudProfilesToMembers(profiles){
+        (profiles||[]).filter(function(p){return p.status==="active"&&p.name&&p.phone;}).forEach(function(p){
+          var m=S.members.find(function(x){return x.cloudUserId===p.user_id;})||S.members.find(function(x){return !x.cloudUserId&&String(x.phone||"").replace(/[^0-9]/g,"")===String(p.phone).replace(/[^0-9]/g,"");});
+          if(m){m.cloudUserId=p.user_id;m.name=p.name;m.phone=p.phone;}
+          else{S.members.push({id:S.nextId++,name:p.name,phone:p.phone,photo:null,active:true,cloudUserId:p.user_id});}
+        });
+        saveState();
+      }
+      async function cloudLoadUsers(){try{cloudUsersCache=await window.MessCloud.listProfiles();syncCloudProfilesToMembers(cloudUsersCache);render();showToast("সদস্যদের প্রোফাইল তালিকা আপডেট হয়েছে");}catch(e){showToast(e.message||"User তালিকা আনা যায়নি");}}
       async function cloudSetUser(id,field,value){if(!S.cloudProfile||S.cloudProfile.role!=="admin")return;try{var change={};change[field]=value;await window.MessCloud.updateProfile(id,change);cloudUsersCache=await window.MessCloud.listProfiles();render();showToast("User permission আপডেট হয়েছে");}catch(e){showToast(e.message||"Permission আপডেট হয়নি");}}
       function settingsHtml() {
         var st=S.settings,bytes=0;try{bytes=new Blob([localStorage.getItem(STORAGE_KEY)||""]).size;}catch(e){}
