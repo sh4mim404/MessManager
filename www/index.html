@@ -297,6 +297,7 @@
       };
       var toastTimer = null;
       var preparedStatement = null; /* {key, file, url} */
+      var cloudSessionRestoring = true;
 
       function todayStr() {
         var d = new Date();
@@ -555,6 +556,11 @@
       function render() {
         applyTheme(); document.body.dataset.cloudRole = S.cloudProfile ? (S.cloudProfile.status === "active" ? S.cloudProfile.role : "user") : "local"; document.body.dataset.cloudGate = (!S.cloudSession || !S.cloudProfile || S.cloudProfile.status!=="active" || !S.cloudProfile.name || !S.cloudProfile.phone) ? "auth" : "open"; saveState(); document.title = (S.settings.messName || "মেস ম্যানেজার") + " · হিসাব";
         $("month-label").textContent = monthLabel(S.month); var brand=$("brand-title"); if(brand) brand.textContent=S.settings.messName||"মেস ম্যানেজার";
+        if(cloudSessionRestoring){
+          $("tabs").innerHTML="";
+          $("app").innerHTML = '<section class="card stack-sm" role="status" aria-live="polite" style="max-width:420px;margin:12vh auto;text-align:center;padding:2rem"><div style="font-size:2rem">☁️</div><h2 class="sec">অ্যাকাউন্ট যাচাই হচ্ছে</h2><p class="small dim">আপনার আগের সেশন পুনরুদ্ধার করা হচ্ছে। একটু অপেক্ষা করুন…</p></section>';
+          return;
+        }
         if(document.body.dataset.cloudGate==="auth"){ $("tabs").innerHTML=""; $("app").innerHTML=cloudGateHtml(); return; }
         var visibleTabs=TABS.filter(function(t){return cloudCanViewTab(t.id);});
         if(S.profileId==null&&!cloudCanViewTab(S.tab))S.tab=visibleTabs.length?visibleTabs[0].id:"my-profile";
@@ -1831,9 +1837,13 @@ function historyHtml() {
       loadState();
       if(window.MessCloud&&window.MessCloud.init()){
         window.MessCloud.getSession().then(async function(session){
-          if(session){try{await cloudAfterLogin();}catch(e){console.error("Cloud login restore failed",e);S.cloudSession=session;render();showToast(e.message||"অনলাইন ডেটা লোড হয়নি");}}
-          else render();
-        }).catch(function(e){console.error(e);render();});
+          if(session){try{await cloudAfterLogin();}catch(e){console.error("Cloud login restore failed",e);S.cloudSession=session;}}
+          cloudSessionRestoring=false;
+          render();
+        }).catch(function(e){console.error("Session restoration failed",e);cloudSessionRestoring=false;render();showToast("অ্যাকাউন্ট যাচাই করা যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।");});
+      }else{
+        cloudSessionRestoring=false;
+        render();
       }
       render();
       if (S.settings.lastBackupAt && (Date.now()-new Date(S.settings.lastBackupAt).getTime()) > S.settings.backupReminderDays*86400000) showToast("🔔 ব্যাকআপ নেওয়ার সময় হয়েছে — সেটিংসে গিয়ে ব্যাকআপ নিন");
