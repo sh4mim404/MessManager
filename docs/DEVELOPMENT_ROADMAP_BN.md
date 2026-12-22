@@ -87,6 +87,7 @@
 - [x] User-এর permission অনুযায়ী navigation/action guard যোগ; সক্রিয় User-এর অনুমোদিত write online sync হয়ে database trigger-এ যাচাই হবে।
 - [ ] Read permission এখনো database-এ পৃথকভাবে enforce করা যায় না: সক্রিয় সদস্যরা shared `mess_state` JSON পড়তে পারে। এটি ঠিক করতে relational table/RLS migration প্রয়োজন।
 - [ ] JSON-এর ভেতরের legacy history এখনো tamper-proof immutable audit log নয়; আলাদা audit_events table প্রয়োজন।
+- [ ] `user_management` ও `approval_manage` এখনো Admin-only; এগুলো User-কে delegate করতে হলে `mess_profiles`-এর RLS/API policy আলাদাভাবে সম্প্রসারণ ও পরীক্ষা করতে হবে।
 - [ ] দুইটি পৃথক account দিয়ে positive/negative permission matrix এবং concurrent/offline QA বাকি।
 - [ ] Multi-Mess tenant migration, record-level relational sync, backup/restore QA ও Android release QA বাকি।
 
