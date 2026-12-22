@@ -89,7 +89,7 @@ language plpgsql
 stable
 security definer
 set search_path = ''
-as $
+as $$
 declare
   entry jsonb;
   filtered_entry jsonb;
@@ -146,7 +146,7 @@ begin
   end loop;
   return result_rows;
 end;
-$;
+$$;
 
 revoke all on function public.mess_filter_permitted_history(jsonb) from public, anon, authenticated;
 
@@ -366,7 +366,7 @@ begin
 
   return jsonb_build_object('revision',current_revision,'updated_at',current_updated_at);
 end;
-$;
+$$;
 
 revoke all on function public.mess_publish_state_revision() from public, anon, authenticated;
 
