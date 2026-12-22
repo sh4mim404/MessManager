@@ -18,12 +18,21 @@ function clearPersistedAuth(){
  try{localStorage.removeItem(key);sessionStorage.removeItem(key)}catch(_){}
 }
 async function signIn(email,password){
- const c=requireClient();
- // Keep one Supabase client instance so its auth lock and storage stay consistent.
- try{await c.auth.signOut({scope:"local"})}catch(_){}
+ const cfg=getConfig();
+ const oldClient=requireClient();
+ // Fully dispose the previous local session and client before authenticating another account.
+ if(authListener){try{authListener.unsubscribe()}catch(_){}authListener=null}
+ try{await oldClient.auth.signOut({scope:"local"})}catch(e){console.warn("Previous local session cleanup",e)}
  clearPersistedAuth();
- const {data,error}=await c.auth.signInWithPassword({email:String(email||"").trim(),password:String(password||"")});
- if(error){clearPersistedAuth();throw error}
+ client=null;
+ configure(cfg.url,cfg.anonKey);
+ const freshClient=requireClient();
+ const {data,error}=await freshClient.auth.signInWithPassword({email:String(email||"").trim(),password:String(password||"")});
+ if(error){try{await freshClient.auth.signOut({scope:"local"})}catch(_){}clearPersistedAuth();throw error}
+ if(!data||!data.session||!data.user||data.session.user.id!==data.user.id){
+  try{await freshClient.auth.signOut({scope:"local"})}catch(_){}clearPersistedAuth();
+  throw new Error("নতুন অ্যাকাউন্টের সেশন তৈরি হয়নি। আবার চেষ্টা করুন।");
+ }
  return data;
 }
 async function signOut(){
