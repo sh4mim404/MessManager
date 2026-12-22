@@ -93,7 +93,7 @@ async function enqueuePendingState(state,blocked){
 }
 async function getPendingSyncInfo(){
  const userId=await getCurrentUserId();if(!userId)return {pending:false,count:0};
- try{const item=await readPending(pendingKey(userId));return item?{pending:true,count:1,createdAt:item.createdAt}:{pending:false,count:0}}
+ try{const item=await readPending(pendingKey(userId));return item?{pending:true,count:1,createdAt:item.createdAt,blocked:!!item.blocked}:{pending:false,count:0,blocked:false}}
  catch(_){return {pending:true,count:1,corrupt:true}}
 }
 async function flushPendingState(){
