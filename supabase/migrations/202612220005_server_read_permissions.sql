@@ -155,7 +155,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $trigger$
 declare
   changed_key text;
   changed_any boolean := false;
@@ -284,7 +284,7 @@ begin
   new.updated_at := now();
   return new;
 end;
-$;
+$trigger$;
 revoke all on function public.mess_enforce_state_permissions() from public, anon, authenticated;
 
 create or replace function public.mess_get_dashboard_summary()
