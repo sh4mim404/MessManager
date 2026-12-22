@@ -1068,7 +1068,8 @@
         return false;
       }
       function cloudCanViewTab(tab){
-        var permission={home:"dashboard_view",members:"members_view",meals:"meals_view",deposit:"deposits_view",expense:"expenses_view",history:"reports_view",settings:"settings_manage"}[tab];
+        if(tab==="settings")return cloudHasPermission("settings_manage")||cloudHasPermission("backup_export")||cloudHasPermission("backup_restore");
+        var permission={home:"dashboard_view",members:"members_view",meals:"meals_view",deposit:"deposits_view",expense:"expenses_view",history:"reports_view"}[tab];
         return !permission||cloudHasPermission(permission);
       }
       function cloudPayload(){return {month:S.month,members:S.members,deposits:S.deposits,expenses:S.expenses,meals:S.meals,preparerName:S.preparerName,nextId:S.nextId,history:S.history||[],settings:S.settings};}
