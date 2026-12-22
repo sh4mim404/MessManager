@@ -38,6 +38,14 @@ assert(permissionEnforcementSql.includes("active members update permitted mess s
 assert(permissionEnforcementSql.includes("backup_restore"), "Backup restore permission is not enforced");
 assert(html.includes("cloudRequirePermission"), "Client permission guards are missing");
 assert(html.includes("cloudCanViewTab"), "View permission navigation guards are missing");
+const permissionRefreshStart = html.indexOf("async function cloudRefreshPermissions()");
+const permissionRefreshEnd = html.indexOf("document.addEventListener(\"visibilitychange\"", permissionRefreshStart);
+const permissionRefreshSource = html.slice(permissionRefreshStart, permissionRefreshEnd);
+assert(permissionRefreshSource.includes("var refreshUserId=S.cloudSession.user&&S.cloudSession.user.id;"), "Permission refresh must capture the initiating account ID");
+assert(permissionRefreshSource.includes("S.cloudSession.user.id!==refreshUserId"), "Permission refresh must reject results from a previous account");
+assert(permissionRefreshSource.includes("profile.user_id!==refreshUserId"), "Permission refresh must verify the returned profile belongs to the initiating account");
+assert(permissionRefreshSource.includes("cloudRefreshPermissions();"), "A newly logged-in account must retry permission refresh after an older request completes");
+console.log("✓ Permission refresh account-switch race regression invariants");
  
 // Session restoration must finish before the login gate can render.
 assert(html.includes("var cloudSessionRestoring = true;"), "App startup must begin in session-restoration state");
