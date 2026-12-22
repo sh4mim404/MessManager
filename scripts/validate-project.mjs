@@ -42,6 +42,9 @@ assert(serverReadSql.includes("mess_push_permitted_state"), "Permission-aware se
 assert(serverReadSql.includes("revoke select, insert, update, delete on public.mess_state from anon, authenticated"), "Direct raw state access must be revoked");
 assert(serverReadSql.includes("mess_state_events"), "Safe revision-only realtime event table is missing");
 assert(serverReadSql.includes("mess_merge_permitted_array"), "Hidden array rows must be preserved by permission-aware merge");
+assert(serverReadSql.includes("mess_filter_permitted_history"), "History must be filtered by domain read permissions");
+assert(serverReadSql.includes("before_value := before_value - 'deposits' - 'meals' - 'linkedExpenses'"), "Member history must not expose linked finance records without their permissions");
+assert(serverReadSql.includes("এই তালিকায় নতুন তথ্য যোগ করার অনুমতি নেই"), "Unauthorized array additions must be rejected");
 assert(html.includes("cloudRequirePermission"), "Client permission guards are missing");
 assert(html.includes("cloudCanViewTab"), "View permission navigation guards are missing");
 const permissionRefreshStart = html.indexOf("async function cloudRefreshPermissions()");
@@ -111,6 +114,7 @@ assert(cloudSource.includes('const expected=revision;') && cloudSource.includes(
 assert(cloudSource.includes('rpc("mess_get_permitted_state")'), "Cloud reads must use the filtered server-side RPC");
 assert(cloudSource.includes('rpc("mess_push_permitted_state"'), "Cloud writes must use the permission-aware server-side RPC");
 assert(cloudSource.includes('table:"mess_state_events"'), "Realtime must subscribe only to revision metadata, not raw state");
+assert(cloudSource.includes("permissionRpcAvailable===false"), "Client must remain compatible while the server migration is pending");
 console.log("✓ Account-switching isolation and offline conflict regression invariants");
 
 const scriptTags = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
