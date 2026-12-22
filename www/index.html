@@ -1093,10 +1093,12 @@
         if(S.cloudProfile&&S.cloudProfile.status==="active"&&S.cloudProfile.name&&S.cloudProfile.phone){
           var pending=await window.MessCloud.getPendingSyncInfo();
           var remote=await window.MessCloud.pullState();
-          if(pending.pending&&S.cloudProfile.role==="admin"){S.cloudReady=true;try{var queued=await window.MessCloud.flushPendingState();if(queued.synced){lastCloudSnapshot=JSON.stringify(cloudPayload());showToast("📶 অপেক্ষমাণ অফলাইন পরিবর্তন Sync হয়েছে ✓");}}catch(queueError){console.warn("Pending offline sync needs review",queueError);showToast(queueError.code==="SYNC_CONFLICT"?"অফলাইন পরিবর্তনে Sync Conflict—ডেটা রাখা হয়েছে, Admin review দরকার":"অফলাইন পরিবর্তন Sync হয়নি—ডেটা ডিভাইসে নিরাপদে রাখা হয়েছে");}}
-          else if(remote.data&&Array.isArray(remote.data.members)){applyCloudPayload(remote.data);S.cloudReady=true;}
-          if(S.cloudProfile.role==="admin"){try{var profiles=await window.MessCloud.listProfiles();cloudUsersCache=profiles;syncCloudProfilesToMembers(profiles);}catch(profileError){console.warn("Member profiles could not be synchronized",profileError);}}
-          window.MessCloud.subscribe(function(row){if(row.data&&Array.isArray(row.data.members)){applyCloudPayload(row.data);render();showToast("☁️ অন্য Admin-এর পরিবর্তন Sync হয়েছে");}});
+          if(pending.pending){
+            if(S.cloudProfile.role==="admin"){try{var queued=await window.MessCloud.flushPendingState();if(queued.synced){S.cloudReady=true;lastCloudSnapshot=JSON.stringify(cloudPayload());showToast("📶 অপেক্ষমাণ অফলাইন পরিবর্তন Sync হয়েছে ✓");}else{S.cloudReady=false;showToast("অফলাইন পরিবর্তন রাখা হয়েছে—Admin review প্রয়োজন");}}catch(queueError){S.cloudReady=false;console.warn("Pending offline sync needs review",queueError);showToast("অফলাইন পরিবর্তন ডিভাইসে রাখা হয়েছে—Admin review প্রয়োজন");}}
+            else{S.cloudReady=false;showToast("এই অ্যাকাউন্টে অপেক্ষমাণ পরিবর্তন আছে—Admin review প্রয়োজন");}
+          }else if(remote.data&&Array.isArray(remote.data.members)){applyCloudPayload(remote.data);S.cloudReady=true;}
+          if(S.cloudProfile.role==="admin"&&S.cloudReady){try{var profiles=await window.MessCloud.listProfiles();cloudUsersCache=profiles;syncCloudProfilesToMembers(profiles);}catch(profileError){console.warn("Member profiles could not be synchronized",profileError);}}
+          if(S.cloudReady)window.MessCloud.subscribe(function(row){if(row.data&&Array.isArray(row.data.members)){applyCloudPayload(row.data);render();showToast("☁️ অন্য Admin-এর পরিবর্তন Sync হয়েছে");}});
         }
         render();
       }
