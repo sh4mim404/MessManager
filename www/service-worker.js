@@ -52,7 +52,6 @@ self.addEventListener("fetch", event => {
         const response = await fetch(request);
         if (response && response.ok) {
           // Cache only the app shell, never an API response.
-          const shell = await cache.match(new URL("./index.html", self.registration.scope).pathname);
           return response;
         }
         throw new Error("Navigation request failed");
