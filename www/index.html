@@ -461,6 +461,7 @@
         } catch(e) { console.error("Saved data could not be loaded", e); }
       }
       function backupData() {
+        if(!cloudRequirePermission("backup_export"))return;
         saveState();
         var payload = { app:"Mess Manager", version:1, exportedAt:new Date().toISOString(),
           state:{ month:S.month, members:S.members, deposits:S.deposits, expenses:S.expenses,
@@ -474,6 +475,7 @@
         } else { downloadBlob(blob, filename); S.settings.lastBackupAt=new Date().toISOString(); saveState(); showToast("ব্যাকআপ ফাইল তৈরি হয়েছে ✓"); }
       }
       function restoreData(input) {
+        if(!cloudRequirePermission("backup_restore")){input.value="";return;}
         var file = input.files && input.files[0]; input.value = "";
         if (!file) return;
         if (file.size > 20 * 1024 * 1024) { alert("ব্যাকআপ ফাইল ২০ এমবির বেশি। ছোট ফাইল নির্বাচন করুন।"); return; }
@@ -508,6 +510,7 @@
         reader.readAsText(file);
       }
       function restoreSafetySnapshot() {
+        if(!cloudRequirePermission("backup_restore"))return;
         try {
           var raw = localStorage.getItem(STORAGE_KEY + "-before-restore");
           if (!raw) { showToast("রিস্টোরের আগের কোনো নিরাপত্তা কপি নেই"); return; }
@@ -523,6 +526,7 @@
         } catch(e) { console.error(e); alert("নিরাপত্তা কপি পড়া যায়নি।"); }
       }
       function exportCSV() {
+        if(!cloudRequirePermission("backup_export"))return;
         var rows = [["ধরন","তারিখ","সদস্য/বিবরণ","ক্যাটাগরি","পরিমাণ","মিল"]];
         S.members.forEach(function(m){ rows.push(["সদস্য","",m.name,m.phone||"", "", ""]); });
         S.meals.forEach(function(m){ var who=memberById(m.memberId); rows.push(["মিল",m.date,who?who.name:"", "", "",m.count]); });
@@ -532,13 +536,15 @@
         downloadBlob(new Blob([csv],{type:"text/csv;charset=utf-8"}),"mess-manager-"+S.month+".csv");
         showToast("সারণি ফাইল তৈরি হয়েছে ✓");
       }
-      function printReport() { window.print(); }
+      function printReport() { if(!cloudRequirePermission("reports_view"))return; window.print(); }
 
       function render() {
         applyTheme(); document.body.dataset.cloudRole = S.cloudProfile ? (S.cloudProfile.status === "active" ? S.cloudProfile.role : "user") : "local"; document.body.dataset.cloudGate = (!S.cloudSession || !S.cloudProfile || S.cloudProfile.status!=="active" || !S.cloudProfile.name || !S.cloudProfile.phone) ? "auth" : "open"; saveState(); document.title = (S.settings.messName || "মেস ম্যানেজার") + " · হিসাব";
         $("month-label").textContent = monthLabel(S.month); var brand=$("brand-title"); if(brand) brand.textContent=S.settings.messName||"মেস ম্যানেজার";
         if(document.body.dataset.cloudGate==="auth"){ $("tabs").innerHTML=""; $("app").innerHTML=cloudGateHtml(); return; }
-        $("tabs").innerHTML = TABS.map(function (t) {
+        var visibleTabs=TABS.filter(function(t){return cloudCanViewTab(t.id);});
+        if(S.profileId==null&&!cloudCanViewTab(S.tab))S.tab=visibleTabs.length?visibleTabs[0].id:"my-profile";
+        $("tabs").innerHTML = visibleTabs.map(function (t) {
           var cur = S.tab === t.id && S.profileId == null;
           return '<button aria-label="' + t.label + '"' + (cur ? ' aria-current="page"' : "") +
             ' onclick="goTab(\'' + t.id + '\')"><span class="ic">' + t.icon + "</span>" + t.label + "</button>";
@@ -558,15 +564,16 @@
         if (S.profileId != null) prepareStatement();
         if (S.tab === "settings" && S.cloudSession) refreshCloudDashboard();
       }
-      function goTab(tab) { S.tab = tab; S.profileId = null; ui.formError = ""; ui.bulkError = ""; render(); }
+      function goTab(tab) { if(!cloudCanViewTab(tab)){showToast("এই বিভাগ দেখার অনুমতি নেই");return;} S.tab = tab; S.profileId = null; ui.formError = ""; ui.bulkError = ""; render(); }
       function shiftMonthUI(delta) {
+        if(!cloudRequirePermission("settings_manage"))return;
         var p = S.month.split("-").map(Number);
         var d = new Date(p[0], p[1] - 1 + delta, 1);
         S.month = d.getFullYear() + "-" + pad(d.getMonth() + 1);
         ui.mealDate = null; ui.editingExpenseId = null;
         render();
       }
-      function openProfile(id) { S.profileId = id; render(); window.scrollTo(0, 0); }
+      function openProfile(id) { if(!cloudRequirePermission("members_view"))return; S.profileId = id; render(); window.scrollTo(0, 0); }
       function closeProfile() { S.profileId = null; render(); }
 
       /* ---------- হিসাব (হোম) ---------- */
@@ -674,6 +681,8 @@
       function setMealDate(v) { if (v) { ui.mealDate = v; render(); } }
       function setMeal(memberId, date, count) {
         var row = S.meals.find(function (m) { return m.memberId === memberId && m.date === date; });
+        var neededPermission=count<=0?(row?"meals_delete":null):(row?"meals_edit":"meals_add");
+        if(neededPermission&&!cloudRequirePermission(neededPermission))return false;
         var before = cloneData(row || null);
         if (count <= 0) { if (row) S.meals = S.meals.filter(function (m) { return m !== row; }); }
         else if (row) row.count = count;
@@ -683,22 +692,24 @@
           var who = memberById(memberId);
           logHistory(after ? (before ? "সম্পাদনা" : "যোগ") : "মুছুন","মিল",before,after,(who ? who.name : "সদস্য") + " · " + date);
         }
+        return true;
       }
       function stepMeal(memberId, delta) {
         var data = compute(S.month);
         var c = mealCountFor(data, memberId, ui.mealDate);
-        setMeal(memberId, ui.mealDate, Math.min(10, Math.max(0, c + delta)));
+        if(setMeal(memberId, ui.mealDate, Math.min(10, Math.max(0, c + delta)))===false)return;
         showToast("মিল বসানো হয়েছে ✓");
         render();
       }
       function manualMeal(memberId, input) {
         var v = Number(input.value);
         if (input.value === "" || isNaN(v) || v < 0 || v > 10) { render(); return; }
-        setMeal(memberId, ui.mealDate, v);
+        if(setMeal(memberId, ui.mealDate, v)===false)return;
         showToast("মিল বসানো হয়েছে ✓");
         render();
       }
       function fillDayMeals() {
+        if(!cloudRequirePermission("meals_add"))return;
         var data = compute(S.month);
         data.members.filter(function (m) { return m.active; }).forEach(function (m) {
           if (mealCountFor(data, m.id, ui.mealDate) === 0) setMeal(m.id, ui.mealDate, 3);
@@ -711,6 +722,7 @@
         return new Date(p[0], p[1], 0).getDate();
       }
       function bulkMonthMeals() {
+        if(!cloudRequirePermission("meals_add"))return;
         var v = Number($("bulk-perday").value);
         if ($("bulk-perday").value === "" || isNaN(v) || v < 0 || v > 10) {
           ui.bulkError = "প্রতিদিনের মিল ০ থেকে ১০-এর মধ্যে লিখুন"; render(); return;
@@ -718,6 +730,7 @@
         ui.bulkError = "";
         var memberId = $("bulk-member").value ? Number($("bulk-member").value) : null;
         var overwrite = $("bulk-overwrite").checked;
+        if(overwrite&&!cloudRequirePermission("meals_edit"))return;
         var targets = memberId != null
           ? S.members.filter(function (m) { return m.id === memberId; })
           : S.members.filter(function (m) { return m.active; });
@@ -734,6 +747,7 @@
         render();
       }
       function monthMealTotal() {
+        if(!cloudRequirePermission("meals_add")||!cloudRequirePermission("meals_edit")||!cloudRequirePermission("meals_delete"))return;
         var v = Number($("total-meals").value);
         var memberId = $("total-member").value ? Number($("total-member").value) : null;
         if (memberId == null) { ui.bulkError = "সদস্য বেছে নিন"; render(); return; }
@@ -818,6 +832,7 @@
         return html;
       }
       function submitExpense(ev) {
+        if(!cloudRequirePermission(ui.editingExpenseId!=null?"expenses_edit":"expenses_add"))return false;
         ev.preventDefault();
         var title = $("exp-title").value.trim();
         var amount = Number($("exp-amount").value);
@@ -849,6 +864,7 @@
       }
       function cancelEditExpense() { ui.editingExpenseId = null; ui.formError = ""; render(); }
       function deleteExpense(id) {
+        if(!cloudRequirePermission("expenses_delete"))return;
         var removed = S.expenses.find(function(e){return e.id===id;});
         if (removed) logHistory("মুছুন","খরচ",removed,null,removed.title);
         S.expenses = S.expenses.filter(function (e) { return e.id !== id; });
@@ -898,6 +914,7 @@
         return html;
       }
       function submitDeposit(ev) {
+        if(!cloudRequirePermission("deposits_add"))return false;
         ev.preventDefault();
         var memberId = Number($("dep-member").value);
         var amount = Number($("dep-amount").value);
@@ -913,6 +930,7 @@
         return false;
       }
       function deleteDeposit(id) {
+        if(!cloudRequirePermission("deposits_delete"))return;
         var removed = S.deposits.find(function(d){return d.id===id;});
         if (removed) logHistory("মুছুন","জমা",removed,null,(memberById(removed.memberId)||{}).name || "জমা");
         S.deposits = S.deposits.filter(function (d) { return d.id !== id; });
@@ -983,6 +1001,7 @@
         return html;
       }
       function submitMember(ev) {
+        if(!cloudRequirePermission("members_manage"))return false;
         ev.preventDefault();
         var name = $("mem-name").value.trim();
         if (!name) { ui.formError = "সদস্যের নাম লিখুন"; render(); return false; }
@@ -999,6 +1018,7 @@
       function startEditMember(id) { ui.editingMemberId = id; render(); }
       function cancelEditMember() { ui.editingMemberId = null; render(); }
       function submitEditMember(ev) {
+        if(!cloudRequirePermission("members_manage"))return false;
         ev.preventDefault();
         var m = memberById(ui.editingMemberId);
         var name = $("edit-name").value.trim();
@@ -1016,6 +1036,7 @@
       }
       function askDeleteMember(id) { ui.confirmDeleteId = id; render(); }
       function deleteMember(id) {
+        if(!cloudRequirePermission("members_manage")||!cloudRequirePermission("meals_delete")||!cloudRequirePermission("deposits_delete")||!cloudRequirePermission("expenses_edit"))return;
         var oldMember = memberById(id);
         if (oldMember) logHistory("মুছুন","সদস্য",{member:oldMember,
           deposits:S.deposits.filter(function(d){return d.memberId===id;}),
@@ -1034,7 +1055,23 @@
       var cloudSyncTimer = null;
       var cloudApplyingRemote = false;
       var cloudUsersCache = [];
+      var cloudPermissionCache = {};
       var lastCloudSnapshot = null;
+      function cloudHasPermission(key){
+        if(!S.cloudSession||!S.cloudProfile)return true;
+        if(S.cloudProfile.role==="admin"&&S.cloudProfile.status==="active")return true;
+        return cloudPermissionCache[key]===true;
+      }
+      function cloudRequirePermission(key){
+        if(cloudHasPermission(key))return true;
+        showToast("এই কাজের অনুমতি আপনার অ্যাকাউন্টে নেই");
+        return false;
+      }
+      function cloudCanViewTab(tab){
+        if(tab==="settings")return cloudHasPermission("settings_manage")||cloudHasPermission("backup_export")||cloudHasPermission("backup_restore");
+        var permission={home:"dashboard_view",members:"members_view",meals:"meals_view",deposit:"deposits_view",expense:"expenses_view",history:"reports_view"}[tab];
+        return !permission||cloudHasPermission(permission);
+      }
       function cloudPayload(){return {month:S.month,members:S.members,deposits:S.deposits,expenses:S.expenses,meals:S.meals,preparerName:S.preparerName,nextId:S.nextId,history:S.history||[],settings:S.settings};}
       function applyCloudPayload(d){
         if(!d||!Array.isArray(d.members)||!Array.isArray(d.meals)||!Array.isArray(d.expenses)||!Array.isArray(d.deposits))throw new Error("অনলাইন হিসাবের ডেটা সঠিক নয়");
@@ -1045,7 +1082,7 @@
         saveState();cloudApplyingRemote=false;lastCloudSnapshot=JSON.stringify(cloudPayload());
       }
       function scheduleCloudSync(){
-        if(cloudApplyingRemote||!S.cloudReady||!S.cloudProfile||S.cloudProfile.status!=="active"||S.cloudProfile.role!=="admin"||!window.MessCloud)return;
+        if(cloudApplyingRemote||!S.cloudReady||!S.cloudProfile||S.cloudProfile.status!=="active"||!window.MessCloud)return;
         var snapshot=JSON.stringify(cloudPayload());if(snapshot===lastCloudSnapshot)return;
         clearTimeout(cloudSyncTimer);
         cloudSyncTimer=setTimeout(async function(){
@@ -1177,12 +1214,12 @@
       }
       async function cloudResetPassword(){try{var email=document.getElementById("cloud-email").value;if(!email)throw new Error("আগে Email লিখুন");await window.MessCloud.resetPassword(email);showToast("Password reset ইমেইল পাঠানো হয়েছে");}catch(e){showToast(e.message||"Reset ইমেইল পাঠানো যায়নি");}}
       async function cloudAfterLogin(){
-        S.cloudSession=await window.MessCloud.getSession();S.cloudProfile=await window.MessCloud.getMyProfile();S.cloudReady=false;
+        S.cloudSession=await window.MessCloud.getSession();S.cloudProfile=await window.MessCloud.getMyProfile();S.cloudReady=false;cloudPermissionCache=await window.MessCloud.getMyPermissions();
         if(S.cloudProfile&&S.cloudProfile.status==="active"&&S.cloudProfile.name&&S.cloudProfile.phone){
           var pending=await window.MessCloud.getPendingSyncInfo();
           var remote=await window.MessCloud.pullState();
           if(pending.pending){
-            if(S.cloudProfile.role==="admin"){try{var queued=await window.MessCloud.flushPendingState();if(queued.synced){S.cloudReady=true;lastCloudSnapshot=JSON.stringify(cloudPayload());showToast("📶 অপেক্ষমাণ অফলাইন পরিবর্তন Sync হয়েছে ✓");}else{S.cloudReady=false;showToast("অফলাইন পরিবর্তন রাখা হয়েছে—Admin review প্রয়োজন");}}catch(queueError){S.cloudReady=false;console.warn("Pending offline sync needs review",queueError);showToast("অফলাইন পরিবর্তন ডিভাইসে রাখা হয়েছে—Admin review প্রয়োজন");}}
+            if(S.cloudProfile.status==="active"){try{var queued=await window.MessCloud.flushPendingState();if(queued.synced){S.cloudReady=true;lastCloudSnapshot=JSON.stringify(cloudPayload());showToast("📶 অপেক্ষমাণ অফলাইন পরিবর্তন Sync হয়েছে ✓");}else{S.cloudReady=false;showToast("অফলাইন পরিবর্তন রাখা হয়েছে—Admin review প্রয়োজন");}}catch(queueError){S.cloudReady=false;console.warn("Pending offline sync needs review",queueError);showToast("অফলাইন পরিবর্তন ডিভাইসে রাখা হয়েছে—Admin review প্রয়োজন");}}
             else{S.cloudReady=false;showToast("এই অ্যাকাউন্টে অপেক্ষমাণ পরিবর্তন আছে—Admin review প্রয়োজন");}
           }else if(remote.data&&Array.isArray(remote.data.members)){applyCloudPayload(remote.data);S.cloudReady=true;}
           if(S.cloudProfile.role==="admin"&&S.cloudReady){try{var profiles=await window.MessCloud.listProfiles();cloudUsersCache=profiles;syncCloudProfilesToMembers(profiles);}catch(profileError){console.warn("Member profiles could not be synchronized",profileError);}}
@@ -1195,7 +1232,7 @@
         try{await window.MessCloud.signOut();}
         catch(e){console.error("Local logout cleanup",e);}
         finally{
-          S.cloudSession=null;S.cloudProfile=null;S.cloudReady=false;
+          S.cloudSession=null;S.cloudProfile=null;S.cloudReady=false;cloudPermissionCache={};
           lastCloudSnapshot=null;cloudUsersCache=[];
           render();
         }
@@ -1274,10 +1311,11 @@
         '<section class="card stack-sm"><h2 class="sec">ℹ️ অ্যাপ সম্পর্কে</h2><p class="small dim">অ্যাডভান্সড মেস ম্যানেজার · বাংলা সংস্করণ · সংস্করণ ২.০</p></section></div>';
       }
       function applyTheme(){var mode=(S.settings&&S.settings.theme)||"system";document.documentElement.setAttribute("data-theme",mode);document.documentElement.style.colorScheme=mode==="system"?"light dark":mode;}
-      function updateSetting(key,value){S.settings[key]=value;saveState();applyTheme();if(key==="theme")render();else showToast("সেটিংস সংরক্ষণ হয়েছে ✓");}
-      function saveMessName(){var value=$("pref-mess-name").value.trim();if(!value){showToast("মেসের নাম লিখুন");return;}S.settings.messName=value;saveState();render();showToast("মেসের নাম সংরক্ষণ হয়েছে ✓");}
+      function updateSetting(key,value){if(!cloudRequirePermission("settings_manage"))return;S.settings[key]=value;saveState();applyTheme();if(key==="theme")render();else showToast("সেটিংস সংরক্ষণ হয়েছে ✓");}
+      function saveMessName(){if(!cloudRequirePermission("settings_manage"))return;var value=$("pref-mess-name").value.trim();if(!value){showToast("মেসের নাম লিখুন");return;}S.settings.messName=value;saveState();render();showToast("মেসের নাম সংরক্ষণ হয়েছে ✓");}
             function saveBackupToDevice() {
-        saveState();
+         if(!cloudRequirePermission("backup_export"))return;
+         saveState();
         var payload={app:"Mess Manager",version:2,exportedAt:new Date().toISOString(),state:{
           month:S.month,members:S.members,deposits:S.deposits,expenses:S.expenses,meals:S.meals,
           preparerName:S.preparerName,nextId:S.nextId,history:S.history||[],settings:S.settings}};
@@ -1495,9 +1533,10 @@ function historyHtml() {
                 html += "</div>";
         return html;
       }
-      function setProfileMonth(month) { S.month = month; ui.mealDate = null; render(); }
+      function setProfileMonth(month) { if(!cloudRequirePermission("settings_manage"))return; S.month = month; ui.mealDate = null; render(); }
       function setPreparer(v) { S.preparerName = v.trim(); preparedStatement = null; render(); }
       function savePreparer() {
+        if(!cloudRequirePermission("settings_manage"))return;
         S.preparerName = $("preparer-name").value.trim();
         preparedStatement = null;
         showToast("প্রস্তুতকারীর নাম বসানো হয়েছে ✓");

@@ -116,6 +116,11 @@ const PERMISSION_KEYS = Object.freeze([
  "deposits_view","deposits_add","deposits_edit","deposits_delete","expenses_view","expenses_add","expenses_edit","expenses_delete",
  "reports_view","backup_export","backup_restore","settings_manage","user_management","approval_manage"
 ]);
+async function getMyPermissions(){
+ const c=requireClient(),{data:{user},error:userError}=await c.auth.getUser();if(userError)throw userError;if(!user)throw new Error("আবার Login করুন");
+ const {data,error}=await c.from("mess_user_permissions").select("permissions").eq("user_id",user.id).maybeSingle();
+ if(error)throw error;return data&&data.permissions&&typeof data.permissions==="object"?data.permissions:{};
+}
 async function getUserPermissions(userId){
  const c=requireClient(),{data:{user},error:userError}=await c.auth.getUser();if(userError)throw userError;if(!user)throw new Error("আবার Login করুন");
  const target=String(userId||user.id);if(target!==user.id){const profile=await getMyProfile();if(!profile||profile.role!=="admin"||profile.status!=="active")throw new Error("শুধু সক্রিয় Admin অন্যের অনুমতি দেখতে পারবেন");}
@@ -164,4 +169,4 @@ async function uploadProfileImage(file){
  return data.publicUrl+"?v="+Date.now();
 }
 function subscribe(cb){const c=requireClient();if(channel)c.removeChannel(channel);channel=c.channel("mess-state-live").on("postgres_changes",{event:"UPDATE",schema:"public",table:"mess_state",filter:"id=eq.1"},p=>{if(p.new&&Number(p.new.revision)>revision){revision=Number(p.new.revision);cb(p.new)}}).subscribe();return channel}
-window.MessCloud={getConfig,configure,init,signUp,signIn,signOut,resetPassword,getSession,onAuthStateChange,getMyProfile,pullState,pushState,listProfiles,getUserPermissions,setUserPermissions,updateProfile,uploadProfileImage,enqueuePendingState,getPendingSyncInfo,flushPendingState,subscribe};
+window.MessCloud={getConfig,configure,init,signUp,signIn,signOut,resetPassword,getSession,onAuthStateChange,getMyProfile,pullState,pushState,listProfiles,getMyPermissions,getUserPermissions,setUserPermissions,updateProfile,uploadProfileImage,enqueuePendingState,getPendingSyncInfo,flushPendingState,subscribe};
