@@ -111,6 +111,26 @@ async function flushPendingState(){
  if(latest&&latest.createdAt===item.createdAt)await removePending(key);
  return {synced:true,result};
 }
+const PERMISSION_KEYS = Object.freeze([
+ "dashboard_view","members_view","members_manage","meals_view","meals_add","meals_edit","meals_delete",
+ "deposits_view","deposits_add","deposits_edit","deposits_delete","expenses_view","expenses_add","expenses_edit","expenses_delete",
+ "reports_view","backup_export","backup_restore","settings_manage","user_management","approval_manage"
+]);
+async function getUserPermissions(userId){
+ const c=requireClient(),{data:{user},error:userError}=await c.auth.getUser();if(userError)throw userError;if(!user)throw new Error("আবার Login করুন");
+ const target=String(userId||user.id);if(target!==user.id){const profile=await getMyProfile();if(!profile||profile.role!=="admin"||profile.status!=="active")throw new Error("শুধু সক্রিয় Admin অন্যের অনুমতি দেখতে পারবেন");}
+ const {data,error}=await c.from("mess_user_permissions").select("user_id,permissions,updated_by,updated_at").eq("user_id",target).maybeSingle();
+ if(error)throw error;return data||{user_id:target,permissions:{},updated_by:null,updated_at:null};
+}
+async function setUserPermissions(userId,permissions){
+ const c=requireClient(),{data:{user},error:userError}=await c.auth.getUser();if(userError)throw userError;if(!user)throw new Error("আবার Login করুন");
+ const profile=await getMyProfile();if(!profile||profile.role!=="admin"||profile.status!=="active")throw new Error("শুধু সক্রিয় Admin অনুমতি পরিবর্তন করতে পারবেন");
+ if(!userId||!permissions||typeof permissions!=="object"||Array.isArray(permissions))throw new Error("অনুমতির তথ্য সঠিক নয়");
+ const safe={};for(const key of PERMISSION_KEYS){if(Object.prototype.hasOwnProperty.call(permissions,key)){if(typeof permissions[key]!=="boolean")throw new Error("অনুমতির মান true/false হতে হবে");safe[key]=permissions[key];}}
+ for(const key of Object.keys(permissions)){if(!PERMISSION_KEYS.includes(key))throw new Error("অজানা permission key: "+key);}
+ const {data,error}=await c.from("mess_user_permissions").upsert({user_id:String(userId),permissions:safe,updated_by:user.id,updated_at:new Date().toISOString()},{onConflict:"user_id"}).select("user_id,permissions,updated_by,updated_at").single();
+ if(error)throw error;return data;
+}
 async function listProfiles(){const {data,error}=await requireClient().from("mess_profiles").select("user_id,email,name,phone,role,status,created_at").order("created_at",{ascending:true});if(error)throw error;return data||[]}
 async function updateProfile(userId,changes){
  const safe={};
@@ -144,4 +164,4 @@ async function uploadProfileImage(file){
  return data.publicUrl+"?v="+Date.now();
 }
 function subscribe(cb){const c=requireClient();if(channel)c.removeChannel(channel);channel=c.channel("mess-state-live").on("postgres_changes",{event:"UPDATE",schema:"public",table:"mess_state",filter:"id=eq.1"},p=>{if(p.new&&Number(p.new.revision)>revision){revision=Number(p.new.revision);cb(p.new)}}).subscribe();return channel}
-window.MessCloud={getConfig,configure,init,signUp,signIn,signOut,resetPassword,getSession,onAuthStateChange,getMyProfile,pullState,pushState,listProfiles,updateProfile,uploadProfileImage,enqueuePendingState,getPendingSyncInfo,flushPendingState,subscribe};
+window.MessCloud={getConfig,configure,init,signUp,signIn,signOut,resetPassword,getSession,onAuthStateChange,getMyProfile,pullState,pushState,listProfiles,getUserPermissions,setUserPermissions,updateProfile,uploadProfileImage,enqueuePendingState,getPendingSyncInfo,flushPendingState,subscribe};
