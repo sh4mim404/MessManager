@@ -1,12 +1,12 @@
 {
-  "name":"Mess Manager",
-  "short_name":"Mess Manager",
+  "name":"মেস ম্যানেজার · Mess Manager",
+  "short_name":"মেস ম্যানেজার",
   "lang":"bn",
   "start_url":"./",
   "scope":"./",
   "display":"standalone",
-  "background_color":"#f3f7f5",
-  "theme_color":"#087e68",
+  "background_color":"#f4f8f6",
+  "theme_color":"#075e50",
   "description":"মিল, জমা, খরচ ও সদস্যদের মাসিক হিসাব ব্যবস্থাপনা",
   "icons":[{"src":"./icons/mess-logo.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
 }
