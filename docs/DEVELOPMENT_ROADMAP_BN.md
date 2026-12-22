@@ -90,7 +90,7 @@
 - [ ] দুইটি পৃথক account দিয়ে positive/negative permission matrix এবং concurrent/offline QA বাকি।
 - [ ] Multi-Mess tenant migration, record-level relational sync, backup/restore QA ও Android release QA বাকি।
 
-**নিরাপত্তা সীমা:** permission migration প্রয়োগ এবং relational record model সম্পন্ন না হওয়া পর্যন্ত existing Admin-only `mess_state` write policy অপরিবর্তিত থাকবে। UI-তে permission toggle দেখালেই সেটিকে security enforcement বলা যাবে না।
+**নিরাপত্তা সীমা:** নতুন `202612220004_mess_permission_enforcement.sql` production-এ প্রয়োগ না হওয়া পর্যন্ত আগের Admin-only `mess_state` write policy-ই কার্যকর থাকবে। Migration প্রয়োগের পর write permission database trigger-এ enforce হবে; তবে shared JSON model-এর কারণে read permission এখনো আলাদা করা যাবে না। UI-তে tab লুকানোকে database read security হিসেবে গণ্য করা যাবে না।
 
 ## প্রথম কাজের অগ্রগতি
 - [x] Service Worker cache policy: Supabase/third-party/dynamic requests bypass cache; app shell/static assets only.
