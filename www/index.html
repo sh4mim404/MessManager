@@ -460,6 +460,30 @@
           S.settings = Object.assign({ theme:"system", messName:"মেস ম্যানেজার", monthStartDay:1, backupReminderDays:7, lastBackupAt:null }, d.settings || {});
         } catch(e) { console.error("Saved data could not be loaded", e); }
       }
+      function validateBackupPayload(payload) {
+        var d = payload && payload.state;
+        var plainObject = function(value) { return !!value && typeof value === "object" && !Array.isArray(value); };
+        var validNumber = function(value) { return value !== null && value !== "" && Number.isFinite(Number(value)); };
+        var validDate = function(value) { if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false; var parsed = new Date(value + "T00:00:00Z"); return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value; };
+        if (!plainObject(payload) || payload.app !== "Mess Manager" || !plainObject(d) ||
+            !Array.isArray(d.members) || !Array.isArray(d.deposits) ||
+            !Array.isArray(d.expenses) || !Array.isArray(d.meals))
+          throw new Error("ফাইলের কাঠামো সঠিক নয়");
+        if (d.members.some(function(x) { return !plainObject(x) || !validNumber(x.id) || typeof x.name !== "string"; }) ||
+            d.deposits.some(function(x) { return !plainObject(x) || !validNumber(x.amount) || !validDate(x.date); }) ||
+            d.expenses.some(function(x) { return !plainObject(x) || !validNumber(x.amount) || !validDate(x.date); }) ||
+            d.meals.some(function(x) { return !plainObject(x) || !validNumber(x.count) || !validDate(x.date); }))
+          throw new Error("কিছু রেকর্ডের তথ্য সঠিক নয়");
+        if (d.history != null && !Array.isArray(d.history))
+          throw new Error("ইতিহাসের তথ্য সঠিক নয়");
+        if (d.settings != null && !plainObject(d.settings))
+          throw new Error("সেটিংসের তথ্য সঠিক নয়");
+        if (d.nextId != null && (!validNumber(d.nextId) || Number(d.nextId) < 1))
+          throw new Error("পরবর্তী রেকর্ড নম্বর সঠিক নয়");
+        if (d.preparerName != null && typeof d.preparerName !== "string")
+          throw new Error("মিল প্রস্তুতকারীর নাম সঠিক নয়");
+        return d;
+      }
       function backupData() {
         if(!cloudRequirePermission("backup_export"))return;
         saveState();
@@ -484,15 +508,7 @@
         reader.onload = function() {
           try {
             var payload = JSON.parse(reader.result);
-            var d = payload && payload.state;
-            if (!payload || payload.app !== "Mess Manager" || !d ||
-                !Array.isArray(d.members) || !Array.isArray(d.deposits) ||
-                !Array.isArray(d.expenses) || !Array.isArray(d.meals)) throw new Error("ফাইলের কাঠামো সঠিক নয়");
-            if (d.members.some(function(x){return !x || !Number.isFinite(Number(x.id)) || typeof x.name !== "string";}) ||
-                d.deposits.some(function(x){return !x || !Number.isFinite(Number(x.amount)) || !x.date;}) ||
-                d.expenses.some(function(x){return !x || !Number.isFinite(Number(x.amount)) || !x.date;}) ||
-                d.meals.some(function(x){return !x || !Number.isFinite(Number(x.count)) || !x.date;}))
-              throw new Error("কিছু রেকর্ডের তথ্য সঠিক নয়");
+            var d = validateBackupPayload(payload);
             if (!confirm("ব্যাকআপে " + d.members.length + " জন সদস্য, " + d.deposits.length +
                 "টি জমা, " + d.expenses.length + "টি খরচ ও " + d.meals.length +
                 "টি মিল আছে। বর্তমান তথ্যের নিরাপত্তা কপি রেখে পুনরুদ্ধার করবেন?")) return;
@@ -514,9 +530,7 @@
         try {
           var raw = localStorage.getItem(STORAGE_KEY + "-before-restore");
           if (!raw) { showToast("রিস্টোরের আগের কোনো নিরাপত্তা কপি নেই"); return; }
-          var payload = JSON.parse(raw), d = payload && payload.state;
-          if (!d || !Array.isArray(d.members) || !Array.isArray(d.deposits) ||
-              !Array.isArray(d.expenses) || !Array.isArray(d.meals)) throw new Error("নিরাপত্তা কপি সঠিক নয়");
+          var payload = JSON.parse(raw), d = validateBackupPayload(payload);
           if (!confirm("রিস্টোরের আগে রাখা নিরাপত্তা কপির তথ্য ফিরিয়ে আনবেন?")) return;
           S.month=d.month || S.month; S.members=d.members; S.deposits=d.deposits;
           S.expenses=d.expenses; S.meals=d.meals; S.preparerName=d.preparerName || "";

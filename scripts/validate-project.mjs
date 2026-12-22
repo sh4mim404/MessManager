@@ -67,6 +67,34 @@ for (const file of ["src/cloud-sync.js", "src/native-share.js", "www/service-wor
 }
 console.log("✓ JavaScript source syntax checks");
 
+const backupValidatorMatch = html.match(/function validateBackupPayload\(payload\) \{[\s\S]*?\n      \}/);
+assert(backupValidatorMatch, "Backup restore must use the shared payload validator");
+const validateBackupPayload = vm.runInNewContext(backupValidatorMatch[0] + "; validateBackupPayload", { Number, Array, Object, Error });
+const validBackup = { app:"Mess Manager", version:1, state:{
+  members:[{id:1,name:"রহিম"}], deposits:[{amount:100,date:"2026-12-01"}],
+  expenses:[{amount:50,date:"2026-12-02"}], meals:[{count:2,date:"2026-12-03"}],
+  history:[], settings:{theme:"system"}, nextId:2, preparerName:"করিম"
+}};
+assert(validateBackupPayload(validBackup) === validBackup.state, "Valid backup must be accepted");
+const invalidBackups = [
+  [Object.assign({}, validBackup, { app:"Unknown App" }), "wrong app"],
+  [{ app:"Mess Manager", state:{} }, "missing required arrays"],
+  [{ app:"Mess Manager", state:Object.assign({}, validBackup.state, { deposits:[{amount:"",date:"2026-12-01"}] }) }, "empty amount"],
+  [{ app:"Mess Manager", state:Object.assign({}, validBackup.state, { expenses:[{amount:10,date:""}] }) }, "empty date"],
+  [{ app:"Mess Manager", state:Object.assign({}, validBackup.state, { meals:[{count:2,date:"2026-02-31"}] }) }, "impossible calendar date"],
+  [{ app:"Mess Manager", state:Object.assign({}, validBackup.state, { members:[{id:1,name:7}] }) }, "invalid member name"],
+  [{ app:"Mess Manager", state:Object.assign({}, validBackup.state, { meals:[{count:"many",date:"2026-12-01"}] }) }, "invalid meal count"],
+  [{ app:"Mess Manager", state:Object.assign({}, validBackup.state, { history:{} }) }, "invalid history"],
+  [{ app:"Mess Manager", state:Object.assign({}, validBackup.state, { settings:[] }) }, "invalid settings"],
+  [{ app:"Mess Manager", state:Object.assign({}, validBackup.state, { nextId:0 }) }, "invalid next ID"]
+];
+for (const [payload, label] of invalidBackups) {
+  let rejected = false;
+  try { validateBackupPayload(payload); } catch (_) { rejected = true; }
+  assert(rejected, "Backup validator must reject " + label);
+}
+console.log("✓ Backup/restore payload validation regression tests (" + (invalidBackups.length + 1) + " cases)");
+
 assert(sw.includes("if (url.origin !== APP_ORIGIN) return;"), "Service worker must bypass third-party requests");
 assert(sw.includes("if (!isAppNavigation && !isKnownStaticAsset) return;"), "Service worker must bypass dynamic same-origin requests");
 assert(!/caches\.put\(request,\s*response\.clone\(\)\)/.test(sw) || sw.includes("isKnownStaticAsset"), "Unexpected broad cache write");
