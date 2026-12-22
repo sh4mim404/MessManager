@@ -17,7 +17,6 @@ set search_path = public
 as $$
 declare
   item jsonb;
-  previous_item jsonb;
   matching_item jsonb;
   row_id jsonb;
   change_found boolean := false;
@@ -77,7 +76,6 @@ end;
 $$;
 
 revoke all on function public.mess_json_array_change_allowed(jsonb,jsonb,text,text,text) from public;
-grant execute on function public.mess_json_array_change_allowed(jsonb,jsonb,text,text,text) to authenticated;
 
 create or replace function public.mess_enforce_state_permissions()
 returns trigger
