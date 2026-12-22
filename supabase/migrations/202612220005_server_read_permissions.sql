@@ -311,7 +311,7 @@ begin
   return jsonb_build_object(
     'data', jsonb_build_object(
       'dashboard', case when can_dashboard then public.mess_get_dashboard_summary() else null end,
-      'month', case when can_dashboard or can_backup or public.mess_has_permission('settings_manage')
+      'month', case when can_dashboard or can_backup or can_members or can_meals or can_deposits or can_expenses or can_history or public.mess_has_permission('settings_manage')
         then current_data -> 'month' else null end,
       'members', case
         when can_members or can_backup then coalesce(current_data -> 'members','[]'::jsonb)
