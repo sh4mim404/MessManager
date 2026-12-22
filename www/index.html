@@ -291,7 +291,7 @@
         nextId: 1, history: [], settings: { theme:"system", messName:"মেস ম্যানেজার", monthStartDay:1, backupReminderDays:7, lastBackupAt:null }
       };
       var ui = {
-        editingExpenseId: null, editingMemberId: null, confirmDeleteId: null,
+        editingExpenseId: null, editingDepositId: null, editingMemberId: null, confirmDeleteId: null,
         mealDate: null, newMemberPhoto: null, editMemberPhotoTouched: false,
         formError: "", bulkError: ""
       };
@@ -876,19 +876,21 @@
       /* ---------- জমা ---------- */
       function depositsHtml(data) {
         if (data.members.length === 0) return emptyHtml("আগে সদস্য যোগ করুন, তারপর জমা তোলা যাবে।");
-        var html = '<div class="stack"><form class="card stack" style="gap:.75rem" onsubmit="return submitDeposit(event)">' +
-          '<h2 class="sec">💰 নতুন জমা</h2>' +
+        var editing = ui.editingDepositId != null ? S.deposits.find(function(d){return d.id===ui.editingDepositId;}) : null;
+        var html = '<div class="stack"><form class="card stack' + (editing ? " editing" : "") + '" style="gap:.75rem" onsubmit="return submitDeposit(event)">' +
+          '<h2 class="sec">' + (editing ? "✏️ জমার তথ্য বদলান" : "💰 নতুন জমা") + '</h2>' +
           '<div><label class="f" for="dep-member">সদস্য</label><select id="dep-member" class="input">' +
-          S.members.map(function (m) { return '<option value="' + m.id + '">' + esc(m.name) + "</option>"; }).join("") +
+          S.members.map(function (m) { return '<option value="' + m.id + '"' + (editing && editing.memberId===m.id ? " selected" : "") + '>' + esc(m.name) + "</option>"; }).join("") +
           "</select></div>" +
           '<div class="grid2"><div><label class="f" for="dep-amount">টাকা (৳)</label>' +
-          '<input id="dep-amount" type="number" inputmode="decimal" step="any" class="input" placeholder="৩০০০" /></div>' +
+          '<input id="dep-amount" type="number" inputmode="decimal" step="any" class="input" value="' + (editing ? editing.amount : "") + '" placeholder="৩০০০" /></div>' +
           '<div><label class="f" for="dep-date">তারিখ</label>' +
-          '<input id="dep-date" type="date" class="input" value="' + defaultDate() + '" /></div></div>' +
+          '<input id="dep-date" type="date" class="input" value="' + (editing ? esc(editing.date) : defaultDate()) + '" /></div></div>' +
           '<div><label class="f" for="dep-note">নোট (ঐচ্ছিক)</label>' +
-          '<input id="dep-note" class="input" placeholder="যেমন: বিকাশে পাঠিয়েছেন" /></div>';
+          '<input id="dep-note" class="input" value="' + (editing ? esc(editing.note || "") : "") + '" placeholder="যেমন: বিকাশে পাঠিয়েছেন" /></div>';
         if (ui.formError) html += '<p class="err" role="alert">' + esc(ui.formError) + "</p>";
-        html += '<button type="submit" class="btn" style="width:100%">জমা যোগ করুন</button></form>';
+        html += '<div class="row"><button type="submit" class="btn grow">' + (editing ? "বদল সংরক্ষণ করুন" : "জমা যোগ করুন") + '</button>' +
+          (editing ? '<button type="button" class="btn-ghost" onclick="cancelEditDeposit()">বাতিল</button>' : "") + '</div></form>';
         html += '<h2 class="sec">এ মাসের জমা — মোট ' + taka(data.totalDeposit) + "</h2>";
         var rows = data.deposits.map(function (d) {
           var m = memberById(d.memberId);
@@ -905,30 +907,38 @@
               '<p class="small dim" style="margin:0">' + dateLabel(d.date) + (d.sub ? " · " + esc(d.sub) : "") + "</p></div>" +
               '<p class="bold pos" style="margin:0">' + taka(d.amount) + "</p>" +
               (d.depositId != null
-                ? '<button class="iconbtn" style="color:var(--red)" aria-label="' + esc(d.name) + '-এর জমা মুছুন" onclick="deleteDeposit(' + d.depositId + ')">🗑</button>'
+                ? (cloudHasPermission("deposits_edit") ? '<button class="iconbtn" aria-label="' + esc(d.name) + '-এর জমা সম্পাদনা" onclick="startEditDeposit(' + d.depositId + ')">✏️</button>' : "") +
+                  '<button class="iconbtn" style="color:var(--red)" aria-label="' + esc(d.name) + '-এর জমা মুছুন" onclick="deleteDeposit(' + d.depositId + ')">🗑</button>'
                 : '<span class="iconbtn dim" title="খরচের পেজ থেকে মুছতে হবে">🛒</span>') +
               "</li>";
           }).join("") + "</ul>";
         }
-        html += '<p class="small dim center" style="margin:0">🛒 চিহ্নিত জমাগুলো সদস্যের নিজের খরচ থেকে এসেছে — মুছতে হলে খরচের পেজ থেকে ওই খরচটা মুছুন।</p></div>';
+        html += '<p class="small dim center" style="margin:0">🛒 চিহ্নিত জমাগুলো সদস্যের নিজের খরচ থেকে এসেছে — মুছতে বা সম্পাদনা করতে খরচের পেজে যান।</p></div>';
         return html;
       }
       function submitDeposit(ev) {
-        if(!cloudRequirePermission("deposits_add"))return false;
+        if(!cloudRequirePermission(ui.editingDepositId!=null ? "deposits_edit" : "deposits_add"))return false;
         ev.preventDefault();
-        var memberId = Number($("dep-member").value);
-        var amount = Number($("dep-amount").value);
+        var memberId = Number($("dep-member").value), amount = Number($("dep-amount").value);
         if (!memberId) { ui.formError = "সদস্য বেছে নিন"; render(); return false; }
         if (!amount || amount <= 0) { ui.formError = "সঠিক টাকার পরিমাণ লিখুন"; render(); return false; }
         ui.formError = "";
-        var dep = { id: S.nextId++, memberId: memberId, amount: amount,
-          date: $("dep-date").value || defaultDate(), note: $("dep-note").value.trim() };
-        S.deposits.push(dep);
-        logHistory("যোগ","জমা",null,dep,(memberById(memberId)||{}).name || "জমা");
-        showToast("জমা যোগ হয়েছে ✓");
-        render();
-        return false;
+        var payload = { memberId: memberId, amount: amount, date: $("dep-date").value || defaultDate(), note: $("dep-note").value.trim() };
+        if (ui.editingDepositId != null) {
+          var dep = S.deposits.find(function(d){return d.id===ui.editingDepositId;});
+          if (dep) { var before = cloneData(dep); Object.assign(dep,payload); logHistory("সম্পাদনা","জমা",before,dep,(memberById(memberId)||{}).name || "জমা"); }
+          ui.editingDepositId = null; showToast("জমার তথ্য বদলানো হয়েছে ✓");
+        } else {
+          payload.id = S.nextId++; S.deposits.push(payload);
+          logHistory("যোগ","জমা",null,payload,(memberById(memberId)||{}).name || "জমা"); showToast("জমা যোগ হয়েছে ✓");
+        }
+        render(); return false;
       }
+      function startEditDeposit(id) {
+        if(!cloudRequirePermission("deposits_edit"))return;
+        ui.editingDepositId=id; ui.formError=""; render(); window.scrollTo({top:0,behavior:"smooth"});
+      }
+      function cancelEditDeposit(){ui.editingDepositId=null;ui.formError="";render();}
       function deleteDeposit(id) {
         if(!cloudRequirePermission("deposits_delete"))return;
         var removed = S.deposits.find(function(d){return d.id===id;});
@@ -1375,11 +1385,12 @@
 
 function historyHtml() {
         var rows = S.history || [];
-        var html = '<div class="stack"><section class="card stack-sm"><h2 class="sec">🕘 কার্যক্রমের ইতিহাস</h2>' +
-          '<p class="small dim">সদস্য, মিল, জমা ও খরচের যোগ, সম্পাদনা এবং মুছে ফেলার সময়সহ রেকর্ড। সর্বশেষ ৫০০টি কার্যক্রম রাখা হয়।</p>' +
+        var canClear = !S.cloudSession || (S.cloudProfile && S.cloudProfile.role === "admin" && S.cloudProfile.status === "active" && cloudHasPermission("settings_manage"));
+        var html = '<div class="stack"><section class="card stack-sm"><div class="row"><h2 class="sec grow">🕘 কার্যক্রমের ইতিহাস</h2>' +
+          (canClear && rows.length ? '<button type="button" class="btn-ghost" style="color:var(--red)" onclick="clearHistory()">ইতিহাস মুছুন</button>' : '') +
+          '</div><p class="small dim">সদস্য, মিল, জমা ও খরচের যোগ, সম্পাদনা এবং মুছে ফেলার সময়সহ রেকর্ড। সর্বশেষ ৫০০টি কার্যক্রম রাখা হয়। ইতিহাস মুছলে মূল হিসাবের কোনো তথ্য মুছবে না।</p>' +
           (rows.length ? '<ul class="plain stack-sm">' + rows.map(function(x) {
-            var d = new Date(x.at);
-            var stamp = isNaN(d.getTime()) ? "সময় অজানা" : d.toLocaleString("bn-BD");
+            var d = new Date(x.at), stamp = isNaN(d.getTime()) ? "সময় অজানা" : d.toLocaleString("bn-BD");
             var details = "আগের তথ্য: " + JSON.stringify(x.before) + "\nপরের তথ্য: " + JSON.stringify(x.after);
             return '<li class="card stack-sm"><div class="row"><strong class="grow">' + esc(x.label || x.type) +
               '</strong><span class="small dim">' + esc(stamp) + '</span></div><strong class="small">' +
@@ -1388,6 +1399,15 @@ function historyHtml() {
           }).join("") + '</ul>' : emptyHtml("এখনো কোনো কার্যক্রমের ইতিহাস নেই।")) +
           '</section></div>';
         return html;
+      }
+      function clearHistory() {
+        if (S.cloudSession && (!S.cloudProfile || S.cloudProfile.role !== "admin" || S.cloudProfile.status !== "active")) {
+          showToast("শুধু সক্রিয় Admin ইতিহাস মুছতে পারবেন"); return;
+        }
+        if (!cloudRequirePermission("settings_manage")) return;
+        if (!(S.history || []).length) { showToast("মুছার মতো কোনো ইতিহাস নেই"); return; }
+        if (!confirm("সব কার্যক্রমের ইতিহাস মুছে ফেলবেন? সদস্য, মিল, জমা ও খরচের মূল তথ্য অক্ষত থাকবে। এই কাজটি ফিরিয়ে আনা যাবে না।")) return;
+        S.history = []; saveState(); render(); showToast("কার্যক্রমের ইতিহাস মুছে ফেলা হয়েছে");
       }
 
       /* ---------- ছবি ---------- */
