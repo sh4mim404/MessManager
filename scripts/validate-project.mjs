@@ -15,6 +15,7 @@ const cloudBundle = read("www/cloud-sync.js");
 const sw = read("www/service-worker.js");
 const permissionSql = read("supabase/migrations/202612220003_mess_user_permissions.sql");
 const permissionEnforcementSql = read("supabase/migrations/202612220004_mess_permission_enforcement.sql");
+const serverReadSql = read("supabase/migrations/202612220005_server_read_permissions.sql");
 
 assert(cloudSource === cloudBundle, "src/cloud-sync.js and www/cloud-sync.js differ; run npm run build:plugins.");
 console.log("✓ Browser cloud bundle matches source");
@@ -36,6 +37,11 @@ assert(permissionEnforcementSql.includes("mess_enforce_state_permissions"), "Dat
 assert(permissionEnforcementSql.includes("mess_json_array_change_allowed"), "Array-level add/edit/delete enforcement is missing");
 assert(permissionEnforcementSql.includes("active members update permitted mess state"), "Active-member update policy is missing");
 assert(permissionEnforcementSql.includes("backup_restore"), "Backup restore permission is not enforced");
+assert(serverReadSql.includes("mess_get_permitted_state"), "Filtered server-side state read RPC is missing");
+assert(serverReadSql.includes("mess_push_permitted_state"), "Permission-aware server-side state write RPC is missing");
+assert(serverReadSql.includes("revoke select, insert, update, delete on public.mess_state from anon, authenticated"), "Direct raw state access must be revoked");
+assert(serverReadSql.includes("mess_state_events"), "Safe revision-only realtime event table is missing");
+assert(serverReadSql.includes("mess_merge_permitted_array"), "Hidden array rows must be preserved by permission-aware merge");
 assert(html.includes("cloudRequirePermission"), "Client permission guards are missing");
 assert(html.includes("cloudCanViewTab"), "View permission navigation guards are missing");
 const permissionRefreshStart = html.indexOf("async function cloudRefreshPermissions()");
