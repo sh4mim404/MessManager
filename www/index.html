@@ -138,7 +138,7 @@
       nav.tabs button[aria-current="page"]{font-weight:700}
       .monthbtn{box-shadow:0 2px 8px rgba(20,60,45,.05)}
       @media(prefers-color-scheme:dark){:root{--bg:#0d1915;--surface:#14241d;--text:#edf7f1;--dim:#a4b8ad;--border:#294237;--accent:#34b996;--on-accent:#06271e;--green:#4adea5;--red:#fb7185;--hero:#075e50}.input{background:#102019}}
-      body[data-cloud-role="user"] #app button:not(.cloud-action):not(.profile-action),body[data-cloud-role="user"] #app input:not([type="hidden"]):not(.profile-input),body[data-cloud-role="user"] #app select,body[data-cloud-role="user"] #app textarea,body[data-cloud-role="user"] #app .filebtn{pointer-events:none;opacity:.55}body[data-cloud-role="user"] #app button:not(.cloud-action):not(.profile-action){filter:grayscale(.5)}
+      /* User controls are enabled; each write is gated by cloudRequirePermission and server-side RLS/trigger checks. */
       body[data-cloud-gate="auth"] header,body[data-cloud-gate="auth"] nav.tabs,body[data-cloud-gate="auth"] footer{display:none!important}body[data-cloud-gate="auth"] main{padding-top:2rem}body[data-cloud-gate="auth"] #app{min-height:75vh;display:flex;align-items:center}
       .cloud-users{display:flex;flex-direction:column;gap:.6rem}.cloud-user{display:flex;align-items:center;gap:.5rem;justify-content:space-between;padding:.55rem 0;border-bottom:1px solid var(--border)}.cloud-user .meta{min-width:0;flex:1}.cloud-user select{max-width:7rem}
       /* Login screen redesign */
