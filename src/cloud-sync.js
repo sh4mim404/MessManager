@@ -55,7 +55,7 @@ function pendingKey(userId){return PENDING_SYNC_PREFIX+String(userId||"")}
 async function getCurrentUserId(){const {data,error}=await requireClient().auth.getUser();if(error)throw error;return data.user?data.user.id:null}
 async function enqueuePendingState(state,blocked){
  const userId=await getCurrentUserId();if(!userId)throw new Error("অফলাইন পরিবর্তন সংরক্ষণের জন্য আগে লগইন করুন");
- const key=pendingKey(userId),item={userId,createdAt:new Date().toISOString(),state,blocked:!!blocked};
+ const key=pendingKey(userId),item={userId,createdAt:new Date().toISOString(),state,blocked:!!blocked,baseRevision:revision};
  localStorage.setItem(key,JSON.stringify(item));
  return {pending:true,createdAt:item.createdAt};
 }
@@ -70,6 +70,8 @@ async function flushPendingState(){
  try{item=JSON.parse(localStorage.getItem(key)||"null")}catch(_){throw new Error("অপেক্ষমাণ অফলাইন ডেটা পড়া যাচ্ছে না; ব্যাকআপ নিয়ে সহায়তা নিন")}
  if(!item)return {synced:false,pending:false};
  if(item.userId!==userId)throw new Error("অন্য অ্যাকাউন্টের অপেক্ষমাণ ডেটা সিঙ্ক করা যাবে না");
+ if(item.blocked)return {synced:false,pending:true,blocked:true};
+ if(Number(item.baseRevision)!==revision){item.blocked=true;localStorage.setItem(key,JSON.stringify(item));const conflict=new Error("অফলাইন থাকার সময় সার্ভারের হিসাব বদলেছে। আপনার পরিবর্তন রাখা হয়েছে; Admin review দরকার।");conflict.code="SYNC_CONFLICT";throw conflict;}
  if(!item.state||!Array.isArray(item.state.members)||!Array.isArray(item.state.meals))throw new Error("অপেক্ষমাণ ডেটার কাঠামো সঠিক নয়");
  const result=await pushState(item.state);
  // Remove only if no newer snapshot replaced this one while the request was running.
