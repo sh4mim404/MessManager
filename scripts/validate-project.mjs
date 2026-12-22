@@ -50,6 +50,22 @@ assert(html.includes("cloudSessionRestoring=false;\n          render();"), "Succ
 assert(html.includes("Session restoration failed"), "Session restoration failures must be handled and release the loading screen");
 assert(html.includes("cloudSessionRestoring=false;\n        render();"), "No-cloud-config startup must release the loading screen");
 console.log("✓ Session restoration loading gate regression invariants");
+ 
+// Deposit edit and history-clear feature regression invariants.
+assert(html.includes('function depositsHtml(data)'), "Deposit screen renderer is missing");
+assert(html.includes('ui.editingDepositId != null ? S.deposits.find'), "Deposit edit mode must load the selected deposit");
+assert(html.includes('editing ? "✏️ জমার তথ্য বদলান" : "💰 নতুন জমা"'), "Deposit form must clearly distinguish edit and add modes");
+assert(html.includes('onclick="cancelEditDeposit()"'), "Deposit edit mode must provide a cancel action");
+assert(html.includes('cloudHasPermission("deposits_edit") ? \'<button class="iconbtn" aria-label="\' + esc(d.name) + \'-এর জমা সম্পাদনা\''), "Deposit edit action must be permission-gated");
+assert(html.includes('cloudRequirePermission(ui.editingDepositId!=null ? "deposits_edit" : "deposits_add")'), "Deposit save must enforce add/edit permission separately");
+assert(html.includes('var before = cloneData(dep); Object.assign(dep,payload); logHistory("সম্পাদনা","জমা",before,dep'), "Deposit edits must preserve before/after history");
+assert(html.includes('function clearHistory()'), "History clear action is missing");
+assert(html.includes('if (!cloudRequirePermission("settings_manage")) return;'), "History clear must require settings permission");
+assert(html.includes('if (!(S.history || []).length)'), "History clear must safely handle empty history");
+assert(html.includes('if (!confirm("সব কার্যক্রমের ইতিহাস মুছে ফেলবেন? সদস্য, মিল, জমা ও খরচের মূল তথ্য অক্ষত থাকবে। এই কাজটি ফিরিয়ে আনা যাবে না.")) return;'), "History clear must warn that only activity history is removed and cannot be undone");
+assert(html.includes('S.history = []; saveState(); render(); showToast("কার্যক্রমের ইতিহাস মুছে ফেলা হয়েছে")'), "History clear must persist the cleared history");
+console.log("✓ Deposit editing and history clearing regression invariants");
+
 
 
 // Permission enforcement and account-isolation regression invariants.
