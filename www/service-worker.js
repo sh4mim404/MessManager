@@ -1,5 +1,76 @@
-const CACHE="mess-manager-shell-v3";
-const ASSETS=["./","./index.html","./manifest.webmanifest","./icons/mess-logo.svg"];
-self.addEventListener("install",e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())));
-self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
-self.addEventListener("fetch",e=>{if(e.request.method!=="GET")return;e.respondWith(caches.match(e.request).then(c=>c||fetch(e.request).then(r=>{const copy=r.clone();caches.open(CACHE).then(x=>x.put(e.request,copy));return r;}).catch(()=>caches.match("./index.html"))));});
+const CACHE = "mess-manager-shell-v4";
+const ASSETS = [
+  "./",
+  "./index.html",
+  "./manifest.webmanifest",
+  "./icons/mess-logo.svg",
+  "./cloud-sync.js"
+];
+
+const APP_ORIGIN = self.location.origin;
+const STATIC_PATHS = new Set(ASSETS.map(path => new URL(path, self.registration.scope).pathname));
+
+self.addEventListener("install", event => {
+  event.waitUntil(
+    caches.open(CACHE)
+      .then(cache => cache.addAll(ASSETS))
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener("activate", event => {
+  event.waitUntil(
+    caches.keys()
+      .then(keys => Promise.all(
+        keys.filter(key => key !== CACHE).map(key => caches.delete(key))
+      ))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener("fetch", event => {
+  const request = event.request;
+
+  // Only handle safe, same-origin GET requests. Never cache Supabase,
+  // authentication, storage, realtime, or any third-party response.
+  if (request.method !== "GET") return;
+
+  const url = new URL(request.url);
+  if (url.origin !== APP_ORIGIN) return;
+
+  const isAppNavigation = request.mode === "navigate";
+  const isKnownStaticAsset = STATIC_PATHS.has(url.pathname);
+
+  // Let all dynamic/API requests pass directly to the network.
+  if (!isAppNavigation && !isKnownStaticAsset) return;
+
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+
+    if (isAppNavigation) {
+      try {
+        const response = await fetch(request);
+        if (response && response.ok) {
+          // Cache only the app shell, never an API response.
+          return response;
+        }
+        throw new Error("Navigation request failed");
+      } catch {
+        return (await cache.match("./index.html")) || Response.error();
+      }
+    }
+
+    const cached = await cache.match(request);
+    if (cached) return cached;
+
+    try {
+      const response = await fetch(request);
+      if (response && response.ok && response.type === "basic") {
+        await cache.put(request, response.clone());
+      }
+      return response;
+    } catch {
+      return Response.error();
+    }
+  })());
+});
