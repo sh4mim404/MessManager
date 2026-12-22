@@ -53,9 +53,9 @@ async function pushState(state){const expected=revision;const {data,error}=await
 const PENDING_SYNC_PREFIX = "mess-manager-pending-sync-v1:";
 function pendingKey(userId){return PENDING_SYNC_PREFIX+String(userId||"")}
 async function getCurrentUserId(){const {data,error}=await requireClient().auth.getUser();if(error)throw error;return data.user?data.user.id:null}
-async function enqueuePendingState(state){
+async function enqueuePendingState(state,blocked){
  const userId=await getCurrentUserId();if(!userId)throw new Error("অফলাইন পরিবর্তন সংরক্ষণের জন্য আগে লগইন করুন");
- const key=pendingKey(userId),item={userId,createdAt:new Date().toISOString(),state};
+ const key=pendingKey(userId),item={userId,createdAt:new Date().toISOString(),state,blocked:!!blocked};
  localStorage.setItem(key,JSON.stringify(item));
  return {pending:true,createdAt:item.createdAt};
 }
