@@ -1,0 +1,57 @@
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import { spawnSync } from "node:child_process";
+
+const root = process.cwd();
+const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
+const assert = (condition, message) => {
+  if (!condition) throw new Error(message);
+};
+const pkg = JSON.parse(read("package.json"));
+const html = read("www/index.html");
+const cloudSource = read("src/cloud-sync.js");
+const cloudBundle = read("www/cloud-sync.js");
+const sw = read("www/service-worker.js");
+
+assert(cloudSource === cloudBundle, "src/cloud-sync.js and www/cloud-sync.js differ; run npm run build:plugins.");
+console.log("✓ Browser cloud bundle matches source");
+
+const scriptTags = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
+const openingCount = (html.match(/<script\b/gi) || []).length;
+const closingCount = (html.match(/<\/script\s*>/gi) || []).length;
+assert(openingCount === closingCount, "HTML script tags are unbalanced");
+for (const [, attrs, body] of scriptTags) {
+  if (/\bsrc\s*=/.test(attrs) || !body.trim()) continue;
+  try {
+    new vm.Script(body, { filename: "www/index.html:inline-script" });
+  } catch (error) {
+    throw new Error("Inline script syntax error: " + error.message);
+  }
+}
+console.log("✓ HTML script tags and inline JavaScript syntax");
+
+for (const match of html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/gi)) {
+  const src = match[1];
+  if (/^(https?:)?\/\//i.test(src) || src.startsWith("data:")) continue;
+  const local = path.resolve(root, "www", src);
+  assert(local.startsWith(path.resolve(root, "www") + path.sep), "Script path escapes www/: " + src);
+  assert(fs.existsSync(local), "Missing local script asset: " + src);
+}
+console.log("✓ All local script assets exist");
+
+for (const file of ["src/cloud-sync.js", "src/native-share.js", "www/service-worker.js"]) {
+  const result = spawnSync(process.execPath, ["--check", file], { cwd: root, encoding: "utf8" });
+  assert(result.status === 0, file + " syntax check failed: " + (result.stderr || result.stdout));
+}
+console.log("✓ JavaScript source syntax checks");
+
+assert(sw.includes("if (url.origin !== APP_ORIGIN) return;"), "Service worker must bypass third-party requests");
+assert(sw.includes("if (!isAppNavigation && !isKnownStaticAsset) return;"), "Service worker must bypass dynamic same-origin requests");
+assert(!/caches\.put\(request,\s*response\.clone\(\)\)/.test(sw) || sw.includes("isKnownStaticAsset"), "Unexpected broad cache write");
+console.log("✓ Service worker cache boundaries");
+
+assert(pkg.scripts && pkg.scripts["build:plugins"], "Missing build:plugins script");
+assert(pkg.scripts["build:android"], "Missing build:android script");
+console.log("✓ Package build scripts present");
+console.log("All static project checks passed.");
