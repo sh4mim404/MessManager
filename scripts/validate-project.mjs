@@ -78,6 +78,7 @@ const invalidBackups = [
   [{ app:"Mess Manager", state:{} }, "missing required arrays"],
   [{ app:"Mess Manager", state:Object.assign({}, validBackup.state, { deposits:[{amount:"",date:"2026-12-01"}] }) }, "empty amount"],
   [{ app:"Mess Manager", state:Object.assign({}, validBackup.state, { expenses:[{amount:10,date:""}] }) }, "empty date"],
+  [{ app:"Mess Manager", state:Object.assign({}, validBackup.state, { meals:[{count:2,date:"2026-02-31"}] }) }, "impossible calendar date"],
   [{ app:"Mess Manager", state:Object.assign({}, validBackup.state, { members:[{id:1,name:7}] }) }, "invalid member name"],
   [{ app:"Mess Manager", state:Object.assign({}, validBackup.state, { meals:[{count:"many",date:"2026-12-01"}] }) }, "invalid meal count"],
   [{ app:"Mess Manager", state:Object.assign({}, validBackup.state, { history:{} }) }, "invalid history"],
