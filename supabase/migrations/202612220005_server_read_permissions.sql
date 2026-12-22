@@ -46,12 +46,17 @@ begin
     limit 1;
 
     if new_item is null then
-      if not public.mess_has_permission(delete_permission) then
-        result_rows := result_rows || jsonb_build_array(old_item);
+      if public.mess_has_permission(delete_permission) then
+        null;
+      else
+        raise exception 'এই তালিকা থেকে তথ্য মুছার অনুমতি নেই';
       end if;
-    elsif new_item is distinct from old_item
-      and public.mess_has_permission(edit_permission) then
-      result_rows := result_rows || jsonb_build_array(new_item);
+    elsif new_item is distinct from old_item then
+      if public.mess_has_permission(edit_permission) then
+        result_rows := result_rows || jsonb_build_array(new_item);
+      else
+        raise exception 'এই তালিকার তথ্য সম্পাদনার অনুমতি নেই';
+      end if;
     else
       result_rows := result_rows || jsonb_build_array(old_item);
     end if;
@@ -63,8 +68,12 @@ begin
     if not exists (
       select 1 from jsonb_array_elements(old_rows) e(value)
       where e.value -> 'id' = new_item -> 'id'
-    ) and public.mess_has_permission(add_permission) then
-      result_rows := result_rows || jsonb_build_array(new_item);
+    ) then
+      if public.mess_has_permission(add_permission) then
+        result_rows := result_rows || jsonb_build_array(new_item);
+      else
+        raise exception 'এই তালিকায় নতুন তথ্য যোগ করার অনুমতি নেই';
+      end if;
     end if;
   end loop;
 
@@ -191,6 +200,9 @@ begin
       if p_data ? 'members' then
         new_data := jsonb_set(new_data,'{members}',p_data -> 'members',true);
       end if;
+    elsif (public.mess_has_permission('members_view') or public.mess_has_permission('dashboard_view') or can_backup)
+      and p_data ? 'members' and p_data -> 'members' is distinct from old_data -> 'members' then
+      raise exception 'সদস্যের তথ্য পরিবর্তনের অনুমতি নেই';
     end if;
 
     if public.mess_has_permission('meals_add') or public.mess_has_permission('meals_edit')
@@ -198,6 +210,9 @@ begin
       new_data := jsonb_set(new_data,'{meals}',
         public.mess_merge_permitted_array(old_data -> 'meals',coalesce(p_data -> 'meals','[]'::jsonb),
           'meals_add','meals_edit','meals_delete'),true);
+    elsif (public.mess_has_permission('meals_view') or public.mess_has_permission('dashboard_view') or can_backup)
+      and p_data ? 'meals' and p_data -> 'meals' is distinct from old_data -> 'meals' then
+      raise exception 'মিলের তথ্য পরিবর্তনের অনুমতি নেই';
     end if;
 
     if public.mess_has_permission('deposits_add') or public.mess_has_permission('deposits_edit')
@@ -205,6 +220,9 @@ begin
       new_data := jsonb_set(new_data,'{deposits}',
         public.mess_merge_permitted_array(old_data -> 'deposits',coalesce(p_data -> 'deposits','[]'::jsonb),
           'deposits_add','deposits_edit','deposits_delete'),true);
+    elsif (public.mess_has_permission('deposits_view') or public.mess_has_permission('dashboard_view') or can_backup)
+      and p_data ? 'deposits' and p_data -> 'deposits' is distinct from old_data -> 'deposits' then
+      raise exception 'জমার তথ্য পরিবর্তনের অনুমতি নেই';
     end if;
 
     if public.mess_has_permission('expenses_add') or public.mess_has_permission('expenses_edit')
@@ -212,6 +230,9 @@ begin
       new_data := jsonb_set(new_data,'{expenses}',
         public.mess_merge_permitted_array(old_data -> 'expenses',coalesce(p_data -> 'expenses','[]'::jsonb),
           'expenses_add','expenses_edit','expenses_delete'),true);
+    elsif (public.mess_has_permission('expenses_view') or public.mess_has_permission('dashboard_view') or can_backup)
+      and p_data ? 'expenses' and p_data -> 'expenses' is distinct from old_data -> 'expenses' then
+      raise exception 'খরচের তথ্য পরিবর্তনের অনুমতি নেই';
     end if;
 
     if can_manage_settings and jsonb_typeof(p_data -> 'settings') = 'object' then
@@ -224,6 +245,9 @@ begin
           ),true);
       end if;
     elsif can_export and jsonb_typeof(p_data -> 'settings') = 'object' then
+      if (p_data -> 'settings' - 'lastBackupAt') is distinct from (old_data -> 'settings' - 'lastBackupAt') then
+        raise exception 'সেটিংস পরিবর্তনের অনুমতি নেই';
+      end if;
       new_data := jsonb_set(new_data,'{settings}',
         (old_data -> 'settings') || jsonb_build_object(
           'lastBackupAt',coalesce(p_data -> 'settings' -> 'lastBackupAt','null'::jsonb)
@@ -233,6 +257,10 @@ begin
     if can_manage_settings then
       if p_data ? 'month' then new_data := jsonb_set(new_data,'{month}',p_data -> 'month',true); end if;
       if p_data ? 'preparerName' then new_data := jsonb_set(new_data,'{preparerName}',p_data -> 'preparerName',true); end if;
+    elsif (public.mess_has_permission('dashboard_view') and
+      ((p_data -> 'month') is distinct from (old_data -> 'month')
+       or (p_data -> 'preparerName') is distinct from (old_data -> 'preparerName'))) then
+      raise exception 'মেসের সেটিংস পরিবর্তনের অনুমতি নেই';
     end if;
 
     if public.mess_has_permission('members_manage')
@@ -247,6 +275,9 @@ begin
 
     if can_manage_settings and p_data ? 'history' then
       new_data := jsonb_set(new_data,'{history}',p_data -> 'history',true);
+    elsif public.mess_has_permission('reports_view') and p_data ? 'history'
+      and p_data -> 'history' is distinct from old_data -> 'history' then
+      raise exception 'কার্যক্রমের ইতিহাস পরিবর্তনের অনুমতি নেই';
     end if;
   end if;
 
