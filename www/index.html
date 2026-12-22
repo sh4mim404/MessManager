@@ -620,12 +620,12 @@
           [["মোট জমা", taka(data.totalDeposit)], ["মোট খরচ", taka(data.totalExpense)], ["হাতে আছে", taka(data.cashInHand)]]
             .map(function (x) { return '<div class="cell"><div class="l">' + x[0] + '</div><div class="v">' + x[1] + "</div></div>"; }).join("") +
           "</div></section>";
-        html += '<section class="stack-sm"><h2 class="sec">দ্রুত কাজ</h2><div class="grid2">' +
-          '<button class="btn" type="button" onclick="goTab(\'meals\')">🍛 আজকের মিল</button>' +
-          '<button class="btn" type="button" onclick="goTab(\'expense\')">🛒 খরচ যোগ</button>' +
-          '<button class="btn-ghost" type="button" onclick="goTab(\'deposit\')">💰 জমা যোগ</button>' +
-          '<button class="btn-ghost" type="button" onclick="goTab(\'history\')">🕘 ইতিহাস দেখুন</button>' +
-          '</div></section>';
+        var quickActions=[];
+        if(cloudCanViewTab("meals"))quickActions.push('<button class="btn" type="button" onclick="goTab(\'meals\')">🍛 আজকের মিল</button>');
+        if(cloudCanViewTab("expense"))quickActions.push('<button class="btn" type="button" onclick="goTab(\'expense\')">🛒 খরচ যোগ</button>');
+        if(cloudCanViewTab("deposit"))quickActions.push('<button class="btn-ghost" type="button" onclick="goTab(\'deposit\')">💰 জমা যোগ</button>');
+        if(cloudCanViewTab("history"))quickActions.push('<button class="btn-ghost" type="button" onclick="goTab(\'history\')">🕘 ইতিহাস দেখুন</button>');
+        if(quickActions.length)html += '<section class="stack-sm"><h2 class="sec">দ্রুত কাজ</h2><div class="grid2">' + quickActions.join("") + '</div></section>';
         html += '<h2 class="sec">সদস্যদের ব্যালেন্স</h2><ul class="plain stack-sm">';
         var canOpenMemberProfiles=cloudCanViewTab("members");
         data.members.forEach(function (m) {
