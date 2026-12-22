@@ -43,6 +43,17 @@ assert(serverReadSql.includes("revoke select, insert, update, delete on public.m
 assert(serverReadSql.includes("mess_state_events"), "Safe revision-only realtime event table is missing");
 assert(serverReadSql.includes("mess_merge_permitted_array"), "Hidden array rows must be preserved by permission-aware merge");
 assert(serverReadSql.includes("mess_filter_permitted_history"), "History must be filtered by domain read permissions");
+assert(serverReadSql.includes("mess_get_dashboard_summary"), "Dashboard-only users must receive aggregate summary data, not raw ledger arrays");
+assert(serverReadSql.includes("'dashboard', case when can_dashboard then public.mess_get_dashboard_summary() else null end"), "Filtered state must attach a dashboard summary only when granted");
+assert(serverReadSql.includes("'meals','[]'::jsonb") && serverReadSql.includes("'expenses','[]'::jsonb"), "Dashboard summary must not include raw transaction arrays");
+const pushRpcStart = serverReadSql.indexOf("create or replace function public.mess_push_permitted_state(");
+const pushRpcEnd = serverReadSql.indexOf("-- Remove direct row access.", pushRpcStart);
+const pushRpcSql = serverReadSql.slice(pushRpcStart, pushRpcEnd);
+assert(!pushRpcSql.includes("can_backup"), "Write RPC must not reference an undeclared backup variable");
+assert(!pushRpcSql.includes("or public.mess_has_permission('dashboard_view') or can_export"), "Dashboard-only permission must not cause redacted domain arrays to be treated as edits");
+assert(html.includes("dashboardSummary=d.dashboard"), "Client must retain the aggregate dashboard separately from editable state arrays");
+assert(html.includes("S.tab===\"home\"&&S.dashboardSummary"), "Home screen must render the server aggregate for dashboard-only users");
+assert(html.includes("canOpenMemberProfiles=cloudCanViewTab(\"members\")"), "Dashboard-only users must not receive clickable member profile links");
 assert(serverReadSql.includes("before_value := before_value - 'deposits' - 'meals' - 'linkedExpenses'"), "Member history must not expose linked finance records without their permissions");
 assert(serverReadSql.includes("এই তালিকায় নতুন তথ্য যোগ করার অনুমতি নেই"), "Unauthorized array additions must be rejected");
 assert(html.includes("cloudRequirePermission"), "Client permission guards are missing");
