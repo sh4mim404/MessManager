@@ -141,6 +141,26 @@
       body[data-cloud-role="user"] #app button:not(.cloud-action),body[data-cloud-role="user"] #app input:not([type="hidden"]),body[data-cloud-role="user"] #app select,body[data-cloud-role="user"] #app textarea,body[data-cloud-role="user"] #app .filebtn{pointer-events:none;opacity:.55}body[data-cloud-role="user"] #app button:not(.cloud-action){filter:grayscale(.5)}
       body[data-cloud-gate="auth"] header,body[data-cloud-gate="auth"] nav.tabs,body[data-cloud-gate="auth"] footer{display:none!important}body[data-cloud-gate="auth"] main{padding-top:2rem}body[data-cloud-gate="auth"] #app{min-height:75vh;display:flex;align-items:center}
       .cloud-users{display:flex;flex-direction:column;gap:.6rem}.cloud-user{display:flex;align-items:center;gap:.5rem;justify-content:space-between;padding:.55rem 0;border-bottom:1px solid var(--border)}.cloud-user .meta{min-width:0;flex:1}.cloud-user select{max-width:7rem}
+      /* Login screen redesign */
+      body[data-cloud-gate="auth"] main{max-width:30rem;padding:1.25rem 1.1rem 3rem;align-items:center}
+      body[data-cloud-gate="auth"] #app{width:100%;min-height:78vh;justify-content:center}
+      .login-shell{width:100%;position:relative;overflow:hidden;padding:1.5rem;border:1px solid rgba(8,126,104,.14);border-radius:1.6rem;background:linear-gradient(160deg,#fff 0%,#f3fbf7 100%);box-shadow:0 22px 60px rgba(5,75,53,.12)}
+      .login-shell:before{content:"";position:absolute;width:13rem;height:13rem;border-radius:50%;right:-6rem;top:-7rem;background:rgba(8,126,104,.08)}
+      .login-brand{position:relative;display:flex;align-items:center;gap:1rem;margin:.2rem 0 1.2rem}
+      .login-logo{width:5rem;height:5rem;object-fit:contain;padding:.45rem;border-radius:1.25rem;background:#e5f5ed;box-shadow:0 8px 22px rgba(7,94,80,.12)}
+      .login-brand-copy{min-width:0}.login-brand-copy h2{font-size:1.45rem;line-height:1.2;margin:.15rem 0;font-weight:700;color:#075e50}
+      .login-brand-copy p{font-size:.88rem;color:#61746c;margin:0}.login-eyebrow{font-size:.75rem;font-weight:700;color:#0b9876;letter-spacing:.04em}
+      .login-divider{height:1px;background:linear-gradient(90deg,transparent,#cfe4d8,transparent);margin:1.1rem 0}
+      .login-title{font-size:1.35rem;margin:0 0 .15rem}.login-subtitle{margin:0 0 1.1rem;line-height:1.6}
+      .login-input{margin-bottom:.8rem;min-height:3.1rem;padding:.7rem .9rem}
+      .login-actions{display:grid;grid-template-columns:1fr 1fr;gap:.7rem;margin-top:.5rem}
+      .login-actions button{min-height:3rem;border-radius:.9rem}
+      .login-reset{display:block;margin:.65rem auto 0;border:0;background:none;color:#087e68;font-weight:600;padding:.45rem}
+      .login-footnote{text-align:center;color:#82968b;font-size:.75rem;margin:1.25rem 0 0}
+      .login-shell .f{font-size:.9rem;color:#314b40}
+      .login-shell .btn{box-shadow:0 6px 15px rgba(8,126,104,.18)}
+      @media(max-width:360px){.login-shell{padding:1.1rem}.login-logo{width:4.2rem;height:4.2rem}.login-brand-copy h2{font-size:1.25rem}}
+      @media(prefers-color-scheme:dark){.login-shell{background:linear-gradient(160deg,#172b23,#102019);border-color:#294237}.login-brand-copy h2{color:#a7f3d0}.login-brand-copy p,.login-shell .f{color:#a4b8ad}.login-divider{background:linear-gradient(90deg,transparent,#345346,transparent)}.login-logo{background:#203c30}.login-eyebrow,.login-reset{color:#6ee7b7}.login-footnote{color:#82998e}}
       @media print {
         nav.tabs, .monthbtn, .notice-bar, #toast-slot, .card button, .filebtn { display:none !important; }
         body { background:#fff !important; color:#000 !important; }
@@ -958,7 +978,7 @@
       function cloudPanelHtml(){
         var cfg=window.MessCloud&&window.MessCloud.getConfig();
         if(!cfg)return '<section class="card stack-sm"><h2 class="sec">☁️ Admin / User ও Online Sync</h2><p class="small dim">অনলাইন সিস্টেম চালু করতে Supabase Project URL ও Publishable Key দিন। এগুলো Supabase Dashboard → Project Settings → API থেকে পাবেন।</p><label class="f">Project URL</label><input id="cloud-url" class="input" type="url" placeholder="https://your-project.supabase.co"><label class="f">Publishable / anon key</label><input id="cloud-key" class="input" type="password" autocomplete="off" placeholder="sb_publishable_..."><button class="btn cloud-action" onclick="cloudConfigure()">অনলাইন সংযোগ সেটআপ</button></section>';
-        if(!S.cloudSession)return '<section class="card stack-sm"><h2 class="sec">মেস ম্যানেজার</h2><h2 class="sec">Login / Sign Up</h2><p class="small dim">অ্যাপ ব্যবহার করতে আপনার অ্যাকাউন্টে প্রবেশ করুন।</p><label class="f">ইমেইল</label><input id="cloud-email" class="input" type="email" autocomplete="username" placeholder="name@example.com"><label class="f">পাসওয়ার্ড</label><input id="cloud-password" class="input" type="password" autocomplete="current-password" placeholder="কমপক্ষে ৬ অক্ষর"><div class="grid2"><button class="btn cloud-action" onclick="cloudLogin()">Login</button><button class="btn-ghost cloud-action" onclick="cloudSignup()">Sign Up</button></div><button class="btn-ghost cloud-action" onclick="cloudResetPassword()">পাসওয়ার্ড রিসেট</button></section>';
+        if(!S.cloudSession)return '<section class="login-shell"><div class="login-brand"><img class="login-logo" src="./icons/mess-logo.svg" alt="মেস ম্যানেজার লোগো"><div class="login-brand-copy"><span class="login-eyebrow">সহজ, স্বচ্ছ ও গোছানো হিসাব</span><h2>মেস ম্যানেজার</h2><p>আপনার মেসের হিসাব, এক জায়গায়</p></div></div><div class="login-divider"></div><h2 class="login-title">স্বাগতম</h2><p class="small dim login-subtitle">চালিয়ে যেতে আপনার অ্যাকাউন্টে প্রবেশ করুন অথবা নতুন অ্যাকাউন্ট তৈরি করুন।</p><label class="f" for="cloud-email">ইমেইল ঠিকানা</label><input id="cloud-email" class="input login-input" type="email" autocomplete="username" placeholder="name@example.com"><label class="f" for="cloud-password">পাসওয়ার্ড</label><input id="cloud-password" class="input login-input" type="password" autocomplete="current-password" placeholder="কমপক্ষে ৬ অক্ষর"><div class="login-actions"><button class="btn cloud-action" onclick="cloudLogin()">লগইন করুন</button><button class="btn-ghost cloud-action" onclick="cloudSignup()">নতুন অ্যাকাউন্ট</button></div><button class="login-reset cloud-action" onclick="cloudResetPassword()">পাসওয়ার্ড ভুলে গেছেন?</button><p class="login-footnote">নিরাপদ অনলাইন সিঙ্ক · Admin ও User অ্যাকাউন্ট</p></section>';
         var p=S.cloudProfile;
         if(!p)return '<section class="card stack-sm"><h2 class="sec">☁️ Online Account</h2><p class="err">অ্যাকাউন্টের অনুমতি যাচাই করা যাচ্ছে না।</p><button class="btn cloud-action" onclick="cloudLogout()">Logout</button></section>';
         if(p.status!=="active")return '<section class="card stack-sm"><h2 class="sec">☁️ অ্যাকাউন্ট অনুমোদনের অপেক্ষায়</h2><p>'+esc(p.email)+'</p><p class="small dim">Admin আপনার অ্যাকাউন্ট Active করলে একই ইমেইল দিয়ে আবার Login করুন।</p><button class="btn cloud-action" onclick="cloudLogout()">Logout</button></section>';
@@ -979,8 +999,40 @@
         return '<section class="card stack-sm"><h2 class="sec">প্রোফাইল সম্পূর্ণ হয়েছে</h2><p>'+esc(p.name)+' · '+esc(p.phone)+'</p><p class="small dim">অ্যাকাউন্ট লোড হচ্ছে…</p></section>';
       }
       async function cloudSaveProfile(){
-        try{var name=document.getElementById("profile-name").value.trim(),phone=document.getElementById("profile-phone").value.trim();if(name.length<2)throw new Error("সদস্যের পূর্ণ নাম লিখুন");if(!/^[0-9+() -]{8,20}$/.test(phone))throw new Error("সঠিক মোবাইল নম্বর লিখুন");S.cloudProfile=await window.MessCloud.updateProfile(S.cloudProfile.user_id,{name:name,phone:phone});render();showToast("সদস্যের প্রোফাইল সংরক্ষিত হয়েছে");if(S.cloudProfile.status==="active")await cloudAfterLogin();}
-        catch(e){showToast(e.message||"প্রোফাইল সংরক্ষণ হয়নি");}
+        var button=document.querySelector("#app .cloud-action");
+        try{
+          var name=document.getElementById("profile-name").value.trim();
+          var phone=document.getElementById("profile-phone").value.trim();
+          if(name.length<2)throw new Error("সদস্যের পূর্ণ নাম লিখুন");
+          if(!/^[0-9+() -]{8,20}$/.test(phone))throw new Error("সঠিক মোবাইল নম্বর লিখুন");
+          if(button){button.disabled=true;button.textContent="সংরক্ষণ হচ্ছে…";}
+          var userId=S.cloudProfile&&S.cloudProfile.user_id;
+          if(!userId)throw new Error("অ্যাকাউন্টের পরিচয় পাওয়া যায়নি। আবার Login করুন।");
+          await window.MessCloud.updateProfile(userId,{name:name,phone:phone});
+          // Read the saved row again so the gate uses the database's actual role/status.
+          S.cloudSession=await window.MessCloud.getSession();
+          S.cloudProfile=await window.MessCloud.getMyProfile();
+          render();
+          if(S.cloudProfile&&S.cloudProfile.status==="active"){
+            showToast("প্রোফাইল সংরক্ষিত হয়েছে — অ্যাপ চালু হচ্ছে");
+            try{await cloudAfterLogin();}
+            catch(syncError){
+              console.error("Profile saved; initial sync failed",syncError);
+              S.cloudSession=await window.MessCloud.getSession();
+              S.cloudProfile=await window.MessCloud.getMyProfile();
+              render();
+              showToast("প্রোফাইল সংরক্ষিত। অনলাইন হিসাব লোড হয়নি—ইন্টারনেট পরীক্ষা করে সেটিংস থেকে আবার Sync করুন।");
+            }
+          }else{
+            render();
+            showToast("প্রোফাইল সংরক্ষিত। Admin অনুমোদন দিলে অ্যাপ ব্যবহার করতে পারবেন।");
+          }
+        }catch(e){
+          console.error("Profile save failed",e);
+          showToast(e.message||"প্রোফাইল সংরক্ষণ হয়নি");
+          var current=document.querySelector("#app .cloud-action");
+          if(current){current.disabled=false;current.textContent="প্রোফাইল সংরক্ষণ";}
+        }
       }
       function cloudConfigure(){
         try{window.MessCloud.configure(document.getElementById("cloud-url").value,document.getElementById("cloud-key").value);render();showToast("Supabase সংযোগ সেটআপ হয়েছে");}
