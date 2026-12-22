@@ -263,7 +263,7 @@
 
     <script src="./native-share.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-    <script src="./cloud-sync.js"></script>
+    <script src="./cloud-sync.js?v=20261222-2"></script>
   <script>
       "use strict";
       var CATEGORIES = ["বাজার", "বুয়ার বেতন", "বাসা ভাড়া", "গ্যাস বিল", "বিদ্যুৎ বিল", "পানি বিল", "অন্যান্য"];
@@ -1205,8 +1205,25 @@
         catch(e){showToast(e.message||"সংযোগ সেটআপ হয়নি");}
       }
       async function cloudLogin(){
-        try{var email=document.getElementById("cloud-email").value,password=document.getElementById("cloud-password").value;await window.MessCloud.signIn(email,password);await cloudAfterLogin();showToast("Login সফল");}
-        catch(e){showToast(e.message||"Login করা যায়নি");}
+        var button=document.querySelector("#app .cloud-action");
+        try{
+          var email=document.getElementById("cloud-email").value,password=document.getElementById("cloud-password").value;
+          if(button){button.disabled=true;button.textContent="Login হচ্ছে…";}
+          await window.MessCloud.signIn(email,password);
+          await cloudAfterLogin();
+          showToast("Login সফল");
+        }catch(e){
+          console.error("Cloud login failed",e);
+          try{
+            S.cloudSession=await window.MessCloud.getSession();
+            S.cloudProfile=S.cloudSession?await window.MessCloud.getMyProfile():null;
+          }catch(profileError){console.warn("Could not restore session after login error",profileError);}
+          render();
+          showToast(e.message||"Login করা যায়নি");
+        }finally{
+          var current=document.querySelector("#app .cloud-action");
+          if(current){current.disabled=false;current.textContent="Login";}
+        }
       }
       async function cloudSignup(){
         try{var email=document.getElementById("cloud-email").value,password=document.getElementById("cloud-password").value;if(password.length<6)throw new Error("Password কমপক্ষে ৬ অক্ষরের হতে হবে");var d=await window.MessCloud.signUp(email,password);if(d.session){await cloudAfterLogin();showToast("অ্যাকাউন্ট তৈরি হয়েছে; Admin অনুমোদন প্রয়োজন");}else showToast("অ্যাকাউন্ট তৈরি হয়েছে। ইমেইল Confirm করে Login করুন।");render();}
