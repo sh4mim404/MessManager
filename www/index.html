@@ -1602,11 +1602,13 @@ function historyHtml() {
       if (S.settings.lastBackupAt && (Date.now()-new Date(S.settings.lastBackupAt).getTime()) > S.settings.backupReminderDays*86400000) showToast("🔔 ব্যাকআপ নেওয়ার সময় হয়েছে — সেটিংসে গিয়ে ব্যাকআপ নিন");
     </script>
 
+    <script>
       window.addEventListener("online",async function(){
         if(!S.cloudReady||!S.cloudProfile||S.cloudProfile.role!=="admin"||S.cloudProfile.status!=="active"||!window.MessCloud)return;
         try{var result=await window.MessCloud.flushPendingState();if(result.synced){lastCloudSnapshot=JSON.stringify(cloudPayload());var el=document.getElementById("cloud-sync-status");if(el)el.textContent="☁️ অফলাইন পরিবর্তন Sync হয়েছে";showToast("ইন্টারনেট ফিরেছে—অপেক্ষমাণ পরিবর্তন Sync হয়েছে ✓");}}
         catch(e){console.warn("Offline queue retry failed",e);var el=document.getElementById("cloud-sync-status");if(el)el.textContent=e.code==="SYNC_CONFLICT"?"⚠️ Sync Conflict—Admin review দরকার":"⚠️ Sync অপেক্ষমাণ";}
       });
+    </script>
   <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js").catch(()=>{}));}</script>
   </body>
 </html>
