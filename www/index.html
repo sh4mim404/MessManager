@@ -1497,10 +1497,10 @@ function historyHtml() {
               ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r);
               ctx.closePath();
             }
-            ctx.fillStyle = "#fffbeb"; ctx.fillRect(0, 0, W, H);
+            ctx.fillStyle = "#f4f8f6"; ctx.fillRect(0, 0, W, H);
             ctx.fillStyle = "#ffffff"; roundRect(48, 48, W - 96, H - 96, 48); ctx.fill();
-            ctx.strokeStyle = "#e7e0c8"; ctx.lineWidth = 3; roundRect(48, 48, W - 96, H - 96, 48); ctx.stroke();
-            ctx.fillStyle = "#14532d"; roundRect(48, 48, W - 96, 430, 48); ctx.fill();
+            ctx.strokeStyle = "#dce9e2"; ctx.lineWidth = 3; roundRect(48, 48, W - 96, H - 96, 48); ctx.stroke();
+            ctx.fillStyle = "#075e50"; roundRect(48, 48, W - 96, 430, 48); ctx.fill();
             ctx.fillRect(48, 410, W - 96, 68);
             ctx.textAlign = "center"; ctx.fillStyle = "#ffffff";
             ctx.font = font(52, 700); ctx.fillText("🍛 মেস ম্যানেজার", W / 2, 140);
@@ -1538,9 +1538,9 @@ function historyHtml() {
             rows.forEach(function (row) {
               ctx.textAlign = "left"; ctx.fillStyle = "#64748b"; ctx.font = font(46, 500);
               ctx.fillText(row[0], 120, y);
-              ctx.textAlign = "right"; ctx.fillStyle = "#1a2e1d"; ctx.font = font(46, 700);
+              ctx.textAlign = "right"; ctx.fillStyle = "#142b23"; ctx.font = font(46, 700);
               ctx.fillText(row[1], W - 120, y);
-              ctx.strokeStyle = "#e7e0c8"; ctx.lineWidth = 2;
+              ctx.strokeStyle = "#dce9e2"; ctx.lineWidth = 2;
               ctx.beginPath(); ctx.moveTo(120, y + 34); ctx.lineTo(W - 120, y + 34); ctx.stroke();
               y += 104;
             });
@@ -1550,15 +1550,15 @@ function historyHtml() {
             ctx.textAlign = "center";
             ctx.fillStyle = "#64748b"; ctx.font = font(44, 600);
             ctx.fillText(negative ? "দিতে হবে" : m.balance > 0 ? "ফেরত পাবেন" : "হিসাব মিলেছে", W / 2, y + 78);
-            ctx.fillStyle = negative ? "#dc2626" : "#15803d"; ctx.font = font(84, 700);
+            ctx.fillStyle = negative ? "#d94b61" : "#0e956c"; ctx.font = font(84, 700);
             ctx.fillText(taka(Math.abs(m.balance)), W / 2, y + 168);
             if (S.preparerName) {
-              ctx.fillStyle = "#14532d"; ctx.font = font(44, 700);
+              ctx.fillStyle = "#075e50"; ctx.font = font(44, 700);
               ctx.fillText("হিসাব প্রস্তুতকারী: " + S.preparerName, W / 2, H - 265);
             }
             ctx.fillStyle = "#94a3b8"; ctx.font = font(36, 400);
             ctx.fillText("ব্যালেন্স = জমা − মিল খরচ − ভাড়া-বিলের সমান ভাগ", W / 2, H - 195);
-            ctx.fillStyle = "#14532d"; ctx.font = font(42, 700);
+            ctx.fillStyle = "#075e50"; ctx.font = font(42, 700);
             ctx.fillText(CREDIT, W / 2, H - 115);
             canvas.toBlob(function (b) {
               if (b) resolve(b); else reject(new Error("ছবি বানানো যায়নি"));
