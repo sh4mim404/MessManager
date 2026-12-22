@@ -81,7 +81,8 @@
 - [x] Per-user permission table, default-deny lookup function এবং last-active-admin protection-এর additive SQL migration তৈরি হয়েছে।
 - [ ] `202612220003_mess_user_permissions.sql` production Supabase-এ প্রয়োগ ও SQL verification বাকি; অনুমতি ছাড়া production database পরিবর্তন করা হয়নি।
 - [x] Cloud module-এ allowlisted permission keys, নিজের/অনুমোদিত Admin-এর permission read এবং Admin-only upsert API যোগ হয়েছে; `src` ও `www` bundle একই রাখা হয়েছে।
-- [ ] Permission UI ও granular data-write enforcement বাকি; migration প্রয়োগ না হওয়া পর্যন্ত permission API ব্যবহার করলে table-not-found error আসবে। বর্তমান একক `mess_state` JSON document-এ record-level authorization নিরাপদে প্রয়োগ করা যায় না।
+- [x] Admin-এর User তালিকায় per-user permission editor UI যোগ হয়েছে; ২১টি allowlisted permission flag দেখা/সংরক্ষণ করা যায়। Migration না থাকলে UI স্পষ্ট error দেখায়।
+- [ ] Granular data-write enforcement বাকি; বর্তমান একক `mess_state` JSON document-এ record-level authorization নিরাপদে প্রয়োগ করা যায় না।
 - [ ] Multi-Mess tenant migration, record-level relational sync, backup/restore QA ও Android release QA বাকি।
 
 **নিরাপত্তা সীমা:** permission migration প্রয়োগ এবং relational record model সম্পন্ন না হওয়া পর্যন্ত existing Admin-only `mess_state` write policy অপরিবর্তিত থাকবে। UI-তে permission toggle দেখালেই সেটিকে security enforcement বলা যাবে না।
