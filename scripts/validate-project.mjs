@@ -64,7 +64,7 @@ for (const file of ["src/cloud-sync.js", "src/native-share.js", "www/service-wor
 }
 console.log("✓ JavaScript source syntax checks");
 
-const backupValidatorMatch = html.match(/function validateBackupPayload\\(payload\\) \\{[\\s\\S]*?\\n      \\}/);
+const backupValidatorMatch = html.match(/function validateBackupPayload\(payload\) \{[\s\S]*?\n      \}/);
 assert(backupValidatorMatch, "Backup restore must use the shared payload validator");
 const validateBackupPayload = vm.runInNewContext(backupValidatorMatch[0] + "; validateBackupPayload", { Number, Array, Object, Error });
 const validBackup = { app:"Mess Manager", version:1, state:{
