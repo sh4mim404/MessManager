@@ -7,7 +7,9 @@
     "sync": "cap sync android",
     "open:android": "cap open android",
     "build:android": "npm run build:plugins && npm run sync && cd android && ./gradlew assembleDebug",
-    "build:plugins": "cp src/cloud-sync.js www/cloud-sync.js && esbuild src/native-share.js --bundle --format=iife --platform=browser --target=es2020 --outfile=www/native-share.js"
+    "build:plugins": "cp src/cloud-sync.js www/cloud-sync.js && esbuild src/native-share.js --bundle --format=iife --platform=browser --target=es2020 --outfile=www/native-share.js",
+    "check": "node scripts/validate-project.mjs",
+    "test": "npm run check"
   },
   "dependencies": {
     "@capacitor/android": "^7.4.3",
