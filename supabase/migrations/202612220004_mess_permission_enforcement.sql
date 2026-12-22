@@ -30,7 +30,9 @@ begin
   -- IDs must be present and unique so changes cannot be disguised as add/delete pairs.
   if exists (
     select 1 from jsonb_array_elements(new_rows) e(value)
-    where not (e.value ? 'id') or e.value -> 'id' = 'null'::jsonb
+    where jsonb_typeof(e.value) is distinct from 'object'
+       or not (e.value ? 'id')
+       or jsonb_typeof(e.value -> 'id') not in ('number','string')
   ) then
     return false;
   end if;
