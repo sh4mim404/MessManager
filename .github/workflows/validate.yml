@@ -24,6 +24,28 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+      - name: Report development-tool advisories
+        shell: bash
+        run: |
+          set +e
+          npm audit --json > npm-audit-report.json
+          audit_status=$?
+          set -e
+          node - <<'NODE'
+          const fs = require('fs');
+          const report = JSON.parse(fs.readFileSync('npm-audit-report.json', 'utf8'));
+          const counts = report.metadata?.vulnerabilities || {};
+          console.log('Full dependency audit:', JSON.stringify(counts));
+          const advisories = report.vulnerabilities || {};
+          for (const [name, item] of Object.entries(advisories)) {
+            console.log(`::warning title=Dependency advisory::${name}: ${item.severity}; direct=${item.isDirect}; fixAvailable=${JSON.stringify(item.fixAvailable)}`);
+          }
+          NODE
+          if [ "$audit_status" -ne 0 ]; then
+            echo "::notice::Development/build-tool advisories are reported above. Do not force major upgrades without compatibility tests."
+          fi
       - name: Build browser plugins
         run: npm run build:plugins
       - name: Run project checks
