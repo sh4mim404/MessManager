@@ -464,7 +464,7 @@
         var d = payload && payload.state;
         var plainObject = function(value) { return !!value && typeof value === "object" && !Array.isArray(value); };
         var validNumber = function(value) { return value !== null && value !== "" && Number.isFinite(Number(value)); };
-        var validDate = function(value) { if (typeof value !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false; var parsed = new Date(value + "T00:00:00Z"); return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value; };
+        var validDate = function(value) { if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false; var parsed = new Date(value + "T00:00:00Z"); return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value; };
         if (!plainObject(payload) || payload.app !== "Mess Manager" || !plainObject(d) ||
             !Array.isArray(d.members) || !Array.isArray(d.deposits) ||
             !Array.isArray(d.expenses) || !Array.isArray(d.meals))
