@@ -76,27 +76,34 @@
 
 ## বর্তমান বাস্তবায়ন অবস্থা (২০২৬-১২-২২)
 
-- [x] Node.js-ভিত্তিক zero-cost static validation script যোগ করা হয়েছে: `npm test`।
-- [x] GitHub Actions validation workflow যোগ করা হয়েছে; ২০২৬-১২-২২ তারিখে সর্বশেষ run সফল (install, plugin build ও project checks)।
-- [x] Per-user permission table, default-deny lookup function এবং last-active-admin protection-এর additive SQL migration তৈরি হয়েছে।
-- [x] `202612220003_mess_user_permissions.sql`-এ per-user permission table, default-deny lookup ও last-active-admin safeguard তৈরি।
-- [x] `202612220004_mess_permission_enforcement.sql`-এ `mess_state` UPDATE-এর server-side permission trigger, array-level add/edit/delete checks, active-user RLS policy ও restore authorization তৈরি; এটি additive migration, বিদ্যমান row rewrite করে না।
-- [ ] নতুন `202612220004_mess_permission_enforcement.sql` production Supabase-এ প্রয়োগ ও SQL verification বাকি; অনুমতি ছাড়া production database পরিবর্তন করা হয়নি।
-- [x] Cloud module-এ allowlisted permission keys, নিজের/অনুমোদিত Admin-এর permission read এবং Admin-only upsert API যোগ হয়েছে; `src` ও `www` bundle একই রাখা হয়েছে।
-- [x] Admin-এর User তালিকায় per-user permission editor UI যোগ হয়েছে; ২১টি allowlisted permission flag দেখা/সংরক্ষণ করা যায়। Migration না থাকলে UI স্পষ্ট error দেখায়।
-- [x] User-এর permission অনুযায়ী navigation/action guard যোগ; সক্রিয় User-এর অনুমোদিত write online sync হয়ে database trigger-এ যাচাই হবে।
-- [ ] Read permission এখনো database-এ পৃথকভাবে enforce করা যায় না: সক্রিয় সদস্যরা shared `mess_state` JSON পড়তে পারে। এটি ঠিক করতে relational table/RLS migration প্রয়োজন।
-- [ ] JSON-এর ভেতরের legacy history এখনো tamper-proof immutable audit log নয়; আলাদা audit_events table প্রয়োজন।
-- [ ] `user_management` ও `approval_manage` এখনো Admin-only; এগুলো User-কে delegate করতে হলে `mess_profiles`-এর RLS/API policy আলাদাভাবে সম্প্রসারণ ও পরীক্ষা করতে হবে।
-- [ ] দুইটি পৃথক account দিয়ে positive/negative permission matrix এবং concurrent/offline QA বাকি।
-- [ ] Multi-Mess tenant migration, record-level relational sync, backup/restore QA ও Android release QA বাকি।
+### সম্পন্ন ও Live
+- [x] বাংলা UI, responsive web app এবং Android APK build workflow।
+- [x] Supabase email/password authentication, profile ও profile-image upload flow।
+- [x] Admin/User profile, user management এবং per-user ২১টি permission key-এর UI/API।
+- [x] `202612220001` থেকে `202612220004` পর্যন্ত migration-গুলো ব্যবহারকারী production Supabase-এ প্রয়োগ করেছেন বলে নিশ্চিত করেছেন; permission trigger verification-ও সফল হয়েছে।
+- [x] `mess_state`-এ write permission-এর database trigger/RLS enforcement যোগ হয়েছে।
+- [x] Service Worker কেবল app shell/static assets cache করে; Supabase/third-party/dynamic response cache করে না।
+- [x] জমার তথ্য সম্পাদনা এবং Admin-এর history clear action যোগ হয়েছে; PR #8 merge ও Live deployment সফল।
+- [x] GitHub Pages deployment এবং Android APK build (২০২৬-১২-২২-এর সর্বশেষ release commit) সফল।
 
-**নিরাপত্তা সীমা:** নতুন `202612220004_mess_permission_enforcement.sql` production-এ প্রয়োগ না হওয়া পর্যন্ত আগের Admin-only `mess_state` write policy-ই কার্যকর থাকবে। Migration প্রয়োগের পর write permission database trigger-এ enforce হবে; তবে shared JSON model-এর কারণে read permission এখনো আলাদা করা যাবে না। UI-তে tab লুকানোকে database read security হিসেবে গণ্য করা যাবে না।
+### আংশিক বাস্তবায়িত — আরও QA দরকার
+- [~] Offline sync-এ IndexedDB-তে প্রতি user-এর জন্য একটি pending state snapshot রাখা হয়; stable operation queue নয়। Server revision বদলে গেলে auto-merge না করে pending snapshot block হয় এবং Admin review দরকার হয়।
+- [~] Backup JSON export ও restore আছে; restore-এর আগে local safety snapshot রাখা হয়। তবে checksum, schema migration, dry-run preview এবং automated rollback verification এখনো সম্পূর্ণ নয়।
+- [~] Activity history-তে app-level event রাখা হয়; এটি immutable/tamper-proof audit_events table নয়।
+- [~] Write permission database-এ enforce হয়; কিন্তু shared `mess_state` JSON-এর কারণে active member-দের read access এখনো আলাদা domain অনুযায়ী সীমাবদ্ধ নয়।
+- [~] PR #9-এ dependency audit যোগ হচ্ছে। npm audit-এ high-severity issue build-time/dev dependency-তে পাওয়া গেছে; production dependency audit আলাদা gate, build-tool advisory-ও report করা হবে। Major version force-upgrade করা হয়নি।
 
-## প্রথম কাজের অগ্রগতি
-- [x] Service Worker cache policy: Supabase/third-party/dynamic requests bypass cache; app shell/static assets only.
-- [ ] Verify offline navigation and static asset cache behavior on Android WebView + browser.
-- [ ] Add automated tests for session switching, permission matrix, offline queue and restore validation.
+### বাকি কাজ
+- [ ] দুইটি পৃথক account দিয়ে permission positive/negative matrix, account switching এবং unauthorized action-এর live QA।
+- [ ] Offline airplane-mode test: local save, reconnect, retry, conflict review এবং duplicate prevention।
+- [ ] Backup/restore malformed file, wrong app/version, wrong mess identity, restore safety snapshot এবং large file test।
+- [ ] Multi-Mess tenant model: `messes`, `mess_memberships`, mess-scoped records ও read/write RLS; এখনো বাস্তবায়িত নয়।
+- [ ] `mess_state` থেকে relational tables-এ ধাপে ধাপে migration এবং record-level concurrency/conflict resolution।
+- [ ] Immutable audit_events table এবং per-domain read isolation।
+- [ ] Android WebView smoke test, app update/cache behavior এবং APK install/backup-save QA।
+- [ ] Automated integration/RLS/offline/restore tests ও release checklist।
+
+**Production safety:** ব্যবহারকারীর নিশ্চিতকরণ ছাড়া Supabase-এ নতুন migration প্রয়োগ করা হবে না। Existing data বা production account-এ destructive পরিবর্তন করা হবে না। Shared JSON read model-কে per-user data isolation হিসেবে দাবি করা যাবে না।
 
 ## ঝুঁকি ও সিদ্ধান্ত
 - Full offline sync এবং multi-mess একসঙ্গে চালু করলে conflict ও tenant isolation জটিল হয়; তাই প্রথমে local queue + stable IDs, পরে tenant-aware relational sync।
