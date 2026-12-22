@@ -1,0 +1,147 @@
+const CONFIG_KEY = "mess-manager-cloud-config-v1";
+let client = null, authListener = null, revision = 0, channel = null;
+const DEFAULT_CONFIG={url:"https://matldhmoytjsoyydgiqn.supabase.co",anonKey:"sb_publishable_W7ZYhDYVs6IJgY61jPfDqw_Vgq4y2W8"};
+function getConfig(){try{return JSON.parse(localStorage.getItem(CONFIG_KEY)||"null")||DEFAULT_CONFIG}catch(_){return DEFAULT_CONFIG}}
+function configure(url,anonKey){
+ const cleanUrl=String(url||"").trim().replace(/\/$/,""),cleanKey=String(anonKey||"").trim();
+ if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(cleanUrl))throw new Error("Supabase Project URL সঠিক নয়");
+ if(cleanKey.length<30)throw new Error("Supabase Publishable/Anon Key সঠিক নয়");
+ localStorage.setItem(CONFIG_KEY,JSON.stringify({url:cleanUrl,anonKey:cleanKey}));
+ if(!window.supabase||typeof window.supabase.createClient!=="function")throw new Error("Supabase লাইব্রেরি লোড হয়নি। ইন্টারনেট সংযোগ পরীক্ষা করে অ্যাপ আবার খুলুন।");
+ client=window.supabase.createClient(cleanUrl,cleanKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false},realtime:{params:{eventsPerSecond:5}}});return true;
+}
+function init(){const c=getConfig();if(!c)return false;configure(c.url,c.anonKey);return true}
+function requireClient(){if(!client&&!init())throw new Error("আগে Supabase সংযোগ সেটআপ করুন");return client}
+async function signUp(email,password){const {data,error}=await requireClient().auth.signUp({email:email.trim(),password});if(error)throw error;return data}
+function clearPersistedAuth(){
+ const cfg=getConfig(),ref=new URL(cfg.url).hostname.split(".")[0],key="sb-"+ref+"-auth-token";
+ try{localStorage.removeItem(key);sessionStorage.removeItem(key)}catch(_){}
+}
+async function signIn(email,password){
+ const cfg=getConfig();
+ const oldClient=requireClient();
+ // Fully dispose the previous local session and client before authenticating another account.
+ if(authListener){try{authListener.unsubscribe()}catch(_){}authListener=null}
+ try{await oldClient.auth.signOut({scope:"local"})}catch(e){console.warn("Previous local session cleanup",e)}
+ clearPersistedAuth();
+ client=null;
+ configure(cfg.url,cfg.anonKey);
+ const freshClient=requireClient();
+ const {data,error}=await freshClient.auth.signInWithPassword({email:String(email||"").trim(),password:String(password||"")});
+ if(error){try{await freshClient.auth.signOut({scope:"local"})}catch(_){}clearPersistedAuth();throw error}
+ if(!data||!data.session||!data.user||data.session.user.id!==data.user.id){
+  try{await freshClient.auth.signOut({scope:"local"})}catch(_){}clearPersistedAuth();
+  throw new Error("নতুন অ্যাকাউন্টের সেশন তৈরি হয়নি। আবার চেষ্টা করুন।");
+ }
+ return data;
+}
+async function signOut(){
+ const c=requireClient();let error=null;
+ try{const result=await c.auth.signOut({scope:"local"});error=result.error||null}
+ finally{
+  clearPersistedAuth();revision=0;
+  if(channel){try{await c.removeChannel(channel)}catch(_){}channel=null}
+ }
+ if(error)throw error;
+}
+async function resetPassword(email){const {error}=await requireClient().auth.resetPasswordForEmail(email.trim());if(error)throw error}
+async function getSession(){const {data,error}=await requireClient().auth.getSession();if(error)throw error;return data.session}
+function onAuthStateChange(cb){if(authListener)authListener.unsubscribe();authListener=requireClient().auth.onAuthStateChange((event,session)=>cb(event,session)).data.subscription;return authListener}
+async function getMyProfile(){const c=requireClient(),{data:{user}}=await c.auth.getUser();if(!user)return null;const {data,error}=await c.from("mess_profiles").select("user_id,email,name,phone,profile_image,role,status,created_at").eq("user_id",user.id).single();if(error)throw error;return data}
+async function pullState(){const {data,error}=await requireClient().from("mess_state").select("data,revision,updated_at").eq("id",1).single();if(error)throw error;revision=Number(data.revision)||0;return data}
+async function pushState(state){const expected=revision;const {data,error}=await requireClient().from("mess_state").update({data:state,revision:expected+1,updated_at:new Date().toISOString()}).eq("id",1).eq("revision",expected).select("revision,updated_at").maybeSingle();if(error)throw error;if(!data){const latest=await pullState();const e=new Error("অন্য Admin ইতোমধ্যে হিসাব পরিবর্তন করেছেন। সর্বশেষ তথ্য রিলোড করা হয়েছে।");e.code="SYNC_CONFLICT";e.latest=latest;throw e}revision=Number(data.revision);return data}
+const PENDING_SYNC_PREFIX = "mess-manager-pending-sync-v1:";
+function pendingKey(userId){return PENDING_SYNC_PREFIX+String(userId||"")}
+const PENDING_DB_NAME="mess-manager-offline-v1",PENDING_DB_VERSION=1,PENDING_STORE="pending";
+let pendingDbPromise=null;
+function openPendingDb(){
+ if(!("indexedDB" in window))return Promise.reject(new Error("IndexedDB unavailable"));
+ if(pendingDbPromise)return pendingDbPromise;
+ pendingDbPromise=new Promise((resolve,reject)=>{
+  const request=indexedDB.open(PENDING_DB_NAME,PENDING_DB_VERSION);
+  request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains(PENDING_STORE))db.createObjectStore(PENDING_STORE,{keyPath:"key"})};
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error||new Error("IndexedDB open failed"));
+  request.onblocked=()=>reject(new Error("IndexedDB upgrade blocked"));
+ }).catch(error=>{pendingDbPromise=null;throw error});
+ return pendingDbPromise;
+}
+async function writePending(key,item){
+ let stored=false;
+ try{const db=await openPendingDb();await new Promise((resolve,reject)=>{const tx=db.transaction(PENDING_STORE,"readwrite");tx.objectStore(PENDING_STORE).put({key,item});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("IndexedDB write aborted"))});stored=true}catch(error){console.warn("IndexedDB pending write fallback",error)}
+ try{localStorage.setItem(key,JSON.stringify(item));stored=true}catch(error){if(!stored)throw error}
+ if(!stored)throw new Error("অফলাইন ডেটা সংরক্ষণ করা যায়নি");
+}
+async function readPending(key){
+ try{const db=await openPendingDb();const item=await new Promise((resolve,reject)=>{const tx=db.transaction(PENDING_STORE,"readonly"),request=tx.objectStore(PENDING_STORE).get(key);request.onsuccess=()=>resolve(request.result?request.result.item:null);request.onerror=()=>reject(request.error)});if(item)return item}catch(error){console.warn("IndexedDB pending read fallback",error)}
+ const raw=localStorage.getItem(key);if(!raw)return null;
+ const item=JSON.parse(raw);
+ try{await writePending(key,item)}catch(error){console.warn("Pending data migration deferred",error)}
+ return item;
+}
+async function removePending(key){
+ let idbRemoved=false;
+ try{const db=await openPendingDb();await new Promise((resolve,reject)=>{const tx=db.transaction(PENDING_STORE,"readwrite");tx.objectStore(PENDING_STORE).delete(key);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("IndexedDB delete aborted"))});idbRemoved=true}catch(error){console.warn("IndexedDB pending delete fallback",error)}
+ try{localStorage.removeItem(key)}catch(error){if(!idbRemoved)throw error}
+}
+async function getCurrentUserId(){const {data,error}=await requireClient().auth.getUser();if(error)throw error;return data.user?data.user.id:null}
+async function enqueuePendingState(state,blocked){
+ const userId=await getCurrentUserId();if(!userId)throw new Error("অফলাইন পরিবর্তন সংরক্ষণের জন্য আগে লগইন করুন");
+ const key=pendingKey(userId),item={userId,createdAt:new Date().toISOString(),state,blocked:!!blocked,baseRevision:revision};
+ await writePending(key,item);
+ return {pending:true,createdAt:item.createdAt};
+}
+async function getPendingSyncInfo(){
+ const userId=await getCurrentUserId();if(!userId)return {pending:false,count:0};
+ try{const item=await readPending(pendingKey(userId));return item?{pending:true,count:1,createdAt:item.createdAt}:{pending:false,count:0}}
+ catch(_){return {pending:true,count:1,corrupt:true}}
+}
+async function flushPendingState(){
+ const userId=await getCurrentUserId();if(!userId)return {synced:false,reason:"no-session"};
+ const key=pendingKey(userId);let item;
+ try{item=await readPending(key)}catch(_){throw new Error("অপেক্ষমাণ অফলাইন ডেটা পড়া যাচ্ছে না; ব্যাকআপ নিয়ে সহায়তা নিন")}
+ if(!item)return {synced:false,pending:false};
+ if(item.userId!==userId)throw new Error("অন্য অ্যাকাউন্টের অপেক্ষমাণ ডেটা সিঙ্ক করা যাবে না");
+ if(item.blocked)return {synced:false,pending:true,blocked:true};
+ if(Number(item.baseRevision)!==revision){item.blocked=true;await writePending(key,item);const conflict=new Error("অফলাইন থাকার সময় সার্ভারের হিসাব বদলেছে। আপনার পরিবর্তন রাখা হয়েছে; Admin review দরকার।");conflict.code="SYNC_CONFLICT";throw conflict;}
+ if(!item.state||!Array.isArray(item.state.members)||!Array.isArray(item.state.meals))throw new Error("অপেক্ষমাণ ডেটার কাঠামো সঠিক নয়");
+ const result=await pushState(item.state);
+ // Remove only if no newer snapshot replaced this one while the request was running.
+ const latest=await readPending(key);
+ if(latest&&latest.createdAt===item.createdAt)await removePending(key);
+ return {synced:true,result};
+}
+async function listProfiles(){const {data,error}=await requireClient().from("mess_profiles").select("user_id,email,name,phone,role,status,created_at").order("created_at",{ascending:true});if(error)throw error;return data||[]}
+async function updateProfile(userId,changes){
+ const safe={};
+ if(typeof changes.name==="string")safe.name=changes.name.trim();
+ if(typeof changes.phone==="string")safe.phone=changes.phone.trim();
+ if(typeof changes.profile_image==="string")safe.profile_image=changes.profile_image;
+ if(changes.role==="admin"||changes.role==="user")safe.role=changes.role;
+ if(["active","pending","disabled"].includes(changes.status))safe.status=changes.status;
+ if(!Object.keys(safe).length)throw new Error("কোনো তথ্য দেওয়া হয়নি");
+ const {data,error}=await requireClient().from("mess_profiles").update(safe).eq("user_id",userId).select("user_id,email,name,phone,profile_image,role,status").maybeSingle();
+ if(error)throw error;
+ if(!data)throw new Error("প্রোফাইল আপডেট হয়নি—Admin অনুমতি ও SQL migration পরীক্ষা করুন");
+ return data;
+}
+async function uploadProfileImage(file){
+ if(!file||!/^image\/(jpeg|png|webp)$/.test(file.type))throw new Error("JPG, PNG বা WebP ছবি নির্বাচন করুন");
+ const c=requireClient(),{data:{user},error:userError}=await c.auth.getUser();if(userError)throw userError;if(!user)throw new Error("আবার Login করুন");
+ const image=await new Promise((resolve,reject)=>{
+  const reader=new FileReader();reader.onerror=()=>reject(new Error("ছবি পড়া যায়নি"));reader.onload=()=>{
+   const img=new Image();img.onerror=()=>reject(new Error("ছবিটি খোলা যায়নি"));img.onload=()=>{
+    const scale=Math.min(1,512/Math.max(img.width,img.height)),canvas=document.createElement("canvas");
+    canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));
+    canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);
+    canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("ছবি প্রস্তুত করা যায়নি")),"image/jpeg",.82);
+   };img.src=reader.result;
+  };reader.readAsDataURL(file);
+ });
+ const path=user.id+"/avatar.jpg",bucket=c.storage.from("profile-images");
+ const {error}=await bucket.upload(path,image,{contentType:"image/jpeg",upsert:true,cacheControl:"3600"});if(error)throw error;
+ const {data}=bucket.getPublicUrl(path);
+ return data.publicUrl+"?v="+Date.now();
+}
+function subscribe(cb){const c=requireClient();if(channel)c.removeChannel(channel);channel=c.channel("mess-state-live").on("postgres_changes",{event:"UPDATE",schema:"public",table:"mess_state",filter:"id=eq.1"},p=>{if(p.new&&Number(p.new.revision)>revision){revision=Number(p.new.revision);cb(p.new)}}).subscribe();return channel}
+window.MessCloud={getConfig,configure,init,signUp,signIn,signOut,resetPassword,getSession,onAuthStateChange,getMyProfile,pullState,pushState,listProfiles,updateProfile,uploadProfileImage,enqueuePendingState,getPendingSyncInfo,flushPendingState,subscribe};
