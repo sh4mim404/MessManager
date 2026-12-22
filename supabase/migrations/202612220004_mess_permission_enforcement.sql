@@ -21,7 +21,7 @@ declare
   matching_item jsonb;
   row_id jsonb;
 begin
-  if jsonb_typeof(old_rows) <> 'array' or jsonb_typeof(new_rows) <> 'array' then
+  if jsonb_typeof(old_rows) is distinct from 'array' or jsonb_typeof(new_rows) is distinct from 'array' then
     return false;
   end if;
 
@@ -96,8 +96,22 @@ begin
   end if;
 
   if new.data is distinct from old.data then
-    if jsonb_typeof(new.data) <> 'object' then
+    if jsonb_typeof(new.data) is distinct from 'object' then
       raise exception 'হিসাবের ডেটা সঠিক JSON Object হতে হবে';
+    end if;
+
+    if not (new.data ? 'members') or jsonb_typeof(new.data -> 'members') is distinct from 'array'
+       or not (new.data ? 'meals') or jsonb_typeof(new.data -> 'meals') is distinct from 'array'
+       or not (new.data ? 'deposits') or jsonb_typeof(new.data -> 'deposits') is distinct from 'array'
+       or not (new.data ? 'expenses') or jsonb_typeof(new.data -> 'expenses') is distinct from 'array' then
+      raise exception 'হিসাবের প্রয়োজনীয় তালিকার কাঠামো সঠিক নয়';
+    end if;
+
+    -- A user explicitly granted restore permission may replace the complete
+    -- snapshot; all ordinary writes still require per-domain permissions.
+    if not public.mess_is_admin() and public.mess_has_permission('backup_restore') then
+      new.updated_at := now();
+      return new;
     end if;
 
     for changed_key in
@@ -164,6 +178,8 @@ begin
        and not public.mess_has_permission('settings_manage') then
       raise exception 'ইতিহাস বা ID কাউন্টার আলাদাভাবে পরিবর্তন করা যাবে না';
     end if;
+  else
+    raise exception 'কোনো হিসাব পরিবর্তন পাওয়া যায়নি';
   end if;
 
   new.updated_at := now();
