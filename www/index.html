@@ -487,6 +487,7 @@
         else if (S.tab === "my-profile") html = myProfileHtml();
         $("app").innerHTML = html;
         if (S.profileId != null) prepareStatement();
+        if (S.tab === "settings" && S.cloudSession) refreshCloudDashboard();
       }
       function goTab(tab) { S.tab = tab; S.profileId = null; ui.formError = ""; ui.bulkError = ""; render(); }
       function shiftMonthUI(delta) {
@@ -979,7 +980,7 @@
         var snapshot=JSON.stringify(cloudPayload());if(snapshot===lastCloudSnapshot)return;
         clearTimeout(cloudSyncTimer);
         cloudSyncTimer=setTimeout(async function(){
-          try{await window.MessCloud.pushState(cloudPayload());lastCloudSnapshot=snapshot;var el=document.getElementById("cloud-sync-status");if(el)el.textContent="☁️ অনলাইনে সিঙ্ক হয়েছে";}
+          try{await window.MessCloud.pushState(cloudPayload());lastCloudSnapshot=snapshot;recordCloudSuccess();var el=document.getElementById("cloud-sync-status");if(el)el.textContent="☁️ অনলাইনে সিঙ্ক হয়েছে";}
           catch(e){console.error("Cloud sync failed",e);var el=document.getElementById("cloud-sync-status");if(e.code==="SYNC_CONFLICT"){try{await window.MessCloud.enqueuePendingState(cloudPayload(),true);}catch(queueError){console.error("Conflict snapshot save failed",queueError);}if(el)el.textContent="⚠️ অন্য Admin পরিবর্তন করেছেন—আপনার পরিবর্তন আলাদা করে সংরক্ষিত, review দরকার";}else{try{await window.MessCloud.enqueuePendingState(cloudPayload(),false);if(el)el.textContent="📴 অফলাইন পরিবর্তন ডিভাইসে সংরক্ষিত · Sync অপেক্ষমাণ";}catch(queueError){console.error("Offline queue failed",queueError);if(el)el.textContent="⚠️ সিঙ্ক হয়নি—ব্যাকআপ নিন";}}}
         },900);
       }
@@ -991,12 +992,30 @@
         if(!p)return '<section class="card stack-sm"><h2 class="sec">☁️ Online Account</h2><p class="err">অ্যাকাউন্টের অনুমতি যাচাই করা যাচ্ছে না।</p><button class="btn cloud-action" onclick="cloudLogout()">Logout</button></section>';
         if(p.status!=="active")return '<section class="card stack-sm"><h2 class="sec">☁️ অ্যাকাউন্ট অনুমোদনের অপেক্ষায়</h2><p>'+esc(p.email)+'</p><p class="small dim">Admin আপনার অ্যাকাউন্ট Active করলে একই ইমেইল দিয়ে আবার Login করুন।</p><button class="btn cloud-action" onclick="cloudLogout()">Logout</button></section>';
         var role=p.role==="admin"?"Admin":"User";
-        var html='<section class="card stack-sm"><h2 class="sec">☁️ Online Sync</h2><p><strong>'+esc(p.email)+'</strong> · '+role+'</p><p id="cloud-sync-status" class="small dim">☁️ সংযোগ প্রস্তুত</p><div class="grid2"><button class="btn-ghost cloud-action" onclick="cloudRefresh()">সর্বশেষ হিসাব আনুন</button><button class="btn-ghost cloud-action" onclick="cloudLogout()">Logout</button></div>';
+        var html='<section class="card stack-sm"><h2 class="sec">☁️ Online Sync</h2><p><strong>'+esc(p.email)+'</strong> · '+role+'</p><p id="cloud-sync-status" class="small dim">☁️ সংযোগ প্রস্তুত</p><div class="settings-stat"><span>ইন্টারনেট</span><strong id="cloud-network-state">যাচাই হচ্ছে…</strong></div><div class="settings-stat"><span>অপেক্ষমাণ সিঙ্ক</span><strong id="cloud-pending-state">যাচাই হচ্ছে…</strong></div><div class="settings-stat"><span>সর্বশেষ সফল সিঙ্ক</span><strong id="cloud-last-sync">এখনও জানা নেই</strong></div><div class="grid2"><button class="btn-ghost cloud-action" onclick="cloudRefresh()">সর্বশেষ হিসাব আনুন</button><button class="btn-ghost cloud-action" onclick="cloudLogout()">Logout</button></div>';
         if(p.role==="admin"){
           html+='<p class="small dim">এই ডিভাইসের পুরোনো Local হিসাব প্রথমবার অনলাইনে তুলতে নিচের Import ব্যবহার করুন। এতে বর্তমান Online হিসাব প্রতিস্থাপিত হবে।</p><button class="btn cloud-action" onclick="cloudImportLocal()">এই ডিভাইসের হিসাব Online-এ Import</button><button class="btn-ghost cloud-action" onclick="cloudLoadUsers()">User Account পরিচালনা</button>';
           if(cloudUsersCache.length)html+='<div class="cloud-users">'+cloudUsersCache.map(function(u){return '<div class="cloud-user"><div class="meta"><strong>'+esc(u.name||"নাম দেওয়া হয়নি")+'</strong><div class="small dim">'+esc(u.phone||"মোবাইল দেওয়া হয়নি")+' · '+esc(u.email)+'</div><div class="small dim">'+esc(u.role)+' · '+esc(u.status)+'</div></div><select class="input" aria-label="Role" onchange="cloudSetUser(\''+u.user_id+'\',\'role\',this.value)" '+(u.user_id===p.user_id?'disabled':'')+'><option value="user"'+(u.role==="user"?" selected":"")+'>User</option><option value="admin"'+(u.role==="admin"?" selected":"")+'>Admin</option></select><select class="input" aria-label="Status" onchange="cloudSetUser(\''+u.user_id+'\',\'status\',this.value)" '+(u.user_id===p.user_id?'disabled':'')+'><option value="pending"'+(u.status==="pending"?" selected":"")+'>Pending</option><option value="active"'+(u.status==="active"?" selected":"")+'>Active</option><option value="disabled"'+(u.status==="disabled"?" selected":"")+'>Disabled</option></select></div>';}).join("")+'</div>';
         }else html+='<p class="small dim">User অ্যাকাউন্টে হিসাব দেখা যাবে; পরিবর্তন Admin-এর অনুমতিতে হবে।</p>';
         return html+'</section>';
+      }
+      async function refreshCloudDashboard(){
+        var network=document.getElementById("cloud-network-state"),pendingEl=document.getElementById("cloud-pending-state"),lastEl=document.getElementById("cloud-last-sync");
+        if(network)network.textContent=navigator.onLine?"অনলাইন":"অফলাইন";
+        if(!S.cloudProfile)return;
+        var key="mess-manager-last-successful-sync:"+S.cloudProfile.user_id;
+        try{
+          if(navigator.onLine&&window.MessCloud){
+            var info=await window.MessCloud.getPendingSyncInfo();
+            if(pendingEl)pendingEl.textContent=info.corrupt?"তথ্য পড়া যায়নি":info.pending?(info.blocked?"১টি · Admin review দরকার":"১টি · অপেক্ষমাণ"):"নেই";
+          }else if(pendingEl)pendingEl.textContent="ইন্টারনেট এলে যাচাই হবে";
+        }catch(error){if(pendingEl)pendingEl.textContent="যাচাই করা যায়নি";}
+        var saved=null;try{saved=localStorage.getItem(key)}catch(_){}
+        if(lastEl)lastEl.textContent=saved?new Date(saved).toLocaleString("bn-BD"):"এখনও সফল সিঙ্ক রেকর্ড নেই";
+      }
+      function recordCloudSuccess(){
+        try{if(S.cloudProfile&&S.cloudProfile.user_id)localStorage.setItem("mess-manager-last-successful-sync:"+S.cloudProfile.user_id,new Date().toISOString())}catch(_){}
+        refreshCloudDashboard();
       }
       function cloudGateHtml(){
         if(!S.cloudSession)return cloudPanelHtml();
@@ -1115,7 +1134,7 @@
       }
       function cloudForgetConfig(){if(!confirm("এই ডিভাইসের Supabase সংযোগ তথ্য মুছবেন?"))return;localStorage.removeItem("mess-manager-cloud-config-v1");S.cloudSession=null;S.cloudProfile=null;render();}
       async function cloudRefresh(){try{var remote=await window.MessCloud.pullState();if(remote.data&&Array.isArray(remote.data.members)){applyCloudPayload(remote.data);S.cloudReady=true;}render();showToast("সর্বশেষ অনলাইন হিসাব লোড হয়েছে");}catch(e){showToast(e.message||"সিঙ্ক করা যায়নি");}}
-      async function cloudImportLocal(){if(!confirm("এই ডিভাইসের সব সদস্য, মিল, জমা, খরচ ও ইতিহাস অনলাইন ডেটা দিয়ে প্রতিস্থাপন করবেন? আগে অন্য ডিভাইসের হিসাব থাকলে তা ওভাররাইট হতে পারে।"))return;try{await window.MessCloud.pushState(cloudPayload());S.cloudNeedsImport=false;S.cloudReady=true;lastCloudSnapshot=JSON.stringify(cloudPayload());render();showToast("এই ডিভাইসের হিসাব Online-এ Import হয়েছে ✓");}catch(e){showToast(e.message||"Import হয়নি");}}
+      async function cloudImportLocal(){if(!confirm("এই ডিভাইসের সব সদস্য, মিল, জমা, খরচ ও ইতিহাস অনলাইন ডেটা দিয়ে প্রতিস্থাপন করবেন? আগে অন্য ডিভাইসের হিসাব থাকলে তা ওভাররাইট হতে পারে।"))return;try{await window.MessCloud.pushState(cloudPayload());S.cloudNeedsImport=false;S.cloudReady=true;lastCloudSnapshot=JSON.stringify(cloudPayload());recordCloudSuccess();render();showToast("এই ডিভাইসের হিসাব Online-এ Import হয়েছে ✓");}catch(e){showToast(e.message||"Import হয়নি");}}
       function syncCloudProfilesToMembers(profiles){
         (profiles||[]).filter(function(p){return p.status==="active"&&p.name&&p.phone;}).forEach(function(p){
           var m=S.members.find(function(x){return x.cloudUserId===p.user_id;})||S.members.find(function(x){return !x.cloudUserId&&String(x.phone||"").replace(/[^0-9]/g,"")===String(p.phone).replace(/[^0-9]/g,"");});
@@ -1605,7 +1624,7 @@ function historyHtml() {
     <script>
       window.addEventListener("online",async function(){
         if(!S.cloudReady||!S.cloudProfile||S.cloudProfile.role!=="admin"||S.cloudProfile.status!=="active"||!window.MessCloud)return;
-        try{var result=await window.MessCloud.flushPendingState();if(result.synced){lastCloudSnapshot=JSON.stringify(cloudPayload());var el=document.getElementById("cloud-sync-status");if(el)el.textContent="☁️ অফলাইন পরিবর্তন Sync হয়েছে";showToast("ইন্টারনেট ফিরেছে—অপেক্ষমাণ পরিবর্তন Sync হয়েছে ✓");}}
+        try{var result=await window.MessCloud.flushPendingState();if(result.synced){lastCloudSnapshot=JSON.stringify(cloudPayload());recordCloudSuccess();var el=document.getElementById("cloud-sync-status");if(el)el.textContent="☁️ অফলাইন পরিবর্তন Sync হয়েছে";showToast("ইন্টারনেট ফিরেছে—অপেক্ষমাণ পরিবর্তন Sync হয়েছে ✓");}}
         catch(e){console.warn("Offline queue retry failed",e);var el=document.getElementById("cloud-sync-status");if(el)el.textContent=e.code==="SYNC_CONFLICT"?"⚠️ Sync Conflict—Admin review দরকার":"⚠️ Sync অপেক্ষমাণ";}
       });
     </script>
