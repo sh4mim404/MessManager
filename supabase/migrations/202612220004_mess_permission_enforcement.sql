@@ -20,6 +20,7 @@ declare
   previous_item jsonb;
   matching_item jsonb;
   row_id jsonb;
+  change_found boolean := false;
 begin
   if public.mess_is_admin() then return true; end if;
 
@@ -50,8 +51,10 @@ begin
 
     if matching_item is null then
       if not public.mess_has_permission(add_permission) then return false; end if;
+      change_found := true;
     elsif matching_item is distinct from item then
       if not public.mess_has_permission(edit_permission) then return false; end if;
+      change_found := true;
     end if;
     matching_item := null;
   end loop;
@@ -64,10 +67,12 @@ begin
       where e.value -> 'id' = row_id
     ) then
       if not public.mess_has_permission(delete_permission) then return false; end if;
+      change_found := true;
     end if;
   end loop;
 
-  return true;
+  -- Reordering rows alone is not an authorized add/edit/delete operation.
+  return change_found or old_rows = new_rows;
 end;
 $$;
 
