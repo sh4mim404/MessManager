@@ -88,7 +88,7 @@ returns jsonb
 language plpgsql
 stable
 security definer
-set search_path = public
+set search_path = ''
 as $
 declare
   entry jsonb;
@@ -155,7 +155,7 @@ returns jsonb
 language plpgsql
 stable
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   current_data jsonb;
@@ -228,7 +228,7 @@ create or replace function public.mess_push_permitted_state(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   old_data jsonb;
@@ -404,7 +404,7 @@ create or replace function public.mess_publish_state_revision()
 returns trigger
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 begin
   insert into public.mess_state_events(id,revision,updated_at)
