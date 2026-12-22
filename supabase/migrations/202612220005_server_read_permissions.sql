@@ -156,7 +156,7 @@ language plpgsql
 stable
 security definer
 set search_path = ''
-as $
+as $dash$
 declare
   state_data jsonb;
   month_value text;
@@ -260,7 +260,7 @@ begin
 
   return summary;
 end;
-$;
+$dash$;
 
 revoke all on function public.mess_get_dashboard_summary() from public, anon;
 grant execute on function public.mess_get_dashboard_summary() to authenticated;
