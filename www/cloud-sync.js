@@ -48,8 +48,8 @@ async function resetPassword(email){const {error}=await requireClient().auth.res
 async function getSession(){const {data,error}=await requireClient().auth.getSession();if(error)throw error;return data.session}
 function onAuthStateChange(cb){if(authListener)authListener.unsubscribe();authListener=requireClient().auth.onAuthStateChange((event,session)=>cb(event,session)).data.subscription;return authListener}
 async function getMyProfile(){const c=requireClient(),{data:{user}}=await c.auth.getUser();if(!user)return null;const {data,error}=await c.from("mess_profiles").select("user_id,email,name,phone,profile_image,role,status,created_at").eq("user_id",user.id).single();if(error)throw error;return data}
-async function pullState(){const {data,error}=await requireClient().from("mess_state").select("data,revision,updated_at").eq("id",1).single();if(error)throw error;revision=Number(data.revision)||0;return data}
-async function pushState(state){const expected=revision;const {data,error}=await requireClient().from("mess_state").update({data:state,revision:expected+1,updated_at:new Date().toISOString()}).eq("id",1).eq("revision",expected).select("revision,updated_at").maybeSingle();if(error)throw error;if(!data){const latest=await pullState();const e=new Error("অন্য Admin ইতোমধ্যে হিসাব পরিবর্তন করেছেন। সর্বশেষ তথ্য রিলোড করা হয়েছে।");e.code="SYNC_CONFLICT";e.latest=latest;throw e}revision=Number(data.revision);return data}
+async function pullState(){const {data,error}=await requireClient().rpc("mess_get_permitted_state");if(error)throw error;if(!data||!data.data)throw new Error("অনুমতি অনুযায়ী হিসাব আনা যায়নি");revision=Number(data.revision)||0;return data}
+async function pushState(state){const expected=revision;const {data,error}=await requireClient().rpc("mess_push_permitted_state",{p_data:state,p_expected_revision:expected});if(error){if(error.code==="40001"){error.code="SYNC_CONFLICT";error.message="অন্য সদস্য ইতোমধ্যে হিসাব পরিবর্তন করেছেন। সর্বশেষ তথ্য Sync করুন";}throw error}if(!data||typeof data.revision==="undefined")throw new Error("সিঙ্কের ফলাফল পাওয়া যায়নি");revision=Number(data.revision)||0;return data}
 const PENDING_SYNC_PREFIX = "mess-manager-pending-sync-v1:";
 function pendingKey(userId){return PENDING_SYNC_PREFIX+String(userId||"")}
 const PENDING_DB_NAME="mess-manager-offline-v1",PENDING_DB_VERSION=1,PENDING_STORE="pending";
@@ -192,5 +192,5 @@ async function uploadProfileImage(file){
  const {data}=bucket.getPublicUrl(path);
  return data.publicUrl+"?v="+Date.now();
 }
-function subscribe(cb){const c=requireClient();if(channel)c.removeChannel(channel);channel=c.channel("mess-state-live").on("postgres_changes",{event:"UPDATE",schema:"public",table:"mess_state",filter:"id=eq.1"},p=>{if(p.new&&Number(p.new.revision)>revision){revision=Number(p.new.revision);cb(p.new)}}).subscribe();return channel}
+function subscribe(cb){const c=requireClient();if(channel)c.removeChannel(channel);channel=c.channel("mess-state-live").on("postgres_changes",{event:"INSERT",schema:"public",table:"mess_state_events"},async p=>{if(p.new&&Number(p.new.revision)>revision){try{const latest=await pullState();cb(latest)}catch(error){console.warn("Filtered realtime refresh failed",error)}}}).subscribe();return channel}
 window.MessCloud={getConfig,configure,init,signUp,signIn,signOut,resetPassword,getSession,onAuthStateChange,getMyProfile,pullState,pushState,listProfiles,getMyPermissions,getUserPermissions,setUserPermissions,updateProfile,uploadProfileImage,enqueuePendingState,getPendingSyncInfo,flushPendingState,subscribe};
