@@ -136,7 +136,9 @@ begin
         when 'members' then
           if exists (
             select 1 from jsonb_array_elements(new.data -> 'members') e(value)
-            where not (e.value ? 'id') or e.value -> 'id' = 'null'::jsonb
+            where jsonb_typeof(e.value) is distinct from 'object'
+              or not (e.value ? 'id')
+              or jsonb_typeof(e.value -> 'id') not in ('number','string')
           ) or
           (select count(*) from jsonb_array_elements(new.data -> 'members')) <>
           (select count(distinct e.value -> 'id') from jsonb_array_elements(new.data -> 'members') e(value)) then
