@@ -213,7 +213,7 @@ console.log("✓ Session restoration loading gate regression invariants");
 assert(app.includes('function depositsHtml(data)'), "Deposit screen renderer is missing");
 assert(app.includes('ui.editingDepositId != null ? S.deposits.find'), "Deposit edit mode must load the selected deposit");
 assert(app.includes('editing ? "✏️ জমার তথ্য বদলান" : "💰 নতুন জমা"'), "Deposit form must clearly distinguish edit and add modes");
-assert(app.includes('onclick="cancelEditDeposit()"'), "Deposit edit mode must provide a cancel action");
+assert(app.includes('data-mm-action="cancelEditDeposit"'), "Deposit edit mode must provide a cancel action");
 assert(app.includes('cloudHasPermission("deposits_edit")&&cloudCanMutateRecord(S.deposits.find(function(x){return x.id===d.depositId;}))') && app.includes("startEditDeposit("), "Deposit edit action must be permission- and ownership-gated");
 assert(app.includes('cloudRequirePermission(ui.editingDepositId!=null ? "deposits_edit" : "deposits_add")'), "Deposit save must enforce add/edit permission separately");
 assert(app.includes('var before = cloneData(dep); Object.assign(dep,payload); logHistory("সম্পাদনা","জমা",before,dep'), "Deposit edits must preserve before/after history");
@@ -224,7 +224,7 @@ assert(app.includes('if (!confirm("') && app.includes("সদস্য, মি�
 assert(app.includes('S.history = (S.history || []).filter(function(x) { return x.action === "__SYNC_TOMBSTONE__"; }); saveState(); render(); showToast("কার্যক্রমের ইতিহাস মুছে ফেলা হয়েছে")'), "History clear must preserve hidden sync tombstones while clearing visible history");
 console.log("✓ Deposit editing and history clearing regression invariants");
 assert(app.includes('function restoreHistoryRecord(historyId)'), "Admin per-record restore handler is missing");
-assert(app.includes('x.action === "মুছুন"') && app.includes('onclick="restoreHistoryRecord('), "Deleted history entries must expose a restore action");
+assert(app.includes('x.action === "মুছুন"') && app.includes('data-mm-action="restoreHistoryRecord"'), "Deleted history entries must expose a restore action");
 assert(app.includes('entry.type==="সদস্য"') && app.includes('snapshot.linkedExpenses'), "Restoring a deleted member must restore linked ledger rows and payer links");
 assert(app.includes('S.cloudProfile.role!=="admin"||S.cloudProfile.status!=="active"'), "Member deletion must be Admin-only in the UI");
 assert(app.includes('S.cloudProfile.role !== "admin" ? "" :') || app.includes('S.cloudProfile.role !== "admin") ? "" :'), "User member list must hide the delete action");
