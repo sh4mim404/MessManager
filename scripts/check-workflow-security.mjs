@@ -54,6 +54,14 @@ if (/\b(contents|packages|actions|checks|pull-requests):\s*write\b/.test(validat
   throw new Error('Validation workflow must remain read-only.');
 }
 const deploy = fs.readFileSync(path.join(workflowDir, 'deploy-pages.yml'), 'utf8');
+if (!deploy.includes('uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0')
+  || !deploy.includes('          path: ./www')
+  || !deploy.includes('          retention-days: 1')) {
+  throw new Error('Pages workflow must upload ./www with the pinned upload-pages-artifact action and short retention.');
+}
+if (deploy.includes('actions/upload-artifact@') || deploy.includes('artifact_name:') || deploy.includes('Archive web app for Pages')) {
+  throw new Error('Pages workflow must not use a generic artifact upload or custom artifact name.');
+}
 if (!/^  deploy:\n    permissions:\n      contents: read\n      pages: write\n      id-token: write/m.test(deploy)) {
   throw new Error('Pages write and OIDC permissions must be limited to the deploy job.');
 }
