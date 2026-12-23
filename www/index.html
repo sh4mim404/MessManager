@@ -192,7 +192,15 @@
       .input{min-height:3rem;border-radius:.9rem;border-color:var(--border);background:var(--surface);transition:border-color .15s ease,box-shadow .15s ease}
       .input:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 12%,transparent)}
       label.f{font-weight:600;letter-spacing:-.01em}
-      header{gap:.55rem;padding:1rem 0 1.1rem}
+      header{gap:.45rem;padding:1rem 0 1.1rem}
+      .header-profile{flex:0 0 2.65rem;width:2.65rem;height:2.65rem;padding:0;border:2px solid var(--border);border-radius:50%;overflow:hidden;background:var(--surface);box-shadow:var(--shadow-sm);display:flex;align-items:center;justify-content:center}
+      .header-profile[hidden]{display:none}
+      .header-profile img{width:100%;height:100%;object-fit:cover}
+      .header-profile .profile-avatar-fallback{width:100%;height:100%;font-size:1rem}
+      .profile-avatar-picker{position:relative;display:inline-flex;cursor:pointer;border-radius:50%;outline-offset:4px}
+      .profile-avatar-picker:after{content:"📷";position:absolute;right:0;bottom:0;width:2rem;height:2rem;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:white;border:3px solid var(--surface);font-size:.9rem}
+      .profile-preview-actions{display:flex;gap:.6rem;justify-content:center;flex-wrap:wrap}
+      .profile-avatar-picker input{display:none}
       header h1{display:flex;align-items:center;justify-content:center;gap:.45rem;font-size:1.28rem;letter-spacing:-.035em}
       header h1 img{width:2.5rem!important;height:2.5rem!important;border-radius:.8rem!important;box-shadow:0 4px 12px rgba(7,94,80,.14)}
       header .month{font-size:.9rem;font-weight:600}
@@ -253,6 +261,7 @@
           <p class="month" id="month-label"></p>
         </div>
         <button class="monthbtn" aria-label="পরের মাস" onclick="shiftMonthUI(1)">›</button>
+        <button id="header-profile" class="header-profile" type="button" aria-label="আমার প্রোফাইল" onclick="goTab('my-profile')" hidden></button>
       </header>
 
       <div id="app"></div>
@@ -277,8 +286,7 @@
         { id: "expense", label: "খরচ", icon: "🛒" },
         { id: "deposit", label: "জমা", icon: "💰" },
         { id: "members", label: "সদস্য", icon: "👥" },
-        { id: "settings", label: "সেটিংস", icon: "⚙️" },
-        { id: "my-profile", label: "প্রোফাইল", icon: "👤" }
+        { id: "settings", label: "সেটিংস", icon: "⚙️" }
       ];
 
       /* সব ডেটা শুধু এই পেজের মেমোরিতে — রিলোডে মুছে যাবে */
@@ -556,6 +564,14 @@
       function render() {
         applyTheme(); document.body.dataset.cloudRole = S.cloudProfile ? (S.cloudProfile.status === "active" ? S.cloudProfile.role : "user") : "local"; document.body.dataset.cloudGate = (!S.cloudSession || !S.cloudProfile || S.cloudProfile.status!=="active" || !S.cloudProfile.name || !S.cloudProfile.phone) ? "auth" : "open"; saveState(); document.title = (S.settings.messName || "মেস ম্যানেজার") + " · হিসাব";
         $("month-label").textContent = monthLabel(S.month); var brand=$("brand-title"); if(brand) brand.textContent=S.settings.messName||"মেস ম্যানেজার";
+        var profileButton=$("header-profile");
+        if(profileButton){
+          if(S.cloudProfile&&S.cloudProfile.status==="active"){
+            var profileInitial=esc((S.cloudProfile.name||S.cloudProfile.email||"U").slice(0,1).toUpperCase());
+            profileButton.innerHTML=S.cloudProfile.profile_image?'<img src="'+esc(S.cloudProfile.profile_image)+'" alt="প্রোফাইল">':'<span class="profile-avatar-fallback">'+profileInitial+'</span>';
+            profileButton.hidden=false;
+          }else{profileButton.hidden=true;profileButton.innerHTML="";}
+        }
         if(cloudSessionRestoring){
           $("tabs").innerHTML="";
           $("app").innerHTML = '<section class="card stack-sm" role="status" aria-live="polite" style="max-width:420px;margin:12vh auto;text-align:center;padding:2rem"><div style="font-size:2rem">☁️</div><h2 class="sec">অ্যাকাউন্ট যাচাই হচ্ছে</h2><p class="small dim">আপনার আগের সেশন পুনরুদ্ধার করা হচ্ছে। একটু অপেক্ষা করুন…</p></section>';
@@ -1261,9 +1277,9 @@
         var role=p.role==="admin"?"Admin":"User";
         var html='<section class="card stack-sm"><h2 class="sec">☁️ Online Sync</h2><p><strong>'+esc(p.email)+'</strong> · '+role+'</p><p id="cloud-sync-status" class="small dim">☁️ সংযোগ প্রস্তুত</p><div class="settings-stat"><span>ইন্টারনেট</span><strong id="cloud-network-state">যাচাই হচ্ছে…</strong></div><div class="settings-stat"><span>অপেক্ষমাণ সিঙ্ক</span><strong id="cloud-pending-state">যাচাই হচ্ছে…</strong></div><div class="settings-stat"><span>সর্বশেষ সফল সিঙ্ক</span><strong id="cloud-last-sync">এখনও জানা নেই</strong></div><div class="grid2"><button class="btn-ghost cloud-action" onclick="cloudRefresh()">সর্বশেষ হিসাব আনুন</button><button class="btn-ghost cloud-action" onclick="cloudLogout()">Logout</button></div>';
         if(p.role==="admin"){
-          html+='<button class="btn-ghost cloud-action" onclick="cloudLoadPendingReview()">অপেক্ষমাণ পরিবর্তন Review</button>'+(pendingReviewData!==null?pendingReviewHtml():'')+'<p class="small dim">এই ডিভাইসের পুরোনো Local হিসাব প্রথমবার অনলাইনে তুলতে নিচের Import ব্যবহার করুন। এতে বর্তমান Online হিসাব প্রতিস্থাপিত হবে।</p><button class="btn cloud-action" onclick="cloudImportLocal()">এই ডিভাইসের হিসাব Online-এ Import</button><button class="btn-ghost cloud-action" onclick="cloudLoadUsers()">User Account পরিচালনা</button>';
+          html+='<p class="small dim">শুধু প্রথমবার এই ডিভাইসের পুরোনো Local হিসাব অনলাইনে তুলতে Import প্রয়োজন। আগে Online-এ তথ্য থাকলে Import করবেন না।</p><button class="btn-ghost cloud-action" onclick="cloudImportLocal()">প্রথমবারের Local হিসাব Import</button><button class="btn-ghost cloud-action" onclick="cloudLoadUsers()">User Account পরিচালনা</button>';
           if(cloudUsersCache.length)html+='<div class="cloud-users">'+cloudUsersCache.map(function(u){return '<div class="cloud-user"><div class="meta"><strong>'+esc(u.name||"নাম দেওয়া হয়নি")+'</strong><div class="small dim">'+esc(u.phone||"মোবাইল দেওয়া হয়নি")+' · '+esc(u.email)+'</div><div class="small dim">'+esc(u.role)+' · '+esc(u.status)+'</div></div><select class="input" aria-label="Role" onchange="cloudSetUser(\''+u.user_id+'\',\'role\',this.value)" '+(u.user_id===p.user_id?'disabled':'')+'><option value="user"'+(u.role==="user"?" selected":"")+'>User</option><option value="admin"'+(u.role==="admin"?" selected":"")+'>Admin</option></select><select class="input" aria-label="Status" onchange="cloudSetUser(\''+u.user_id+'\',\'status\',this.value)" '+(u.user_id===p.user_id?'disabled':'')+'><option value="pending"'+(u.status==="pending"?" selected":"")+'>Pending</option><option value="active"'+(u.status==="active"?" selected":"")+'>Active</option><option value="disabled"'+(u.status==="disabled"?" selected":"")+'>Disabled</option></select><button class="btn-ghost cloud-action" type="button" onclick="cloudOpenPermissions(\''+u.user_id+'\')">অনুমতি</button></div>';}).join("")+'</div>'+cloudPermissionEditorHtml();
-        }else html+='<p class="small dim">User অ্যাকাউন্টে হিসাব দেখা যাবে; পরিবর্তন Admin-এর অনুমতিতে হবে।</p>';
+        }else html+='<p class="small dim">আপনি নিজের যোগ করা তথ্য সম্পাদনা করতে পারবেন। অন্যের তথ্য ও মেসের গুরুত্বপূর্ণ সেটিংস সুরক্ষিত থাকবে।</p>';
         return html+'</section>';
       }
       async function refreshCloudDashboard(){
@@ -1274,8 +1290,8 @@
         try{
           if(navigator.onLine&&window.MessCloud){
             var info=await window.MessCloud.getPendingSyncInfo();
-            if(pendingEl)pendingEl.textContent=info.corrupt?"তথ্য পড়া যায়নি":info.pending?(info.blocked?"১টি · Admin review দরকার":"১টি · অপেক্ষমাণ"):"নেই";
-          }else if(pendingEl)pendingEl.textContent="ইন্টারনেট এলে যাচাই হবে";
+            if(pendingEl)pendingEl.textContent=info.corrupt?"তথ্য পড়া যায়নি":info.pending?"১টি · স্বয়ংক্রিয় Sync অপেক্ষমাণ":"নেই";
+          }else if(pendingEl)pendingEl.textContent="ইন্টারনেট এলে স্বয়ংক্রিয় Sync হবে";
         }catch(error){if(pendingEl)pendingEl.textContent="যাচাই করা যায়নি";}
         var saved=null;try{saved=localStorage.getItem(key)}catch(_){}
         if(lastEl)lastEl.textContent=saved?new Date(saved).toLocaleString("bn-BD"):"এখনও সফল সিঙ্ক রেকর্ড নেই";
@@ -1406,8 +1422,8 @@
               if(queued.synced){
                 remote=await window.MessCloud.pullState();
                 if(remote.data&&Array.isArray(remote.data.members)){applyCloudPayload(remote.data,remote.revision);S.cloudReady=true;showToast("📶 অপেক্ষমাণ অফলাইন পরিবর্তন Sync হয়েছে ✓");}
-              }else{S.cloudReady=false;showToast("অফলাইন পরিবর্তন রাখা হয়েছে—Admin review প্রয়োজন");}
-            }catch(queueError){S.cloudReady=false;console.warn("Pending offline sync needs review",queueError);showToast("অফলাইন পরিবর্তন ডিভাইসে রাখা হয়েছে—Admin review প্রয়োজন");}
+              }else{S.cloudReady=true;showToast("অফলাইন পরিবর্তন নিরাপদে রাখা হয়েছে—ইন্টারনেট এলে স্বয়ংক্রিয় Sync হবে");}
+            }catch(queueError){S.cloudReady=true;console.warn("Pending offline sync deferred for automatic retry",queueError);showToast("অফলাইন পরিবর্তন ডিভাইসে নিরাপদে রাখা হয়েছে—স্বয়ংক্রিয় Sync আবার চেষ্টা করবে");}
           }else if(remote.data&&Array.isArray(remote.data.members)){
             if(userId&&localOwner===userId&&baseline&&cloudSnapshotHash(localSnapshot)!==baseline.hash){
               if(Number(remote.revision)===Number(baseline.revision)){
@@ -1416,10 +1432,10 @@
                   remote=await window.MessCloud.pullState();
                   if(remote.data&&Array.isArray(remote.data.members)){applyCloudPayload(remote.data,remote.revision);S.cloudReady=true;showToast("📶 Refresh-এর আগের পরিবর্তন উদ্ধার করে Sync করা হয়েছে ✓");}
                 }catch(recoveryError){
-                  S.cloudReady=false;
+                  S.cloudReady=true;
                   try{await window.MessCloud.enqueuePendingState(cloudPayload(),true);}catch(queueError){console.error("Refresh recovery snapshot save failed",queueError);}
-                  console.warn("Local changes need conflict review",recoveryError);
-                  showToast("⚠️ স্থানীয় পরিবর্তন রাখা হয়েছে; সার্ভারের Revision বদলেছে—Admin review দরকার");
+                  console.warn("Local changes queued for automatic merge retry",recoveryError);
+                  showToast("⚠️ স্থানীয় পরিবর্তন নিরাপদে রাখা হয়েছে—স্বয়ংক্রিয়ভাবে সমন্বয় করা হবে");
                 }
               }else{
                 var remoteSnapshot=JSON.stringify(cloudPayloadFromRemote(remote.data));
@@ -1427,9 +1443,9 @@
                   applyCloudPayload(remote.data,remote.revision);S.cloudReady=true;
                   showToast("📶 আগের Sync সফল হয়েছিল—সার্ভারের সর্বশেষ হিসাব মিলিয়ে নেওয়া হয়েছে ✓");
                 }else{
-                  S.cloudReady=false;
+                  S.cloudReady=true;
                   try{await window.MessCloud.enqueuePendingState(cloudPayload(),true);}catch(queueError){console.error("Refresh conflict snapshot save failed",queueError);}
-                  showToast("⚠️ Refresh-এর আগে স্থানীয় পরিবর্তন ছিল; সার্ভারেও আলাদা পরিবর্তন হয়েছে—ডেটা ওভাররাইট না করে review-তে রাখা হয়েছে");
+                  showToast("⚠️ Refresh-এর আগের পরিবর্তন নিরাপদে Queue-তে রাখা হয়েছে—স্বয়ংক্রিয়ভাবে Merge চেষ্টা হবে");
                 }
               }
             }else{applyCloudPayload(remote.data,remote.revision);S.cloudReady=true;}
@@ -1439,9 +1455,17 @@
             if(!row.data||!Array.isArray(row.data.members))return;
             if(cloudSyncInFlight>0)return;
             if(JSON.stringify(cloudPayload())!==lastCloudSnapshot){
-              S.cloudReady=false;
-              window.MessCloud.enqueuePendingState(cloudPayload(),true).catch(function(error){console.error("Realtime conflict snapshot save failed",error);});
-              render();showToast("⚠️ অন্য ডিভাইসে পরিবর্তন হয়েছে; আপনার স্থানীয় পরিবর্তন review-এর জন্য রাখা হয়েছে");return;
+              var uid=S.cloudSession&&S.cloudSession.user&&S.cloudSession.user.id,baseRecord=uid&&readCloudBaseline(uid);
+              if(baseRecord&&baseRecord.snapshot){
+                try{
+                  var merged=mergeCloudSnapshots(JSON.parse(baseRecord.snapshot),cloudPayload(),cloudPayloadFromRemote(row.data));
+                  applyCloudPayload(merged,row.revision);S.cloudReady=true;scheduleCloudSync();
+                  showToast("অন্য ডিভাইসের পরিবর্তনের সঙ্গে আপনার পরিবর্তন স্বয়ংক্রিয়ভাবে Merge হচ্ছে");return;
+                }catch(mergeError){console.warn("Realtime auto-merge deferred",mergeError);}
+              }
+              S.cloudReady=true;
+              window.MessCloud.enqueuePendingState(cloudPayload(),true).catch(function(error){console.error("Realtime auto-merge queue failed",error);});
+              render();showToast("অন্য ডিভাইসের পরিবর্তন পাওয়া গেছে—আপনার তথ্য Queue-তে রেখে স্বয়ংক্রিয় Sync চেষ্টা হবে");return;
             }
             applyCloudPayload(row.data,row.revision);render();showToast("☁️ অন্য Admin-এর পরিবর্তন Sync হয়েছে");
           });
@@ -1460,7 +1484,7 @@
         showToast("Logout হয়েছে। এখন অন্য অ্যাকাউন্টে প্রবেশ করুন।");
       }
       function cloudForgetConfig(){if(!confirm("এই ডিভাইসের Supabase সংযোগ তথ্য মুছবেন?"))return;localStorage.removeItem("mess-manager-cloud-config-v1");S.cloudSession=null;S.cloudProfile=null;render();}
-      async function cloudRefresh(){try{await syncLocalChangesNow();var remote=await window.MessCloud.pullState();if(remote.data&&Array.isArray(remote.data.members)){applyCloudPayload(remote.data,remote.revision);S.cloudReady=true;}render();showToast("সর্বশেষ অনলাইন হিসাব লোড হয়েছে");}catch(e){console.warn("Refresh preserved local changes",e);showToast(e.code==="SYNC_CONFLICT"?"⚠️ অন্য ডিভাইসেও পরিবর্তন হয়েছে—আপনার পরিবর্তন review-এর জন্য রাখা হয়েছে":e.message||"সিঙ্ক করা যায়নি");}}
+      async function cloudRefresh(){try{var queued=await window.MessCloud.flushPendingState(cloudPayload());if(queued.synced){var synced=await window.MessCloud.pullState();if(synced.data&&Array.isArray(synced.data.members))applyCloudPayload(synced.data,synced.revision);S.cloudReady=true;render();showToast("অপেক্ষমাণ পরিবর্তন স্বয়ংক্রিয়ভাবে Sync হয়েছে ✓");return;}await syncLocalChangesNow();var remote=await window.MessCloud.pullState();if(remote.data&&Array.isArray(remote.data.members)){applyCloudPayload(remote.data,remote.revision);S.cloudReady=true;}render();showToast("সর্বশেষ অনলাইন হিসাব লোড হয়েছে");}catch(e){console.warn("Refresh preserved local changes",e);S.cloudReady=true;render();showToast("পরিবর্তন ডিভাইসে নিরাপদে আছে—ইন্টারনেট স্থিতিশীল হলে স্বয়ংক্রিয় Sync হবে");}}
       async function cloudImportLocal(){if(!confirm("এই ডিভাইসের সব সদস্য, মিল, জমা, খরচ ও ইতিহাস অনলাইন ডেটা দিয়ে প্রতিস্থাপন করবেন? আগে অন্য ডিভাইসের হিসাব থাকলে তা ওভাররাইট হতে পারে।"))return;try{var imported=JSON.parse(JSON.stringify(cloudPayload()));var importedResult=await window.MessCloud.pushState(imported);S.cloudNeedsImport=false;S.cloudReady=true;lastCloudSnapshot=JSON.stringify(imported);if(S.cloudSession&&S.cloudSession.user)writeCloudBaseline(S.cloudSession.user.id,importedResult.revision,lastCloudSnapshot);recordCloudSuccess();render();showToast("এই ডিভাইসের হিসাব Online-এ Import হয়েছে ✓");}catch(e){showToast(e.message||"Import হয়নি");}}
       function syncCloudProfilesToMembers(profiles){
         // Signup creates an account, never a mess member. Only an explicit,
