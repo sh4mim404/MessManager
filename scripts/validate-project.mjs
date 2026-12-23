@@ -336,9 +336,21 @@ assert(!/caches\.put\(request,\s*response\.clone\(\)\)/.test(sw) || sw.includes(
 console.log("✓ Service worker cache boundaries");
 
 
-assert(pkg.engines?.node === ">=22.0.0", "Capacitor 8 toolchain must run on the declared Node 22+ CI baseline");
-assert(pkg.dependencies["@capacitor/core"] === "8.7.2" && pkg.dependencies["@capacitor/android"] === "8.7.2" && pkg.devDependencies["@capacitor/cli"] === "8.7.2", "Capacitor core, Android runtime and CLI must stay on the same patched 8.7.2 release");
-assert(pkg.dependencies["@capacitor/share"] === "8.0.3" && pkg.dependencies["@capacitor/filesystem"] === "8.1.7", "Native plugins must use Capacitor 8-compatible stable releases");
+assert(pkg.engines?.node === ">=24.0.0", "Capacitor 9 toolchain must declare the Node.js 24+ baseline");
+assert(pkg.dependencies["@capacitor/core"] === "9.2.0" && pkg.dependencies["@capacitor/android"] === "9.2.0" && pkg.devDependencies["@capacitor/cli"] === "9.2.0", "Capacitor core, Android runtime and CLI must stay on the same 9.2.0 release");
+assert(pkg.dependencies["@capacitor/share"] === "9.0.2" && pkg.dependencies["@capacitor/filesystem"] === "9.0.0", "Native plugins must use Capacitor 9-compatible stable releases");
+const lock = JSON.parse(read("package-lock.json"));
+assert(lock.lockfileVersion === 3 && lock.packages?.[""]?.engines?.node === ">=24.0.0", "npm lockfile must be a v3 lockfile matching the Node.js 24+ package engine");
+for (const [name, version] of Object.entries({
+  "@capacitor/core": "9.2.0",
+  "@capacitor/android": "9.2.0",
+  "@capacitor/cli": "9.2.0",
+  "@capacitor/share": "9.0.2",
+  "@capacitor/filesystem": "9.0.0"
+})) {
+  const entry = lock.packages[`node_modules/${name}`];
+  assert(entry?.version === version, `npm lockfile must pin ${name}@${version}`);
+}
 assert(pkg.overrides?.["native-run"] === "2.1.0" && pkg.overrides?.plist === "5.1.2" && pkg.overrides?.tar === "8.0.2", "Transitive build-tool overrides must pin the patched native-run, plist and tar releases");
 
 assert(pkg.scripts && pkg.scripts["build:plugins"], "Missing build:plugins script");
