@@ -1,0 +1,48 @@
+/* Exact class equivalents for former static inline declarations. */
+.mm-style-h5diyu{max-width:420px;margin:12vh auto;text-align:center;padding:2rem}
+.mm-style-1okfqvy{font-size:2rem}
+.mm-style-1b4ki4c{font-size:1.25rem;margin:.5rem 0}
+.mm-style-1dffxzd{margin-bottom:1.25rem}
+.mm-style-1aaa409{opacity:.8;font-weight:500;margin:0}
+.mm-style-1oiclhb{opacity:.8;margin:0}
+.mm-style-5jwv1j{opacity:.9;margin:.25rem 0 0}
+.mm-style-12mlj7z{margin-top:.75rem}
+.mm-style-16x7aca{display:block}
+.mm-style-1ndon24{text-align:right;flex-shrink:0}
+.mm-style-10m9b1r{display:block;font-size:1.125rem}
+.mm-style-1x6m5rc{display:block;font-size:.75rem}
+.mm-style-w26i1e{margin:.5rem 0 0}
+.mm-style-16uma0v{color:var(--text)}
+.mm-style-bwh60m{gap:.5rem}
+.mm-style-1097461{margin:0}
+.mm-style-akjizx{width:100%}
+.mm-style-1web8hx{gap:.75rem}
+.mm-style-84j5kh{justify-content:space-between;padding:.75rem 1rem}
+.mm-style-7t892x{color:var(--red)}
+.mm-style-ow9qc5{background:var(--bg);border:1px solid var(--border)}
+.mm-style-fba6d5{color:var(--red);font-size:1rem;font-weight:600}
+.mm-style-1w1t4d4{font-weight:500;margin:0 0 .5rem}
+.mm-style-eyd8w6{justify-content:space-between;gap:.7rem}
+.mm-style-ei52k6{padding:1.25rem}
+.mm-style-10dqj5n{font-size:1.5rem;margin:0}
+.mm-style-1i8r09i{opacity:.85;margin:0}
+.mm-style-tb5nw3{color:#fff}
+.mm-style-d46xqr{margin-top:1rem;border-radius:1rem;background:rgba(255,255,255,.1);padding:.75rem;text-align:center}
+.mm-style-uwr2lk{opacity:.9;margin:.75rem 0 0}
+.mm-style-ph3q3u{justify-content:center;margin-top:1rem}
+.mm-style-19c1miy{margin:.25rem 0 0}
+.mm-style-1tc0076{justify-content:space-between}
+.mm-style-14761o2{display:block;margin-top:.25rem}
+.mm-style-10cj5h7{padding:.75rem 1rem}
+.mm-style-1v5hl5j{font-weight:500;margin:0}
+
+/* Conditional dynamic presentation, migrated without changing layout values. */
+.mm-member-summary{padding:.75rem}
+.mm-member-inactive{opacity:.6}
+.mm-expense-row{gap:.5rem}
+.mm-expense-row-editing{border:2px solid var(--accent)}
+/* Brand mark previously styled by an inline attribute. */
+.brand-logo{width:2.25rem;height:2.25rem;vertical-align:middle;border-radius:.65rem;margin-right:.25rem}
+
+/* Expense and deposit forms retain their original stack spacing. */
+.mm-form-stack{gap:.75rem}

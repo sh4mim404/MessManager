@@ -1,15 +1,24 @@
-const CACHE = "mess-manager-shell-v16";
+const CACHE = "mess-manager-shell-v17";
 const SUPABASE_SCRIPT = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js";
 const SUPABASE_ORIGIN = "https://cdn.jsdelivr.net";
 const ASSETS = [
   "./",
   "./index.html",
   "./styles.css",
+  "./styles/00-foundation.css",
+  "./styles/10-components.css",
+  "./styles/20-utilities.css",
   "./manifest.webmanifest",
   "./icons/mess-logo.svg",
   "./cloud-sync.js",
   "./native-share.js",
   "./app.js",
+  "./app-modules/00-core.js",
+  "./app-modules/10-ledger.js",
+  "./app-modules/20-cloud.js",
+  "./app-modules/30-settings.js",
+  "./app-modules/40-statements.js",
+  "./app-modules/50-bootstrap.js",
   "./cloud-retry.js",
   "./register-service-worker.js"
 ];
