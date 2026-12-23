@@ -76,13 +76,8 @@ declare
   target_value jsonb;
 begin
   if actor_id is not null then
-    if tg_op='DELETE' and actor_id=old.user_id then
-      actor_role_value:=old.role;
-      actor_name_value:=coalesce(nullif(old.name,''),nullif(old.email,''));
-    else
-      select p.role,coalesce(nullif(p.name,''),nullif(p.email,''))
-        into actor_role_value,actor_name_value from public.mess_profiles p where p.user_id=actor_id;
-    end if;
+    select p.role,coalesce(nullif(p.name,''),nullif(p.email,''))
+      into actor_role_value,actor_name_value from public.mess_profiles p where p.user_id=actor_id;
   end if;
   if tg_op='INSERT' then
     target_value:=jsonb_build_object('user_id',new.user_id,'name',new.name,'email',new.email,'role',new.role,'status',new.status);
