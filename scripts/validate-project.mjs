@@ -237,9 +237,15 @@ const validBackup = { app:"Mess Manager", version:1, state:{
   history:[], settings:{theme:"system"}, nextId:2, preparerName:"করিম"
 }};
 assert(validateBackupPayload(validBackup) === validBackup.state, "Valid backup must be accepted");
+assert(validateBackupPayload(Object.assign({}, validBackup, { version:2 })) === validBackup.state, "Pre-restore safety snapshot version 2 must remain accepted");
 const invalidBackups = [
   [Object.assign({}, validBackup, { app:"Unknown App" }), "wrong app"],
+  [Object.assign({}, validBackup, { version:99 }), "unsupported backup version"],
+  [Object.assign({}, validBackup, { exportedAt:"not-a-date" }), "invalid export timestamp"],
   [{ app:"Mess Manager", state:{} }, "missing required arrays"],
+  [{ app:"Mess Manager", version:1, state:Object.assign({}, validBackup.state, { members:[{id:1,name:"A"},{id:1,name:"B"}] }) }, "duplicate member IDs"],
+  [{ app:"Mess Manager", version:1, state:Object.assign({}, validBackup.state, { deposits:[{id:1,amount:10,date:"2026-12-01"},{id:"1",amount:20,date:"2026-12-02"}] }) }, "duplicate deposit IDs"],
+  [{ app:"Mess Manager", version:1, state:Object.assign({}, validBackup.state, { meals:[{id:1.5,count:2,date:"2026-12-01"}] }) }, "fractional meal ID"],
   [{ app:"Mess Manager", state:Object.assign({}, validBackup.state, { deposits:[{amount:"",date:"2026-12-01"}] }) }, "empty amount"],
   [{ app:"Mess Manager", state:Object.assign({}, validBackup.state, { expenses:[{amount:10,date:""}] }) }, "empty date"],
   [{ app:"Mess Manager", state:Object.assign({}, validBackup.state, { meals:[{count:2,date:"2026-02-31"}] }) }, "impossible calendar date"],
@@ -247,7 +253,8 @@ const invalidBackups = [
   [{ app:"Mess Manager", state:Object.assign({}, validBackup.state, { meals:[{count:"many",date:"2026-12-01"}] }) }, "invalid meal count"],
   [{ app:"Mess Manager", state:Object.assign({}, validBackup.state, { history:{} }) }, "invalid history"],
   [{ app:"Mess Manager", state:Object.assign({}, validBackup.state, { settings:[] }) }, "invalid settings"],
-  [{ app:"Mess Manager", state:Object.assign({}, validBackup.state, { nextId:0 }) }, "invalid next ID"]
+  [{ app:"Mess Manager", state:Object.assign({}, validBackup.state, { nextId:0 }) }, "invalid next ID"],
+  [{ app:"Mess Manager", state:Object.assign({}, validBackup.state, { nextId:1.5 }) }, "fractional next ID"]
 ];
 for (const [payload, label] of invalidBackups) {
   let rejected = false;

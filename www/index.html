@@ -478,6 +478,29 @@
             !Array.isArray(d.members) || !Array.isArray(d.deposits) ||
             !Array.isArray(d.expenses) || !Array.isArray(d.meals))
           throw new Error("ফাইলের কাঠামো সঠিক নয়");
+        // Version 1 is the public backup format; version 2 is used for the
+        // automatic pre-restore safety snapshot. Reject unknown future formats.
+        if (payload.version != null && payload.version !== 1 && payload.version !== 2)
+          throw new Error("এই ব্যাকআপ সংস্করণটি সমর্থিত নয়");
+        if (payload.exportedAt != null &&
+            (typeof payload.exportedAt !== "string" || !Number.isFinite(Date.parse(payload.exportedAt))))
+          throw new Error("ব্যাকআপ তৈরির সময় সঠিক নয়");
+        function validateRecordIds(list, label) {
+          var seen = Object.create(null);
+          list.forEach(function(item) {
+            if (item.id == null) return; // Keep compatibility with legacy records without IDs.
+            var id = Number(item.id);
+            if (!Number.isInteger(id) || id < 1)
+              throw new Error(label + " রেকর্ড নম্বর সঠিক নয়");
+            var key = String(id);
+            if (seen[key]) throw new Error(label + " তালিকায় একই রেকর্ড নম্বর একাধিকবার আছে");
+            seen[key] = true;
+          });
+        }
+        validateRecordIds(d.members, "সদস্য");
+        validateRecordIds(d.deposits, "জমা");
+        validateRecordIds(d.expenses, "খরচ");
+        validateRecordIds(d.meals, "মিল");
         if (d.members.some(function(x) { return !plainObject(x) || !validNumber(x.id) || typeof x.name !== "string"; }) ||
             d.deposits.some(function(x) { return !plainObject(x) || !validNumber(x.amount) || !validDate(x.date); }) ||
             d.expenses.some(function(x) { return !plainObject(x) || !validNumber(x.amount) || !validDate(x.date); }) ||
@@ -487,7 +510,7 @@
           throw new Error("ইতিহাসের তথ্য সঠিক নয়");
         if (d.settings != null && !plainObject(d.settings))
           throw new Error("সেটিংসের তথ্য সঠিক নয়");
-        if (d.nextId != null && (!validNumber(d.nextId) || Number(d.nextId) < 1))
+        if (d.nextId != null && (!validNumber(d.nextId) || !Number.isInteger(Number(d.nextId)) || Number(d.nextId) < 1))
           throw new Error("পরবর্তী রেকর্ড নম্বর সঠিক নয়");
         if (d.preparerName != null && typeof d.preparerName !== "string")
           throw new Error("মিল প্রস্তুতকারীর নাম সঠিক নয়");
