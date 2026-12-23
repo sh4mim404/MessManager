@@ -51,11 +51,12 @@ async function getMyProfile(){const c=requireClient(),{data:{user}}=await c.auth
 async function pullState(){const c=requireClient(),result=await c.rpc("mess_get_permitted_state");if(!result.error){permissionRpcAvailable=true;const data=result.data;if(!data||!data.data)throw new Error("অনুমতি অনুযায়ী হিসাব আনা যায়নি");revision=Number(data.revision)||0;return data}if(result.error.code==="PGRST202"){permissionRpcAvailable=false;const fallback=await c.from("mess_state").select("data,revision,updated_at").eq("id",1).single();if(fallback.error){if(fallback.error.code==="42501")permissionRpcAvailable=null;throw fallback.error}revision=Number(fallback.data.revision)||0;return fallback.data}throw result.error}
 let pushQueue=Promise.resolve();
 async function pushState(state){
- // Capture an immutable snapshot when the caller requests a write. All writes
- // from this client are serialized so two requests cannot race on one revision.
- const snapshot=JSON.parse(JSON.stringify(state));
+ // Capture the client and immutable snapshot when the caller requests a write.
+ // A queued write must never cross an account switch.
+ const requestClient=requireClient(),snapshot=JSON.parse(JSON.stringify(state));
  const run=async function(){
-  const c=requireClient(),expected=revision;
+  if(requestClient!==client)throw new Error("অ্যাকাউন্ট পরিবর্তনের সময় অপেক্ষমাণ Sync বাতিল হয়েছে");
+  const c=requestClient,expected=revision;
   if(permissionRpcAvailable===false){
    const fallback=await c.from("mess_state").update({data:snapshot,revision:expected+1,updated_at:new Date().toISOString()}).eq("id",1).eq("revision",expected).select("revision,updated_at").maybeSingle();
    if(fallback.error){if(fallback.error.code==="42501")permissionRpcAvailable=null;throw fallback.error}
