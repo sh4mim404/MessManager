@@ -703,12 +703,13 @@
       function setMealDate(v) { if (v) { ui.mealDate = v; render(); } }
       function setMeal(memberId, date, count) {
         var row = S.meals.find(function (m) { return m.memberId === memberId && m.date === date; });
+        if(row&&!cloudCanMutateRecord(row)){showToast("শুধু নিজের তৈরি মিলের তথ্য পরিবর্তন বা মুছতে পারবেন");return false;}
         var neededPermission=count<=0?(row?"meals_delete":null):(row?"meals_edit":"meals_add");
         if(neededPermission&&!cloudRequirePermission(neededPermission))return false;
         var before = cloneData(row || null);
         if (count <= 0) { if (row) S.meals = S.meals.filter(function (m) { return m !== row; }); }
-        else if (row) row.count = count;
-        else { row = { id: S.nextId++, memberId: memberId, date: date, count: count }; S.meals.push(row); }
+        else if (row) { row.count = count; row.updatedAt=new Date().toISOString(); }
+        else { row = { id: S.nextId++, memberId: memberId, date: date, count: count, ownerUserId:S.cloudSession&&S.cloudSession.user?S.cloudSession.user.id:null, updatedAt:new Date().toISOString() }; S.meals.push(row); }
         var after = S.meals.find(function (m) { return m.memberId === memberId && m.date === date; }) || null;
         if (JSON.stringify(before) !== JSON.stringify(after)) {
           var who = memberById(memberId);
@@ -864,7 +865,8 @@
         var payload = {
           title: title, amount: amount, date: $("exp-date").value || defaultDate(),
           category: $("exp-cat").value,
-          paidBy: $("exp-paid").value ? Number($("exp-paid").value) : null
+          paidBy: $("exp-paid").value ? Number($("exp-paid").value) : null,
+          updatedAt:new Date().toISOString()
         };
         if (ui.editingExpenseId != null) {
           var e = S.expenses.find(function (x) { return x.id === ui.editingExpenseId; });
@@ -873,6 +875,7 @@
           showToast("খরচ বদলানো হয়েছে ✓");
         } else {
           payload.id = S.nextId++;
+          payload.ownerUserId=S.cloudSession&&S.cloudSession.user?S.cloudSession.user.id:null;
           S.expenses.push(payload);
           logHistory("যোগ","খরচ",null,payload,payload.title);
           showToast("খরচ যোগ হয়েছে ✓");
@@ -881,13 +884,14 @@
         return false;
       }
       function startEditExpense(id) {
+        var row=S.expenses.find(function(x){return x.id===id;});if(!cloudCanMutateRecord(row)){showToast("শুধু নিজের তৈরি খরচ সম্পাদনা করতে পারবেন");return;}
         ui.editingExpenseId = id; ui.formError = "";
         render(); window.scrollTo({ top: 0, behavior: "smooth" });
       }
       function cancelEditExpense() { ui.editingExpenseId = null; ui.formError = ""; render(); }
       function deleteExpense(id) {
         if(!cloudRequirePermission("expenses_delete"))return;
-        var removed = S.expenses.find(function(e){return e.id===id;});
+        var removed = S.expenses.find(function(e){return e.id===id;});if(removed&&!cloudCanMutateRecord(removed)){showToast("শুধু নিজের তৈরি খরচ মুছতে পারবেন");return;}
         if (removed) logHistory("মুছুন","খরচ",removed,null,removed.title);
         S.expenses = S.expenses.filter(function (e) { return e.id !== id; });
         if (ui.editingExpenseId === id) ui.editingExpenseId = null;
@@ -945,25 +949,25 @@
         if (!memberId) { ui.formError = "সদস্য বেছে নিন"; render(); return false; }
         if (!amount || amount <= 0) { ui.formError = "সঠিক টাকার পরিমাণ লিখুন"; render(); return false; }
         ui.formError = "";
-        var payload = { memberId: memberId, amount: amount, date: $("dep-date").value || defaultDate(), note: $("dep-note").value.trim() };
+        var payload = { memberId: memberId, amount: amount, date: $("dep-date").value || defaultDate(), note: $("dep-note").value.trim(), updatedAt:new Date().toISOString() };
         if (ui.editingDepositId != null) {
           var dep = S.deposits.find(function(d){return d.id===ui.editingDepositId;});
           if (dep) { var before = cloneData(dep); Object.assign(dep,payload); logHistory("সম্পাদনা","জমা",before,dep,(memberById(memberId)||{}).name || "জমা"); }
           ui.editingDepositId = null; showToast("জমার তথ্য বদলানো হয়েছে ✓");
         } else {
-          payload.id = S.nextId++; S.deposits.push(payload);
+          payload.id = S.nextId++; payload.ownerUserId=S.cloudSession&&S.cloudSession.user?S.cloudSession.user.id:null; S.deposits.push(payload);
           logHistory("যোগ","জমা",null,payload,(memberById(memberId)||{}).name || "জমা"); showToast("জমা যোগ হয়েছে ✓");
         }
         render(); return false;
       }
       function startEditDeposit(id) {
-        if(!cloudRequirePermission("deposits_edit"))return;
+        if(!cloudRequirePermission("deposits_edit"))return;var row=S.deposits.find(function(x){return x.id===id;});if(!cloudCanMutateRecord(row)){showToast("শুধু নিজের তৈরি জমা সম্পাদনা করতে পারবেন");return;}
         ui.editingDepositId=id; ui.formError=""; render(); window.scrollTo({top:0,behavior:"smooth"});
       }
       function cancelEditDeposit(){ui.editingDepositId=null;ui.formError="";render();}
       function deleteDeposit(id) {
         if(!cloudRequirePermission("deposits_delete"))return;
-        var removed = S.deposits.find(function(d){return d.id===id;});
+        var removed = S.deposits.find(function(d){return d.id===id;});if(removed&&!cloudCanMutateRecord(removed)){showToast("শুধু নিজের তৈরি জমা মুছতে পারবেন");return;}
         if (removed) logHistory("মুছুন","জমা",removed,null,(memberById(removed.memberId)||{}).name || "জমা");
         S.deposits = S.deposits.filter(function (d) { return d.id !== id; });
         showToast("জমা মুছে ফেলা হয়েছে");
@@ -1039,7 +1043,7 @@
         if (!name) { ui.formError = "সদস্যের নাম লিখুন"; render(); return false; }
         ui.formError = "";
         var member = { id: S.nextId++, name: name, phone: $("mem-phone").value.trim(),
-          photo: ui.newMemberPhoto, active: true };
+          photo: ui.newMemberPhoto, active: true, ownerUserId: S.cloudSession&&S.cloudSession.user?S.cloudSession.user.id:null, updatedAt:new Date().toISOString() };
         S.members.push(member);
         logHistory("যোগ","সদস্য",null,member,name);
         ui.newMemberPhoto = null;
@@ -1047,18 +1051,19 @@
         render();
         return false;
       }
-      function startEditMember(id) { ui.editingMemberId = id; render(); }
+      function startEditMember(id) { var m=memberById(id);if(!cloudCanMutateRecord(m)){showToast("শুধু নিজের তৈরি সদস্য সম্পাদনা করতে পারবেন");return;}ui.editingMemberId = id; render(); }
       function cancelEditMember() { ui.editingMemberId = null; render(); }
       function submitEditMember(ev) {
         if(!cloudRequirePermission("members_manage"))return false;
         ev.preventDefault();
-        var m = memberById(ui.editingMemberId);
+        var m = memberById(ui.editingMemberId);if(m&&!cloudCanMutateRecord(m)){showToast("শুধু নিজের তৈরি সদস্য সম্পাদনা করতে পারবেন");return false;}
         var name = $("edit-name").value.trim();
         if (m && name) {
           var before = cloneData(m);
           m.name = name;
           m.phone = $("edit-phone").value.trim();
           m.active = $("edit-active").checked;
+          m.updatedAt=new Date().toISOString();
           logHistory("সম্পাদনা","সদস্য",before,m,m.name);
         }
         ui.editingMemberId = null;
@@ -1069,7 +1074,8 @@
       function askDeleteMember(id) { ui.confirmDeleteId = id; render(); }
       function deleteMember(id) {
         if(!cloudRequirePermission("members_manage")||!cloudRequirePermission("meals_delete")||!cloudRequirePermission("deposits_delete")||!cloudRequirePermission("expenses_edit"))return;
-        var oldMember = memberById(id);
+        var oldMember = memberById(id);if(oldMember&&!cloudCanMutateRecord(oldMember)){showToast("শুধু নিজের তৈরি সদস্য মুছতে পারবেন");return;}
+        if(!S.cloudProfile||S.cloudProfile.role!=="admin"){var linkedOtherData=S.deposits.some(function(d){return d.memberId===id&&!cloudCanMutateRecord(d);})||S.meals.some(function(m){return m.memberId===id&&!cloudCanMutateRecord(m);})||S.expenses.some(function(e){return e.paidBy===id&&!cloudCanMutateRecord(e);});if(linkedOtherData){showToast("এই সদস্যের সঙ্গে অন্য ব্যবহারকারীর তৈরি তথ্য যুক্ত আছে—Admin-এর সাহায্য নিন");return;}}
         if (oldMember) logHistory("মুছুন","সদস্য",{member:oldMember,
           deposits:S.deposits.filter(function(d){return d.memberId===id;}),
           meals:S.meals.filter(function(m){return m.memberId===id;}),
@@ -1090,7 +1096,9 @@
       var pendingReviewData = null;
       var cloudPermissionCache = {};
       var lastCloudSnapshot = null;
+      function cloudCanMutateRecord(record){if(!S.cloudSession)return true;if(!S.cloudProfile||S.cloudProfile.status!=="active")return false;if(S.cloudProfile.role==="admin")return true;return !!record&&!!S.cloudSession.user&&record.ownerUserId===S.cloudSession.user.id;}
       function cloudHasPermission(key){
+        if(S.cloudSession&&S.cloudProfile&&S.cloudProfile.status==="active"&&S.cloudProfile.role!=="admin"&&/^(members_manage|meals_(add|edit|delete)|deposits_(add|edit|delete)|expenses_(add|edit|delete))$/.test(key))return true;
         if(!S.cloudSession)return true;
         if(!S.cloudProfile||S.cloudProfile.status!=="active")return false;
         if(S.cloudProfile.role==="admin")return true;
@@ -1155,9 +1163,32 @@
       function readCloudBaseline(userId){try{var raw=localStorage.getItem(cloudBaselineKey(userId));var item=raw?JSON.parse(raw):null;return item&&typeof item.hash==="string"?item:null;}catch(_){return null;}}
       function writeCloudBaseline(userId,remoteRevision,snapshot){
         if(!userId||!Number.isFinite(Number(remoteRevision))||typeof snapshot!=="string")return;
-        try{localStorage.setItem(cloudBaselineKey(userId),JSON.stringify({revision:Number(remoteRevision),hash:cloudSnapshotHash(snapshot)}));localStorage.setItem(CLOUD_OWNER_KEY,String(userId));}catch(error){console.warn("Cloud baseline persistence failed",error);}
+        try{localStorage.setItem(cloudBaselineKey(userId),JSON.stringify({revision:Number(remoteRevision),hash:cloudSnapshotHash(snapshot),snapshot:snapshot}));localStorage.setItem(CLOUD_OWNER_KEY,String(userId));}catch(error){console.warn("Cloud baseline persistence failed",error);}
       }
       function cloudPayload(){return {month:S.month,members:S.members,deposits:S.deposits,expenses:S.expenses,meals:S.meals,preparerName:S.preparerName,nextId:S.nextId,history:S.history||[],settings:S.settings};}
+      // Three-way merge by stable record ID. Independent edits/additions/deletions
+      // are combined; same-record conflicts use updatedAt, then local wins ties.
+      function mergeCloudSnapshots(base,local,remote){
+        var merged={};
+        ["members","deposits","expenses","meals"].forEach(function(key){
+          var b=Array.isArray(base[key])?base[key]:[],l=Array.isArray(local[key])?local[key]:[],r=Array.isArray(remote[key])?remote[key]:[];
+          var ids=[],seen={};[b,l,r].forEach(function(rows){rows.forEach(function(x){var k=String(x.id);if(!seen[k]){seen[k]=true;ids.push(k);}});});
+          var bm={},lm={},rm={};b.forEach(function(x){bm[String(x.id)]=x;});l.forEach(function(x){lm[String(x.id)]=x;});r.forEach(function(x){rm[String(x.id)]=x;});
+          merged[key]=[];
+          ids.forEach(function(id){
+            var bv=bm[id],lv=lm[id],rv=rm[id],lc=JSON.stringify(lv)===JSON.stringify(bv),rc=JSON.stringify(rv)===JSON.stringify(bv),chosen;
+            if(lc)chosen=rv;else if(rc)chosen=lv;else if(!lv&&!rv)chosen=null;else if(!lv)chosen=rv;else if(!rv)chosen=lv;else{
+              var lt=Date.parse(lv.updatedAt||"")||0,rt=Date.parse(rv.updatedAt||"")||0;
+              chosen=rt>lt?rv:lv;
+            }
+            if(chosen)merged[key].push(chosen);
+          });
+        });
+        ["month","preparerName","settings"].forEach(function(k){merged[k]=JSON.stringify(local[k])===JSON.stringify(base[k])?remote[k]:local[k];});
+        merged.nextId=Math.max(Number(local.nextId)||1,Number(remote.nextId)||1);
+        merged.history=(Array.isArray(remote.history)?remote.history:[]).concat((Array.isArray(local.history)?local.history:[]).filter(function(x){return !(remote.history||[]).some(function(y){return JSON.stringify(x)===JSON.stringify(y);});})).slice(-500);
+        return merged;
+      }
       function cloudPayloadFromRemote(d){
         return {month:d.month||S.month,members:d.members,deposits:d.deposits,expenses:d.expenses,meals:d.meals,preparerName:d.preparerName||"",nextId:Number(d.nextId)||1,history:Array.isArray(d.history)?d.history:[],settings:Object.assign({},S.settings,d.settings||{})};
       }
@@ -1196,7 +1227,7 @@
             if(S.cloudSession&&S.cloudSession.user)writeCloudBaseline(S.cloudSession.user.id,result.revision,snapshot);
             recordCloudSuccess();var el=document.getElementById("cloud-sync-status");if(el)el.textContent="☁️ অনলাইনে সিঙ্ক হয়েছে";
             if(JSON.stringify(cloudPayload())!==lastCloudSnapshot)scheduleCloudSync();
-          }catch(e){console.error("Cloud sync failed",e);var el=document.getElementById("cloud-sync-status");if(e.code==="SYNC_CONFLICT"){try{await window.MessCloud.enqueuePendingState(cloudPayload(),true);}catch(queueError){console.error("Conflict snapshot save failed",queueError);}if(el)el.textContent="⚠️ অন্য Admin পরিবর্তন করেছেন—আপনার পরিবর্তন আলাদা করে সংরক্ষিত, review দরকার";}else{try{await window.MessCloud.enqueuePendingState(cloudPayload(),false);if(el)el.textContent="📴 অফলাইন পরিবর্তন ডিভাইসে সংরক্ষিত · Sync অপেক্ষমাণ";}catch(queueError){console.error("Offline queue failed",queueError);if(el)el.textContent="⚠️ সিঙ্ক হয়নি—ব্যাকআপ নিন";}}}
+          }catch(e){console.error("Cloud sync failed",e);var el=document.getElementById("cloud-sync-status");if(e.code==="SYNC_CONFLICT"){try{var userId=S.cloudSession&&S.cloudSession.user&&S.cloudSession.user.id,baseRecord=userId&&readCloudBaseline(userId),remote=e.latest||await window.MessCloud.pullState();if(baseRecord&&baseRecord.snapshot&&remote&&remote.data){var base=JSON.parse(baseRecord.snapshot),local=JSON.parse(snapshot),server=cloudPayloadFromRemote(remote.data),merged=mergeCloudSnapshots(base,local,server);applyCloudPayload(merged,remote.revision);var retry=await window.MessCloud.pushState(merged);lastCloudSnapshot=JSON.stringify(cloudPayload());writeCloudBaseline(userId,retry.revision,lastCloudSnapshot);recordCloudSuccess();if(el)el.textContent="☁️ পরিবর্তনগুলো স্বয়ংক্রিয়ভাবে Merge ও Sync হয়েছে";}else{await window.MessCloud.enqueuePendingState(cloudPayload(),true);if(el)el.textContent="⚠️ পুরোনো Sync ভিত্তি নেই—পরিবর্তন নিরাপদে অপেক্ষমাণ";}}catch(queueError){console.error("Automatic merge deferred",queueError);try{await window.MessCloud.enqueuePendingState(cloudPayload(),true);}catch(_){ }if(el)el.textContent="⚠️ পরিবর্তন অপেক্ষমাণ—Sync আবার চেষ্টা করুন";}}else{try{await window.MessCloud.enqueuePendingState(cloudPayload(),false);if(el)el.textContent="📴 অফলাইন পরিবর্তন ডিভাইসে সংরক্ষিত · Sync অপেক্ষমাণ";}catch(queueError){console.error("Offline queue failed",queueError);if(el)el.textContent="⚠️ সিঙ্ক হয়নি—ব্যাকআপ নিন";}}}
           finally{cloudSyncInFlight=Math.max(0,cloudSyncInFlight-1);}
         },900);
       }
@@ -1967,8 +1998,8 @@ function historyHtml() {
 
     <script>
       window.addEventListener("online",async function(){
-        if(!S.cloudReady||!S.cloudProfile||S.cloudProfile.role!=="admin"||S.cloudProfile.status!=="active"||!window.MessCloud)return;
-        try{var result=await window.MessCloud.flushPendingState(cloudPayload());if(result.synced){lastCloudSnapshot=JSON.stringify(cloudPayload());recordCloudSuccess();var el=document.getElementById("cloud-sync-status");if(el)el.textContent="☁️ অফলাইন পরিবর্তন Sync হয়েছে";showToast("ইন্টারনেট ফিরেছে—অপেক্ষমাণ পরিবর্তন Sync হয়েছে ✓");}}
+        if(!S.cloudReady||!S.cloudProfile||S.cloudProfile.status!=="active"||!window.MessCloud)return;
+        try{var result=await window.MessCloud.flushPendingState(cloudPayload());if(result.synced){lastCloudSnapshot=JSON.stringify(cloudPayload());if(S.cloudSession&&S.cloudSession.user&&result.result)writeCloudBaseline(S.cloudSession.user.id,result.result.revision,lastCloudSnapshot);recordCloudSuccess();var el=document.getElementById("cloud-sync-status");if(el)el.textContent="☁️ অফলাইন পরিবর্তন Sync হয়েছে";showToast("ইন্টারনেট ফিরেছে—অপেক্ষমাণ পরিবর্তন Sync হয়েছে ✓");}}
         catch(e){console.warn("Offline queue retry failed",e);var el=document.getElementById("cloud-sync-status");if(el)el.textContent=e.code==="SYNC_CONFLICT"?"⚠️ Sync Conflict—Admin review দরকার":"⚠️ Sync অপেক্ষমাণ";}
       });
     </script>
