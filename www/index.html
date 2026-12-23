@@ -422,7 +422,7 @@
 
       /* ---------- সাধারণ অংশ ---------- */
       function avatarHtml(m, cls) {
-        if (m.photo) return '<img class="avatar ' + (cls || "") + '" src="' + m.photo + '" alt="' + esc(m.name) + '-এর ছবি" />';
+        if (m.photo) return '<img class="avatar ' + (cls || "") + '" src="' + esc(m.photo) + '" alt="' + esc(m.name) + '-এর ছবি" />';
         return '<span class="avatar ' + (cls || "") + '" aria-hidden="true">' + esc(m.name.slice(0, 1)) + "</span>";
       }
       function emptyHtml(text) { return '<p class="card empty">' + esc(text) + "</p>"; }
