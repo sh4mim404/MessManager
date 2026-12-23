@@ -145,7 +145,7 @@ assert(permissionEnforcementSql.includes("'deposits_add','deposits_edit','deposi
 assert(permissionEnforcementSql.includes("'expenses_add','expenses_edit','expenses_delete'"), "Expense changes must be split by operation");
 
 // Permission Matrix audit: client and database must honor explicit User grants.
-const permissionMatrixAuditSql = read("supabase/migrations/20261223120000_permission_matrix_enforcement.sql");
+const permissionMatrixAuditSql = read("supabase/migrations/20261223110000_permission_matrix_enforcement.sql");
 const permissionGateStart = html.indexOf("function cloudHasPermission(key){");
 const permissionGateEnd = html.indexOf("function cloudRequirePermission", permissionGateStart);
 const permissionGate = html.slice(permissionGateStart, permissionGateEnd);
