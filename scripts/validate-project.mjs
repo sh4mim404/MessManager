@@ -20,6 +20,16 @@ const serverReadSql = read("supabase/migrations/202612220005_server_read_permiss
 assert(cloudSource === cloudBundle, "src/cloud-sync.js and www/cloud-sync.js differ; run npm run build:plugins.");
 assert(sw.includes('const CACHE = "mess-manager-shell-v7";'), "Cloud sync changes must invalidate the previously cached app shell and cloud bundle");
 console.log("✓ Browser cloud bundle matches source");
+assert(html.includes('id="header-profile"') && html.includes('onclick="goTab(\'my-profile\')"'), "Every authenticated page must expose the profile avatar shortcut");
+assert(!html.includes('{ id: "my-profile", label: "প্রোফাইল"'), "Profile must not occupy a separate bottom navigation tab");
+assert(html.includes('function previewMyProfilePhoto(input)') && html.includes('function uploadMyProfilePhoto()'), "Profile photo must support click-to-preview and upload");
+assert(html.includes('function settingsHtml()') && !html.includes('ডেটা ও স্টোরেজ'), "Settings must not show unnecessary local storage statistics");
+assert(html.includes('স্বয়ংক্রিয় Sync অপেক্ষমাণ') && !html.includes('Admin review দরকার'), "Offline status must not direct users to manual Admin review");
+assert(cloudSource.includes('baseSnapshot:baseline&&typeof baseline.snapshot==="string"?baseline.snapshot:null'), "Offline queue must retain its three-way merge baseline");
+assert(cloudSource.includes('item.baseSnapshot||(baseRecord&&baseRecord.snapshot)'), "Pending sync must automatically merge against its captured baseline");
+assert(html.includes('function retryPendingCloudSync()') && html.includes('window.addEventListener("focus",retryPendingCloudSync)'), "Pending sync must retry automatically on reconnect and focus");
+console.log("✓ Automatic offline sync, simplified settings, and profile avatar UX regression invariants");
+
 
 assert(cloudSource.includes("async function getPendingSyncReview()"), "Missing Admin pending review API");
 assert(cloudSource.includes("async function approvePendingSync()"), "Missing guarded pending approval API");
