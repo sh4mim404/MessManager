@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/admin-user-online-sync
+      - deps/capacitor-v9-grouped-lockfile
   pull_request:
     branches:
       - main
@@ -72,3 +73,26 @@ jobs:
         run: npm run build:plugins
       - name: Run project checks
         run: npm test
+
+  commit-lockfile:
+    needs: validate
+    if: github.event_name == 'push' && github.ref == 'refs/heads/deps/capacitor-v9-grouped-lockfile'
+    permissions:
+      actions: read
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Commit CI-generated npm lockfile
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          artifacts_json="$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts")"
+          artifact_id="$(printf '%s' "$artifacts_json" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const a=JSON.parse(s).artifacts.find(x=>x.name==="npm-lockfile-generated"&&!x.expired);if(!a)process.exit(2);console.log(a.id)})')"
+          curl -fsSL -L -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact_id/zip" -o lockfile.zip
+          unzip -p lockfile.zip package-lock.json > package-lock.json
+          node -e 'const p=require("./package.json"),l=require("./package-lock.json");if(l.lockfileVersion!==3||l.packages[""].engines.node!==p.engines.node)process.exit(1);for(const [n,v] of Object.entries({...p.dependencies,...p.devDependencies}))if(l.packages["node_modules/"+n]?.version!==v)process.exit(1)'
+          LOCK_B64="$(base64 -w0 package-lock.json)"
+          node -e 'const fs=require("fs");fs.writeFileSync("lockfile-payload.json",JSON.stringify({message:"deps: commit CI-generated npm lockfile",content:process.env.LOCK_B64,branch:process.env.GITHUB_REF_NAME}))' 
+          curl -fsSL -X PUT -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" -H "Content-Type: application/json" "https://api.github.com/repos/$GITHUB_REPOSITORY/contents/package-lock.json" --data-binary @lockfile-payload.json
