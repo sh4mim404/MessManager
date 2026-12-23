@@ -38,12 +38,12 @@ const appModuleSources = appModuleFiles.map(read);
 const cssModuleSources = cssModuleFiles.map(read);
 const strictDirective = '      "use strict";\n';
 assert(appModuleSources.every(source => source.startsWith(strictDirective)), "Every classic app script must retain strict mode.");
-assert(!appModuleSources.some(source => /^\\s*(?:import|export|const|let|class)\\s/m.test(source)), "Classic app modules must keep shared global var/function scope without module or lexical top-level declarations.");
+assert(!appModuleSources.some(source => /^\s*(?:import|export|const|let|class)\s/m.test(source)), "Classic app modules must keep shared global var/function scope without module or lexical top-level declarations.");
 const appBundleFromModules = appModuleSources.map((source,index) => index === 0 ? source : source.slice(strictDirective.length)).join("");
 assert(appJs === appBundleFromModules, "Generated app.js must be byte-for-byte equivalent to the ordered classic script modules.");
 const stylesheet = read("www/styles.css");
 assert(stylesheet === cssModuleSources.join(""), "Generated styles.css must be byte-for-byte equivalent to the ordered CSS modules.");
-const scriptSources = [...html.matchAll(/<script\\b[^>]*\\bsrc=["']([^"']+)["'][^>]*>/gi)].map(match => match[1]);
+const scriptSources = [...html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/gi)].map(match => match[1]);
 const expectedScriptSources = ["./native-share.js", "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js", "./cloud-sync.js", ...appModuleAssets, "./cloud-retry.js", "./register-service-worker.js"];
 assert(JSON.stringify(scriptSources) === JSON.stringify(expectedScriptSources), "Classic script load order must preserve native share, Supabase, cloud sync, ordered app modules, retry and service-worker registration.");
 for (const asset of appModuleAssets) {
@@ -63,7 +63,7 @@ for (const asset of ["./cloud-retry.js", "./register-service-worker.js"]) {
   assert(scriptSources.includes(asset) && serviceWorker.includes('"' + asset + '"'), "Required browser script missing from load order or offline cache: " + asset);
 }
 assert(serviceWorker.includes('"./app.js"') && serviceWorker.includes('"./styles.css"'), "Legacy generated bundles must remain available in the offline cache as compatibility fallbacks.");
-const cssLinks = [...html.matchAll(/<link\\b[^>]*>/gi)].map(match => match[0]).filter(tag => /rel=["']stylesheet["']/.test(tag)).map(tag => (tag.match(/href=["']([^"']+)["']/)||[])[1]).filter(Boolean).filter(href => cssModuleAssets.includes(href));
+const cssLinks = [...html.matchAll(/<link\b[^>]*>/gi)].map(match => match[0]).filter(tag => /rel=["']stylesheet["']/.test(tag)).map(tag => (tag.match(/href=["']([^"']+)["']/)||[])[1]).filter(Boolean).filter(href => cssModuleAssets.includes(href));
 assert(JSON.stringify(cssLinks) === JSON.stringify(cssModuleAssets), "CSS modules must load in their original cascade order.");
 const app = html + appJs + read("www/cloud-retry.js") + read("www/register-service-worker.js");
 const inlineHandlerCount = ((html + appJs).match(/\s(?:onclick|onchange|onsubmit)\s*=/gi) || []).length;
