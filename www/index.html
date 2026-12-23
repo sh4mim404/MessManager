@@ -1075,6 +1075,7 @@
       function deleteMember(id) {
         if(!cloudRequirePermission("members_manage")||!cloudRequirePermission("meals_delete")||!cloudRequirePermission("deposits_delete")||!cloudRequirePermission("expenses_edit"))return;
         var oldMember = memberById(id);if(oldMember&&!cloudCanMutateRecord(oldMember)){showToast("শুধু নিজের তৈরি সদস্য মুছতে পারবেন");return;}
+        if(!S.cloudProfile||S.cloudProfile.role!=="admin"){var linkedOtherData=S.deposits.some(function(d){return d.memberId===id&&!cloudCanMutateRecord(d);})||S.meals.some(function(m){return m.memberId===id&&!cloudCanMutateRecord(m);})||S.expenses.some(function(e){return e.paidBy===id&&!cloudCanMutateRecord(e);});if(linkedOtherData){showToast("এই সদস্যের সঙ্গে অন্য ব্যবহারকারীর তৈরি তথ্য যুক্ত আছে—Admin-এর সাহায্য নিন");return;}}
         if (oldMember) logHistory("মুছুন","সদস্য",{member:oldMember,
           deposits:S.deposits.filter(function(d){return d.memberId===id;}),
           meals:S.meals.filter(function(m){return m.memberId===id;}),
