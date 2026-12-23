@@ -5,7 +5,6 @@ on:
     branches:
       - main
       - feature/admin-user-online-sync
-      - deps/capacitor-v9-grouped-lockfile
   pull_request:
     branches:
       - main
@@ -29,14 +28,6 @@ jobs:
           node-version: 24
       - name: Audit workflow supply-chain policy
         run: node scripts/check-workflow-security.mjs
-      - name: Generate npm lockfile
-        run: npm install --package-lock-only --ignore-scripts
-      - name: Upload generated npm lockfile for review
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        with:
-          name: npm-lockfile-generated
-          path: package-lock.json
-          if-no-files-found: error
       - name: Install locked dependencies
         run: npm ci
       - name: Audit production dependencies
@@ -74,25 +65,3 @@ jobs:
       - name: Run project checks
         run: npm test
 
-  commit-lockfile:
-    needs: validate
-    if: github.event_name == 'push' && github.ref == 'refs/heads/deps/capacitor-v9-grouped-lockfile'
-    permissions:
-      actions: read
-      contents: write
-    runs-on: ubuntu-latest
-    steps:
-      - name: Commit CI-generated npm lockfile
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          artifacts_json="$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts")"
-          artifact_id="$(printf '%s' "$artifacts_json" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const a=JSON.parse(s).artifacts.find(x=>x.name==="npm-lockfile-generated"&&!x.expired);if(!a)process.exit(2);console.log(a.id)})')"
-          curl -fsSL -L -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact_id/zip" -o lockfile.zip
-          unzip -p lockfile.zip package-lock.json > package-lock.json
-          node -e 'const l=require("./package-lock.json"),p=l.packages[""];if(l.lockfileVersion!==3||p.engines.node!==">=24.0.0"||p.dependencies["@capacitor/core"]!=="9.2.0"||p.dependencies["@capacitor/android"]!=="9.2.0"||p.dependencies["@capacitor/share"]!=="9.0.2"||p.dependencies["@capacitor/filesystem"]!=="9.0.0"||p.devDependencies["@capacitor/cli"]!=="9.2.0")process.exit(1);for(const [n,v] of Object.entries({"@capacitor/core":"9.2.0","@capacitor/android":"9.2.0","@capacitor/cli":"9.2.0","@capacitor/share":"9.0.2","@capacitor/filesystem":"9.0.0"}))if(l.packages["node_modules/"+n]?.version!==v)process.exit(1)'
-          export LOCK_B64="$(base64 -w0 package-lock.json)"
-          node -e 'const fs=require("fs");fs.writeFileSync("lockfile-payload.json",JSON.stringify({message:"deps: commit CI-generated npm lockfile",content:process.env.LOCK_B64,branch:process.env.GITHUB_REF_NAME}))' 
-          curl -fsSL -X PUT -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" -H "Content-Type: application/json" "https://api.github.com/repos/$GITHUB_REPOSITORY/contents/package-lock.json" --data-binary @lockfile-payload.json
