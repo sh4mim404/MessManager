@@ -15,7 +15,7 @@ assert(cspMatch, "GitHub Pages document must declare a meta Content-Security-Pol
 const csp = cspMatch[1];
 for (const directive of [
   "default-src 'self'", "base-uri 'self'", "object-src 'none'", "form-action 'self'",
-  "frame-src 'none'", "script-src 'self' https://cdn.jsdelivr.net", "script-src-elem 'self' https://cdn.jsdelivr.net", "script-src-attr 'unsafe-inline'",
+  "frame-src 'none'", "script-src 'self' https://cdn.jsdelivr.net", "script-src-elem 'self' https://cdn.jsdelivr.net",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com data:",
   "img-src 'self' data: blob: https://matldhmoytjsoyydgiqn.supabase.co",
@@ -40,10 +40,46 @@ for (const asset of ["./app.js", "./cloud-retry.js", "./register-service-worker.
   assert(syntax.status === 0, assetPath + " must pass Node syntax validation: " + syntax.stderr);
 }
 const inlineHandlerCount = ((html + appJs).match(/\s(?:onclick|onchange|onsubmit)\s*=/gi) || []).length;
-assert(inlineHandlerCount === 84, "Expected the reviewed 84 inline event handlers; update this inventory when migrating delegated handlers.");
-assert(csp.includes("script-src-attr 'unsafe-inline'"), "Inline event handlers must remain explicitly isolated to script-src-attr until delegated-handler migration is complete.");
-assert(serviceWorker.includes('mess-manager-shell-v14'), "The service-worker cache version must be bumped when external app scripts are added.");
-console.log("✓ Browser CSP: external scripts only; inline handlers isolated to script-src-attr; offline assets and syntax validated");
+assert(inlineHandlerCount === 0, "All inline event-handler attributes must be removed.");
+const delegatedActionCount = ((html + appJs).match(/data-mm-action="/g) || []).length;
+assert(delegatedActionCount === 84, "All 84 reviewed handlers must be represented by delegated data-mm-action attributes.");
+assert(!/script-src-attr/i.test(csp), "CSP must omit script-src-attr after all inline handlers are migrated.");
+const dispatcherMatch = appJs.match(/function dispatchMmAction\(element,event,eventType\) \{[\s\S]*?^      \}/m);
+assert(dispatcherMatch, "Explicit delegated action dispatcher is missing.");
+const dispatcherCases = [...dispatcherMatch[0].matchAll(/case "(click|change|submit):([^"]+)":/g)].map(match => match[1] + ":" + match[2]);
+assert(new Set(dispatcherCases).size === dispatcherCases.length, "Delegated action mapping must not contain duplicate cases.");
+const markupActions = [...(html + appJs).matchAll(/data-mm-action="([^"]+)"/g)].map(match => match[1]);
+for (const action of new Set(markupActions)) assert(dispatcherCases.some(pair => pair.endsWith(":" + action)), "Missing explicit dispatcher mapping for " + action);
+const actionCalls = [], actionSandbox = {};
+for (const name of new Set(markupActions)) actionSandbox[name] = (...args) => actionCalls.push([name,...args]);
+const dispatchMmAction = vm.runInNewContext(dispatcherMatch[0] + "; dispatchMmAction", actionSandbox);
+dispatchMmAction({dataset:{mmAction:"goTab",mmTab:"members"}},{preventDefault(){}}, "click");
+assert(actionCalls.some(call => call[0] === "goTab" && call[1] === "members"), "Delegated navigation must pass the explicit tab argument.");
+actionCalls.length = 0;
+dispatchMmAction({dataset:{mmAction:"stepMeal",mmId:"17",mmStep:"-0.5"}},{preventDefault(){}}, "click");
+assert(actionCalls.some(call => call[0] === "stepMeal" && call[1] === 17 && call[2] === -0.5), "Delegated meal controls must preserve numeric member and step arguments.");
+actionCalls.length = 0;
+dispatchMmAction({dataset:{mmAction:"deleteExpense",mmId:"23"}},{preventDefault(){}}, "click");
+assert(actionCalls.some(call => call[0] === "deleteExpense" && call[1] === 23), "Delegated expense deletion must retain the numeric record ID.");
+actionCalls.length = 0;
+dispatchMmAction({dataset:{mmAction:"deleteDeposit",mmId:"24"}},{preventDefault(){}}, "click");
+assert(actionCalls.some(call => call[0] === "deleteDeposit" && call[1] === 24), "Delegated deposit deletion must retain the numeric record ID.");
+actionCalls.length = 0;
+dispatchMmAction({dataset:{mmAction:"deleteMember",mmId:"25"}},{preventDefault(){}}, "click");
+assert(actionCalls.some(call => call[0] === "deleteMember" && call[1] === 25), "Delegated member deletion must retain the numeric record ID.");
+assert(appJs.includes("data-mm-action=\"deleteExpense\" data-mm-id=\"' + Number(e.id) + '\""), "Expense delete markup must pass its record ID.");
+assert(appJs.includes("data-mm-action=\"deleteDeposit\" data-mm-id=\"' + Number(d.depositId) + '\""), "Deposit delete markup must pass its record ID.");
+assert(appJs.includes("data-mm-action=\"deleteMember\" data-mm-id=\"' + Number(m.id) + '\""), "Member delete markup must pass its record ID.");
+actionCalls.length = 0;
+dispatchMmAction({dataset:{mmAction:"cloudSetUser",mmUserId:"user-123",mmField:"role"},value:"admin"},{preventDefault(){}}, "change");
+assert(actionCalls.some(call => call[0] === "cloudSetUser" && call[1] === "user-123" && call[2] === "role" && call[3] === "admin"), "Delegated account controls must preserve explicit string/value arguments.");
+actionCalls.length = 0;
+let submitPrevented = false;
+dispatchMmAction({dataset:{mmAction:"submitMember"}},{preventDefault(){submitPrevented=true;}}, "submit");
+assert(submitPrevented && actionCalls.some(call => call[0] === "submitMember"), "Delegated forms must prevent navigation and call the mapped submit handler.");
+assert(!dispatcherMatch[0].includes("eval(") && !dispatcherMatch[0].includes("Function("), "Delegated actions must never evaluate markup-provided code.");
+assert(serviceWorker.includes('mess-manager-shell-v15'), "The delegated-handler migration must invalidate the previous offline shell.");
+console.log("✓ Browser CSP: zero inline handlers; 84 delegated actions explicitly mapped and regression-tested; offline assets and syntax validated");
 const cloudSource = read("src/cloud-sync.js");
 const cloudBundle = read("www/cloud-sync.js");
 const nativeShareBundle = read("www/native-share.js");
@@ -83,16 +119,16 @@ assert(profilePermissionAuditSql.includes("revoke all on function public.mess_ca
 assert(app.includes('ROLE_CHANGE:"Role পরিবর্তন"') && app.includes('PERMISSION_CHANGE:"Permission পরিবর্তন"') && app.includes('ACCOUNT_DISABLE:"Account নিষ্ক্রিয়"') && app.includes('ACCOUNT_ENABLE:"Account সক্রিয়"'), "Admin Audit Log UI must label role, permission and account status events");
 assert(app.includes("Actor ID:") && app.includes("আগের ও পরের অবস্থা দেখুন"), "Audit UI must show actor identity and before/after state");
 assert(cloudSource.includes("async function getAuditLog") && cloudSource.includes('from("mess_audit_log")') && cloudSource.includes('role!=="admin"'), "Audit log client reads must be paginated and Admin-gated");
-assert(app.includes("🔒 নিরাপদ Audit Log") && app.includes("পুরোনো কার্যক্রমের ইতিহাস") && app.includes("loadAuditLog(true)"), "History UI must distinguish append-only audit records from legacy JSON history");
+assert(app.includes("🔒 নিরাপদ Audit Log") && app.includes("পুরোনো কার্যক্রমের ইতিহাস") && app.includes('data-mm-action="loadAuditLog" data-mm-flag="true"'), "History UI must distinguish append-only audit records from legacy JSON history");
 assert(app.includes("Cloud History মুছে ফেলা বন্ধ"), "Cloud legacy history clearing must be disabled to avoid destructive history actions");
 console.log("✓ Append-only Audit Log, Admin RLS, pagination and legacy-history regression checks");
 
-assert(sw.includes('const CACHE = "mess-manager-shell-v14";'), "Offline launch changes must invalidate the previously cached app shell and cloud bundle");
+assert(sw.includes('const CACHE = "mess-manager-shell-v15";'), "Offline launch changes must invalidate the previously cached app shell and cloud bundle");
 assert(sw.includes("await cache.add(SUPABASE_SCRIPT)"), "Supabase client must be cached for offline session restoration");
 assert(sw.includes("url.origin === SUPABASE_ORIGIN") && sw.includes("cache.match(SUPABASE_SCRIPT)"), "Cached Supabase client must be served offline");
 assert(app.includes('src="\' + esc(m.photo) + \'"'), "Member photo URLs must be HTML-attribute escaped to prevent stored markup injection");
 console.log("✓ Browser cloud bundle matches source");
-assert(app.includes('id="header-profile"') && app.includes('onclick="goTab(\'my-profile\')"'), "Every authenticated page must expose the profile avatar shortcut");
+assert(app.includes('id="header-profile"') && app.includes('data-mm-action="goTab" data-mm-tab="my-profile"'), "Every authenticated page must expose the profile avatar shortcut");
 assert(!app.includes('{ id: "my-profile", label: "প্রোফাইল"'), "Profile must not occupy a separate bottom navigation tab");
 assert(app.includes('function previewMyProfilePhoto(input)') && app.includes('function uploadMyProfilePhoto()'), "Profile photo must support click-to-preview and upload");
 assert(app.includes('function settingsHtml()') && !app.includes('ডেটা ও স্টোরেজ'), "Settings must not show unnecessary local storage statistics");
@@ -177,7 +213,7 @@ console.log("✓ Session restoration loading gate regression invariants");
 assert(app.includes('function depositsHtml(data)'), "Deposit screen renderer is missing");
 assert(app.includes('ui.editingDepositId != null ? S.deposits.find'), "Deposit edit mode must load the selected deposit");
 assert(app.includes('editing ? "✏️ জমার তথ্য বদলান" : "💰 নতুন জমা"'), "Deposit form must clearly distinguish edit and add modes");
-assert(app.includes('onclick="cancelEditDeposit()"'), "Deposit edit mode must provide a cancel action");
+assert(app.includes('data-mm-action="cancelEditDeposit"'), "Deposit edit mode must provide a cancel action");
 assert(app.includes('cloudHasPermission("deposits_edit")&&cloudCanMutateRecord(S.deposits.find(function(x){return x.id===d.depositId;}))') && app.includes("startEditDeposit("), "Deposit edit action must be permission- and ownership-gated");
 assert(app.includes('cloudRequirePermission(ui.editingDepositId!=null ? "deposits_edit" : "deposits_add")'), "Deposit save must enforce add/edit permission separately");
 assert(app.includes('var before = cloneData(dep); Object.assign(dep,payload); logHistory("সম্পাদনা","জমা",before,dep'), "Deposit edits must preserve before/after history");
@@ -188,7 +224,7 @@ assert(app.includes('if (!confirm("') && app.includes("সদস্য, মি�
 assert(app.includes('S.history = (S.history || []).filter(function(x) { return x.action === "__SYNC_TOMBSTONE__"; }); saveState(); render(); showToast("কার্যক্রমের ইতিহাস মুছে ফেলা হয়েছে")'), "History clear must preserve hidden sync tombstones while clearing visible history");
 console.log("✓ Deposit editing and history clearing regression invariants");
 assert(app.includes('function restoreHistoryRecord(historyId)'), "Admin per-record restore handler is missing");
-assert(app.includes('x.action === "মুছুন"') && app.includes('onclick="restoreHistoryRecord('), "Deleted history entries must expose a restore action");
+assert(app.includes('x.action === "মুছুন"') && app.includes('data-mm-action="restoreHistoryRecord"'), "Deleted history entries must expose a restore action");
 assert(app.includes('entry.type==="সদস্য"') && app.includes('snapshot.linkedExpenses'), "Restoring a deleted member must restore linked ledger rows and payer links");
 assert(app.includes('S.cloudProfile.role!=="admin"||S.cloudProfile.status!=="active"'), "Member deletion must be Admin-only in the UI");
 assert(app.includes('S.cloudProfile.role !== "admin" ? "" :') || app.includes('S.cloudProfile.role !== "admin") ? "" :'), "User member list must hide the delete action");
@@ -315,7 +351,7 @@ for (const match of html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/gi
 }
 console.log("✓ All local script assets exist");
 
-for (const file of ["src/cloud-sync.js", "src/native-share.js", "www/service-worker.js"]) {
+for (const file of ["www/app.js", "src/cloud-sync.js", "src/native-share.js", "www/service-worker.js"]) {
   const result = spawnSync(process.execPath, ["--check", file], { cwd: root, encoding: "utf8" });
   assert(result.status === 0, file + " syntax check failed: " + (result.stderr || result.stdout));
 }

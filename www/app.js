@@ -138,7 +138,7 @@
       function showToast(text) {
         $("toast-slot").innerHTML =
           '<div class="toast" role="status"><p>' + esc(text) + '</p>' +
-          '<button aria-label="নোটিফিকেশন বন্ধ করুন" onclick="hideToast()">✕</button></div>';
+          '<button aria-label="নোটিফিকেশন বন্ধ করুন" data-mm-action="hideToast">✕</button></div>';
         clearTimeout(toastTimer);
         toastTimer = setTimeout(hideToast, 3500);
       }
@@ -353,7 +353,7 @@
         $("tabs").innerHTML = visibleTabs.map(function (t) {
           var cur = S.tab === t.id && S.profileId == null;
           return '<button aria-label="' + t.label + '"' + (cur ? ' aria-current="page"' : "") +
-            ' onclick="goTab(\'' + t.id + '\')"><span class="ic">' + t.icon + "</span>" + t.label + "</button>";
+            ' data-mm-action="goTab" data-mm-tab="' + esc(t.id) + '"><span class="ic">' + t.icon + "</span>" + t.label + "</button>";
         }).join("");
         var data = compute(S.month);
         if(S.tab==="home"&&S.dashboardSummary&&S.dashboardSummary.month===S.month)data=S.dashboardSummary;
@@ -389,7 +389,7 @@
           return '<section class="card welcome"><p class="emo">🏠</p>' +
             '<h2 style="font-size:1.25rem;margin:.5rem 0">স্বাগতম!</h2>' +
             '<p class="dim" style="margin-bottom:1.25rem">শুরু করতে প্রথমে মেসের সদস্যদের যোগ করুন। তারপর জমা, বাজার খরচ আর প্রতিদিনের মিল তুললেই মিল রেট ও ব্যালেন্স নিজে নিজে হিসাব হয়ে যাবে।</p>' +
-            '<button class="btn" onclick="goTab(\'members\')">সদস্য যোগ করুন</button></section>';
+            '<button class="btn" data-mm-action="goTab" data-mm-tab="members">সদস্য যোগ করুন</button></section>';
         }
         var html = '<div class="stack"><section class="hero">' +
           '<p style="opacity:.8;font-weight:500;margin:0">মিল রেট (প্রতি মিল)</p>' +
@@ -407,16 +407,16 @@
             .map(function (x) { return '<div class="cell"><div class="l">' + x[0] + '</div><div class="v">' + x[1] + "</div></div>"; }).join("") +
           "</div></section>";
         var quickActions=[];
-        if(cloudCanViewTab("meals"))quickActions.push('<button class="btn" type="button" onclick="goTab(\'meals\')">🍛 আজকের মিল</button>');
-        if(cloudCanViewTab("expense"))quickActions.push('<button class="btn" type="button" onclick="goTab(\'expense\')">🛒 খরচ যোগ</button>');
-        if(cloudCanViewTab("deposit"))quickActions.push('<button class="btn-ghost" type="button" onclick="goTab(\'deposit\')">💰 জমা যোগ</button>');
-        if(cloudCanViewTab("history"))quickActions.push('<button class="btn-ghost" type="button" onclick="goTab(\'history\')">🕘 ইতিহাস দেখুন</button>');
+        if(cloudCanViewTab("meals"))quickActions.push('<button class="btn" type="button" data-mm-action="goTab" data-mm-tab="meals">🍛 আজকের মিল</button>');
+        if(cloudCanViewTab("expense"))quickActions.push('<button class="btn" type="button" data-mm-action="goTab" data-mm-tab="expense">🛒 খরচ যোগ</button>');
+        if(cloudCanViewTab("deposit"))quickActions.push('<button class="btn-ghost" type="button" data-mm-action="goTab" data-mm-tab="deposit">💰 জমা যোগ</button>');
+        if(cloudCanViewTab("history"))quickActions.push('<button class="btn-ghost" type="button" data-mm-action="goTab" data-mm-tab="history">🕘 ইতিহাস দেখুন</button>');
         if(quickActions.length)html += '<section class="stack-sm"><h2 class="sec">দ্রুত কাজ</h2><div class="grid2">' + quickActions.join("") + '</div></section>';
         html += '<h2 class="sec">সদস্যদের ব্যালেন্স</h2><ul class="plain stack-sm">';
         var canOpenMemberProfiles=cloudCanViewTab("members");
         data.members.forEach(function (m) {
           html += '<li class="card" style="padding:.75rem' + (m.active ? "" : ";opacity:.6") + '">' +
-            (canOpenMemberProfiles ? '<button class="member-btn" aria-label="' + esc(m.name) + '-এর প্রোফাইল ও বিবরণী দেখুন" onclick="openProfile(' + m.id + ')">' : '<div class="member-btn" aria-label="' + esc(m.name) + '-এর ব্যালেন্সের সারাংশ">') +
+            (canOpenMemberProfiles ? '<button class="member-btn" aria-label="' + esc(m.name) + '-এর প্রোফাইল ও বিবরণী দেখুন" data-mm-action="openProfile" data-mm-id="' + Number(m.id) + '">' : '<div class="member-btn" aria-label="' + esc(m.name) + '-এর ব্যালেন্সের সারাংশ">') +
             avatarHtml(m) +
             '<span class="grow"><span class="bold truncate" style="display:block">' + esc(m.name) + (m.active ? "" : " (নিষ্ক্রিয়)") + "</span>" +
             '<span class="small dim" style="display:block">জমা ' + taka(m.deposit) +
@@ -445,7 +445,7 @@
         var dayTotal = active.reduce(function (s, m) { return s + mealCountFor(data, m.id, date); }, 0);
         var html = '<div class="stack"><div class="card">' +
           '<label class="f bold" for="meal-date">কোন দিনের মিল?</label>' +
-          '<input id="meal-date" type="date" class="input" value="' + date + '" min="' + S.month + '-01" max="' + S.month + '-31" onchange="setMealDate(this.value)" />' +
+          '<input id="meal-date" type="date" class="input" value="' + date + '" min="' + S.month + '-01" max="' + S.month + '-31" data-mm-action="setMealDate" />' +
           '<p class="dim" style="margin:.5rem 0 0">' + dateLabel(date) + ' — মোট মিল: <strong style="color:var(--text)">' + num(dayTotal) + "</strong></p></div>";
         html += '<ul class="plain stack-sm">';
         active.forEach(function (m) {
@@ -459,15 +459,15 @@
             '<p class="bold truncate" style="margin:0">' + esc(m.name) + '</p>' +
             '<p class="small dim" style="margin:0">এ মাসে মোট ' + num(m.meals) + " মিল</p></div>" +
             '<button class="stepbtn minus" aria-label="' + esc(m.name) + '-এর মিল কমান"' + (c <= 0 || !canDecreaseMeal ? " disabled" : "") +
-              ' onclick="stepMeal(' + m.id + ',-0.5)">−</button>' +
+              ' data-mm-action="stepMeal" data-mm-id="' + Number(m.id) + '" data-mm-step="-0.5">−</button>' +
             '<input class="meal-input" aria-label="' + esc(m.name) + '-এর মিল ম্যানুয়ালি লিখুন" type="number" inputmode="decimal" step="0.5" placeholder="০" value="' + (c || "") +
-              '" onchange="manualMeal(' + m.id + ',this)"' + (canIncreaseMeal||canClearMeal ? "" : " disabled") + ' />' +
+              '" data-mm-action="manualMeal" data-mm-id="' + Number(m.id) + '"' + (canIncreaseMeal||canClearMeal ? "" : " disabled") + ' />' +
             '<button class="stepbtn plus" aria-label="' + esc(m.name) + '-এর মিল বাড়ান"' + (c >= 10 || !canIncreaseMeal ? " disabled" : "") +
-              ' onclick="stepMeal(' + m.id + ',0.5)">+</button></li>';
+              ' data-mm-action="stepMeal" data-mm-id="' + Number(m.id) + '" data-mm-step="0.5">+</button></li>';
         });
         html += "</ul>";
         html += '<p class="small dim center" style="margin:0">+ / − চাপলে আধা মিল করে বাড়বে-কমবে, অথবা মাঝের বাক্সে নিজে সংখ্যা লিখে বাইরে ট্যাপ করুন।</p>';
-        if(cloudHasPermission("meals_add"))html += '<button class="btn" style="width:100%" onclick="fillDayMeals()">যাদের মিল ওঠেনি, সবার ৩ মিল বসান</button>';
+        if(cloudHasPermission("meals_add"))html += '<button class="btn" style="width:100%" data-mm-action="fillDayMeals">যাদের মিল ওঠেনি, সবার ৩ মিল বসান</button>';
         var memberOptions = active.map(function (m) { return '<option value="' + m.id + '">' + esc(m.name) + "</option>"; }).join("");
         var totalOptions = active.map(function (m) {
           return '<option value="' + m.id + '">' + esc(m.name) + " (এখন " + num(m.meals) + " মিল)</option>";
@@ -478,14 +478,14 @@
           '<div><label class="f" for="bulk-perday">প্রতিদিন কয় মিল</label>' +
           '<input id="bulk-perday" type="number" inputmode="decimal" step="0.5" class="input" value="3" placeholder="৩" /></div>' +
           '<label class="check"><input type="checkbox" id="bulk-overwrite" /> আগের বসানো মিলও বদলে দিন</label>' +
-          (cloudHasPermission("meals_add") ? '<button class="btn" style="width:100%" onclick="bulkMonthMeals()">পুরো মাসে বসান</button>' : "") +
+          (cloudHasPermission("meals_add") ? '<button class="btn" style="width:100%" data-mm-action="bulkMonthMeals">পুরো মাসে বসান</button>' : "") +
           '<p class="small dim" style="margin:0">টিক না দিলে শুধু যেদিনগুলোতে মিল ওঠেনি সেদিনগুলোতেই বসবে।</p></section>';
         html += '<section class="card stack" style="gap:.75rem"><h2 class="sec">🧮 মাসের মোট মিল একবারে</h2>' +
           '<div><label class="f" for="total-member">সদস্য</label>' +
           '<select id="total-member" class="input">' + totalOptions + "</select></div>" +
           '<div><label class="f" for="total-meals">এ মাসে মোট কয় মিল</label>' +
           '<input id="total-meals" type="number" inputmode="decimal" step="0.5" class="input" placeholder="যেমন: ৭৫" /></div>' +
-          (cloudHasPermission("meals_add")&&cloudHasPermission("meals_edit")&&cloudHasPermission("meals_delete") ? '<button class="btn" style="width:100%" onclick="monthMealTotal()">মোট মিল বসান</button>' : "") +
+          (cloudHasPermission("meals_add")&&cloudHasPermission("meals_edit")&&cloudHasPermission("meals_delete") ? '<button class="btn" style="width:100%" data-mm-action="monthMealTotal">মোট মিল বসান</button>' : "") +
           '<p class="small dim" style="margin:0">মাস শেষে হিসাব মেলাতে কাজে লাগবে — ওই সদস্যের আগের মিল বদলে এই মোটটাই বসবে।</p>';
         if (ui.bulkError) html += '<p class="err" role="alert">' + esc(ui.bulkError) + "</p>";
         html += "</section></div>";
@@ -595,7 +595,7 @@
         var canSubmitExpense=cloudHasPermission(editing?"expenses_edit":"expenses_add");
         var html = '<div class="stack">';
         if(canSubmitExpense){ html += '<form class="card stack' + (editing ? " editing" : "") +
-          '" style="gap:.75rem" onsubmit="return submitExpense(event)">' +
+          '" style="gap:.75rem" data-mm-action="submitExpense">' +
           '<h2 class="sec">' + (editing ? "✏️ খরচ বদলান" : "🛒 নতুন খরচ") + "</h2>" +
           '<div><label class="f" for="exp-title">বিবরণ</label>' +
           '<input id="exp-title" class="input" value="' + esc(f.title) + '" placeholder="যেমন: চাল ২৫ কেজি, মাছ-সবজি" /></div>' +
@@ -617,7 +617,7 @@
         if (ui.formError) html += '<p class="err" role="alert">' + esc(ui.formError) + "</p>";
         html += '<div class="row"><button type="submit" class="btn grow">' +
           (editing ? "বদল সংরক্ষণ করুন" : "খরচ যোগ করুন") + "</button>" +
-          (editing ? '<button type="button" class="btn-ghost" onclick="cancelEditExpense()">বাতিল</button>' : "") +
+          (editing ? '<button type="button" class="btn-ghost" data-mm-action="cancelEditExpense">বাতিল</button>' : "") +
           "</div></form>"; }
         html += '<h2 class="sec">এ মাসের খরচ — মোট ' + taka(data.totalExpense) + "</h2>";
         var byCat = CATEGORIES.map(function (c) {
@@ -640,8 +640,8 @@
               '<p class="small dim" style="margin:0">' + dateLabel(e.date) + " · " + esc(e.category) +
               (payer ? " · " + esc(payer.name) : "") + "</p></div>" +
               '<p class="bold" style="margin:0">' + taka(e.amount) + "</p>" +
-              (cloudHasPermission("expenses_edit")&&cloudCanMutateRecord(e) ? '<button class="iconbtn" aria-label="' + esc(e.title) + ' খরচ বদলান" onclick="startEditExpense(' + e.id + ')">✏️</button>' : "") +
-              (cloudHasPermission("expenses_delete")&&cloudCanMutateRecord(e) ? '<button class="iconbtn" style="color:var(--red)" aria-label="' + esc(e.title) + ' খরচ মুছুন" onclick="deleteExpense(' + e.id + ')">🗑</button>' : "") + '</li>';
+              (cloudHasPermission("expenses_edit")&&cloudCanMutateRecord(e) ? '<button class="iconbtn" aria-label="' + esc(e.title) + ' খরচ বদলান" data-mm-action="startEditExpense" data-mm-id="' + Number(e.id) + '">✏️</button>' : "") +
+              (cloudHasPermission("expenses_delete")&&cloudCanMutateRecord(e) ? '<button class="iconbtn" style="color:var(--red)" aria-label="' + esc(e.title) + ' খরচ মুছুন" data-mm-action="deleteExpense" data-mm-id="' + Number(e.id) + '">🗑</button>' : "") + '</li>';
           }).join("") + "</ul>";
         }
         html += "</div>";
@@ -699,7 +699,7 @@
         var editing = ui.editingDepositId != null ? S.deposits.find(function(d){return d.id===ui.editingDepositId;}) : null;
         var canSubmitDeposit=cloudHasPermission(editing?"deposits_edit":"deposits_add");
         var html = '<div class="stack">';
-        if(canSubmitDeposit){ html += '<form class="card stack' + (editing ? " editing" : "") + '" style="gap:.75rem" onsubmit="return submitDeposit(event)">' +
+        if(canSubmitDeposit){ html += '<form class="card stack' + (editing ? " editing" : "") + '" style="gap:.75rem" data-mm-action="submitDeposit">' +
           '<h2 class="sec">' + (editing ? "✏️ জমার তথ্য বদলান" : "💰 নতুন জমা") + '</h2>' +
           '<div><label class="f" for="dep-member">সদস্য</label><select id="dep-member" class="input">' +
           S.members.map(function (m) { return '<option value="' + m.id + '"' + (editing && editing.memberId===m.id ? " selected" : "") + '>' + esc(m.name) + "</option>"; }).join("") +
@@ -712,7 +712,7 @@
           '<input id="dep-note" class="input" value="' + (editing ? esc(editing.note || "") : "") + '" placeholder="যেমন: বিকাশে পাঠিয়েছেন" /></div>';
         if (ui.formError) html += '<p class="err" role="alert">' + esc(ui.formError) + "</p>";
         html += '<div class="row"><button type="submit" class="btn grow">' + (editing ? "বদল সংরক্ষণ করুন" : "জমা যোগ করুন") + '</button>' +
-          (editing ? '<button type="button" class="btn-ghost" onclick="cancelEditDeposit()">বাতিল</button>' : "") + '</div></form>'; }
+          (editing ? '<button type="button" class="btn-ghost" data-mm-action="cancelEditDeposit">বাতিল</button>' : "") + '</div></form>'; }
         html += '<h2 class="sec">এ মাসের জমা — মোট ' + taka(data.totalDeposit) + "</h2>";
         var rows = data.deposits.map(function (d) {
           var m = memberById(d.memberId);
@@ -729,8 +729,8 @@
               '<p class="small dim" style="margin:0">' + dateLabel(d.date) + (d.sub ? " · " + esc(d.sub) : "") + "</p></div>" +
               '<p class="bold pos" style="margin:0">' + taka(d.amount) + "</p>" +
               (d.depositId != null
-                ? (cloudHasPermission("deposits_edit")&&cloudCanMutateRecord(S.deposits.find(function(x){return x.id===d.depositId;})) ? '<button class="iconbtn" aria-label="' + esc(d.name) + '-এর জমা সম্পাদনা" onclick="startEditDeposit(' + d.depositId + ')">✏️</button>' : "") +
-                  (cloudHasPermission("deposits_delete")&&cloudCanMutateRecord(S.deposits.find(function(x){return x.id===d.depositId;})) ? '<button class="iconbtn" style="color:var(--red)" aria-label="' + esc(d.name) + '-এর জমা মুছুন" onclick="deleteDeposit(' + d.depositId + ')">🗑</button>' : "")
+                ? (cloudHasPermission("deposits_edit")&&cloudCanMutateRecord(S.deposits.find(function(x){return x.id===d.depositId;})) ? '<button class="iconbtn" aria-label="' + esc(d.name) + '-এর জমা সম্পাদনা" data-mm-action="startEditDeposit" data-mm-id="' + Number(d.depositId) + '">✏️</button>' : "") +
+                  (cloudHasPermission("deposits_delete")&&cloudCanMutateRecord(S.deposits.find(function(x){return x.id===d.depositId;})) ? '<button class="iconbtn" style="color:var(--red)" aria-label="' + esc(d.name) + '-এর জমা মুছুন" data-mm-action="deleteDeposit" data-mm-id="' + Number(d.depositId) + '">🗑</button>' : "")
                 : '<span class="iconbtn dim" title="খরচের পেজ থেকে মুছতে হবে">🛒</span>') +
               "</li>";
           }).join("") + "</ul>";
@@ -774,7 +774,7 @@
       function membersHtml(data) {
         var canManageMembers=cloudHasPermission("members_manage");
         var html = '<div class="stack">';
-        if(canManageMembers){ html += '<form class="card stack" style="gap:.75rem" onsubmit="return submitMember(event)">' +
+        if(canManageMembers){ html += '<form class="card stack" style="gap:.75rem" data-mm-action="submitMember">' +
           '<h2 class="sec">👥 নতুন সদস্য</h2>' +
           '<div><label class="f" for="mem-name">নাম</label>' +
           '<input id="mem-name" class="input" placeholder="যেমন: রাহিম" /></div>' +
@@ -785,15 +785,15 @@
             ? '<img class="avatar md" src="' + ui.newMemberPhoto + '" alt="বেছে নেওয়া ছবি" />'
             : '<span class="avatar md" style="background:var(--bg);border:1px solid var(--border)" aria-hidden="true">📷</span>') +
           '<label class="filebtn">' + (ui.newMemberPhoto ? "ছবি বদলান" : "ছবি যোগ করুন (ঐচ্ছিক)") +
-          '<input aria-label="নতুন সদস্যের ছবি বেছে নিন" type="file" accept="image/*" class="hidden-file" onchange="pickNewPhoto(this)" /></label>' +
-          (ui.newMemberPhoto ? '<button type="button" class="iconbtn" style="color:var(--red);font-size:1rem;font-weight:600" onclick="clearNewPhoto()">ছবি বাদ দিন</button>' : "") +
+          '<input aria-label="নতুন সদস্যের ছবি বেছে নিন" type="file" accept="image/*" class="hidden-file" data-mm-action="pickNewPhoto" /></label>' +
+          (ui.newMemberPhoto ? '<button type="button" class="iconbtn" style="color:var(--red);font-size:1rem;font-weight:600" data-mm-action="clearNewPhoto">ছবি বাদ দিন</button>' : "") +
           "</div>";
         if (ui.formError) html += '<p class="err" role="alert">' + esc(ui.formError) + "</p>";
         html += '<button type="submit" class="btn" style="width:100%">সদস্য যোগ করুন</button></form>'; }
 
         var editing = ui.editingMemberId != null ? memberById(ui.editingMemberId) : null;
         if (editing && canManageMembers) {
-          html += '<form class="card stack editing" style="gap:.75rem" onsubmit="return submitEditMember(event)">' +
+          html += '<form class="card stack editing" style="gap:.75rem" data-mm-action="submitEditMember">' +
             '<h2 class="sec">তথ্য বদলান</h2>' +
             '<div><label class="f" for="edit-name">নাম</label>' +
             '<input id="edit-name" class="input" value="' + esc(editing.name) + '" /></div>' +
@@ -801,13 +801,13 @@
             '<input id="edit-phone" type="tel" class="input" value="' + esc(editing.phone) + '" /></div>' +
             '<div class="row">' + avatarHtml(editing, "md") +
             '<label class="filebtn">' + (editing.photo ? "📷 ছবি বদলান" : "📷 ছবি যোগ করুন") +
-            '<input aria-label="' + esc(editing.name) + '-এর ছবি বেছে নিন" type="file" accept="image/*" class="hidden-file" onchange="pickEditPhoto(this)" /></label>' +
-            (editing.photo ? '<button type="button" class="iconbtn" style="color:var(--red);font-size:1rem;font-weight:600" onclick="removeEditPhoto()">ছবি মুছুন</button>' : "") +
+            '<input aria-label="' + esc(editing.name) + '-এর ছবি বেছে নিন" type="file" accept="image/*" class="hidden-file" data-mm-action="pickEditPhoto" /></label>' +
+            (editing.photo ? '<button type="button" class="iconbtn" style="color:var(--red);font-size:1rem;font-weight:600" data-mm-action="removeEditPhoto">ছবি মুছুন</button>' : "") +
             "</div>" +
             '<label class="check"><input type="checkbox" id="edit-active"' + (editing.active ? " checked" : "") +
             ' /> সক্রিয় সদস্য (মিলের তালিকায় থাকবেন, ভাড়া-বিলের ভাগ পাবেন)</label>' +
             '<div class="row"><button type="submit" class="btn grow">সংরক্ষণ করুন</button>' +
-            '<button type="button" class="btn-ghost" onclick="cancelEditMember()">বাতিল</button></div></form>';
+            '<button type="button" class="btn-ghost" data-mm-action="cancelEditMember">বাতিল</button></div></form>';
         }
 
         html += '<h2 class="sec">সদস্য তালিকা (' + bn(data.members.length) + " জন)</h2>";
@@ -816,17 +816,17 @@
           html += '<ul class="plain stack-sm">' + data.members.map(function (m) {
             var row = '<li class="card"' + (m.active ? "" : ' style="opacity:.6"') + '><div class="row">' +
               avatarHtml(m) +
-              '<button class="member-btn grow" aria-label="' + esc(m.name) + '-এর প্রোফাইল ও বিবরণী দেখুন" onclick="openProfile(' + m.id + ')">' +
+              '<button class="member-btn grow" aria-label="' + esc(m.name) + '-এর প্রোফাইল ও বিবরণী দেখুন" data-mm-action="openProfile" data-mm-id="' + Number(m.id) + '">' +
               '<span class="grow"><span class="bold truncate" style="display:block">' + esc(m.name) + (m.active ? "" : " (নিষ্ক্রিয়)") + "</span>" +
               '<span class="small dim" style="display:block">' + esc(m.phone || "নম্বর নেই") +
               " · জমা " + taka(m.deposit) + " · মিল " + num(m.meals) + " · ব্যক্তিগত তথ্য ›</span></span></button>" +
-              (cloudHasPermission("members_manage")&&cloudCanMutateRecord(m) ? '<button class="iconbtn" aria-label="' + esc(m.name) + '-এর তথ্য বদলান" onclick="startEditMember(' + m.id + ')">✏️</button>' : "") +
-              (S.cloudSession && (!S.cloudProfile || S.cloudProfile.role !== "admin") ? "" : '<button class="iconbtn" aria-label="' + esc(m.name) + '-কে মুছুন" onclick="askDeleteMember(' + m.id + ')">🗑</button>') + '</div>';
+              (cloudHasPermission("members_manage")&&cloudCanMutateRecord(m) ? '<button class="iconbtn" aria-label="' + esc(m.name) + '-এর তথ্য বদলান" data-mm-action="startEditMember" data-mm-id="' + Number(m.id) + '">✏️</button>' : "") +
+              (S.cloudSession && (!S.cloudProfile || S.cloudProfile.role !== "admin") ? "" : '<button class="iconbtn" aria-label="' + esc(m.name) + '-কে মুছুন" data-mm-action="askDeleteMember" data-mm-id="' + Number(m.id) + '">🗑</button>') + '</div>';
             if (ui.confirmDeleteId === m.id) {
               row += '<div class="confirm"><p style="font-weight:500;margin:0 0 .5rem">' + esc(m.name) +
                 "-কে মুছলে তার সব জমা ও মিলের হিসাবও মুছে যাবে। নিশ্চিত?</p>" +
-                '<div class="row"><button class="danger-btn" onclick="deleteMember(' + m.id + ')">হ্যাঁ, মুছুন</button>' +
-                '<button class="btn-ghost" onclick="askDeleteMember(null)">না, থাক</button></div></div>';
+                '<div class="row"><button class="danger-btn" data-mm-action="deleteMember" data-mm-id="' + Number(m.id) + '">হ্যাঁ, মুছুন</button>' +
+                '<button class="btn-ghost" data-mm-action="askDeleteMember">না, থাক</button></div></div>';
             }
             return row + "</li>";
           }).join("") + "</ul>";
@@ -1039,16 +1039,16 @@
       }
       function cloudPanelHtml(){
         var cfg=window.MessCloud&&window.MessCloud.getConfig();
-        if(!cfg)return '<section class="card stack-sm"><h2 class="sec">☁️ Admin / User ও Online Sync</h2><p class="small dim">অনলাইন সিস্টেম চালু করতে Supabase Project URL ও Publishable Key দিন। এগুলো Supabase Dashboard → Project Settings → API থেকে পাবেন।</p><label class="f">Project URL</label><input id="cloud-url" class="input" type="url" placeholder="https://your-project.supabase.co"><label class="f">Publishable / anon key</label><input id="cloud-key" class="input" type="password" autocomplete="off" placeholder="sb_publishable_..."><button class="btn cloud-action" onclick="cloudConfigure()">অনলাইন সংযোগ সেটআপ</button></section>';
-        if(!S.cloudSession)return '<section class="login-shell"><div class="login-brand"><img class="login-logo" src="./icons/mess-logo.svg" alt="মেস ম্যানেজার লোগো"><div class="login-brand-copy"><span class="login-eyebrow">সহজ, স্বচ্ছ ও গোছানো হিসাব</span><h2>মেস ম্যানেজার</h2><p>আপনার মেসের হিসাব, এক জায়গায়</p></div></div><div class="login-divider"></div><h2 class="login-title">স্বাগতম</h2><p class="small dim login-subtitle">চালিয়ে যেতে আপনার অ্যাকাউন্টে প্রবেশ করুন অথবা নতুন অ্যাকাউন্ট তৈরি করুন।</p><label class="f" for="cloud-email">ইমেইল ঠিকানা</label><input id="cloud-email" class="input login-input" type="email" autocomplete="username" placeholder="name@example.com"><label class="f" for="cloud-password">পাসওয়ার্ড</label><input id="cloud-password" class="input login-input" type="password" autocomplete="current-password" placeholder="কমপক্ষে ৬ অক্ষর"><div class="login-actions"><button class="btn cloud-action" onclick="cloudLogin()">লগইন করুন</button><button class="btn-ghost cloud-action" onclick="cloudSignup()">নতুন অ্যাকাউন্ট</button></div><button class="login-reset cloud-action" onclick="cloudResetPassword()">পাসওয়ার্ড ভুলে গেছেন?</button><p class="login-footnote">নিরাপদ অনলাইন সিঙ্ক · Admin ও User অ্যাকাউন্ট</p></section>';
+        if(!cfg)return '<section class="card stack-sm"><h2 class="sec">☁️ Admin / User ও Online Sync</h2><p class="small dim">অনলাইন সিস্টেম চালু করতে Supabase Project URL ও Publishable Key দিন। এগুলো Supabase Dashboard → Project Settings → API থেকে পাবেন।</p><label class="f">Project URL</label><input id="cloud-url" class="input" type="url" placeholder="https://your-project.supabase.co"><label class="f">Publishable / anon key</label><input id="cloud-key" class="input" type="password" autocomplete="off" placeholder="sb_publishable_..."><button class="btn cloud-action" data-mm-action="cloudConfigure">অনলাইন সংযোগ সেটআপ</button></section>';
+        if(!S.cloudSession)return '<section class="login-shell"><div class="login-brand"><img class="login-logo" src="./icons/mess-logo.svg" alt="মেস ম্যানেজার লোগো"><div class="login-brand-copy"><span class="login-eyebrow">সহজ, স্বচ্ছ ও গোছানো হিসাব</span><h2>মেস ম্যানেজার</h2><p>আপনার মেসের হিসাব, এক জায়গায়</p></div></div><div class="login-divider"></div><h2 class="login-title">স্বাগতম</h2><p class="small dim login-subtitle">চালিয়ে যেতে আপনার অ্যাকাউন্টে প্রবেশ করুন অথবা নতুন অ্যাকাউন্ট তৈরি করুন।</p><label class="f" for="cloud-email">ইমেইল ঠিকানা</label><input id="cloud-email" class="input login-input" type="email" autocomplete="username" placeholder="name@example.com"><label class="f" for="cloud-password">পাসওয়ার্ড</label><input id="cloud-password" class="input login-input" type="password" autocomplete="current-password" placeholder="কমপক্ষে ৬ অক্ষর"><div class="login-actions"><button class="btn cloud-action" data-mm-action="cloudLogin">লগইন করুন</button><button class="btn-ghost cloud-action" data-mm-action="cloudSignup">নতুন অ্যাকাউন্ট</button></div><button class="login-reset cloud-action" data-mm-action="cloudResetPassword">পাসওয়ার্ড ভুলে গেছেন?</button><p class="login-footnote">নিরাপদ অনলাইন সিঙ্ক · Admin ও User অ্যাকাউন্ট</p></section>';
         var p=S.cloudProfile;
-        if(!p)return '<section class="card stack-sm"><h2 class="sec">☁️ Online Account</h2><p class="err">অ্যাকাউন্টের অনুমতি যাচাই করা যাচ্ছে না।</p><button class="btn cloud-action" onclick="cloudLogout()">Logout</button></section>';
-        if(p.status!=="active")return '<section class="card stack-sm"><h2 class="sec">☁️ অ্যাকাউন্ট অনুমোদনের অপেক্ষায়</h2><p>'+esc(p.email)+'</p><p class="small dim">Admin আপনার অ্যাকাউন্ট Active করলে একই ইমেইল দিয়ে আবার Login করুন।</p><button class="btn cloud-action" onclick="cloudLogout()">Logout</button></section>';
+        if(!p)return '<section class="card stack-sm"><h2 class="sec">☁️ Online Account</h2><p class="err">অ্যাকাউন্টের অনুমতি যাচাই করা যাচ্ছে না।</p><button class="btn cloud-action" data-mm-action="cloudLogout">Logout</button></section>';
+        if(p.status!=="active")return '<section class="card stack-sm"><h2 class="sec">☁️ অ্যাকাউন্ট অনুমোদনের অপেক্ষায়</h2><p>'+esc(p.email)+'</p><p class="small dim">Admin আপনার অ্যাকাউন্ট Active করলে একই ইমেইল দিয়ে আবার Login করুন।</p><button class="btn cloud-action" data-mm-action="cloudLogout">Logout</button></section>';
         var role=p.role==="admin"?"Admin":"User";
-        var html='<section class="card stack-sm"><h2 class="sec">☁️ অনলাইন সিঙ্ক</h2><p><strong>'+esc(p.email)+'</strong> · '+role+'</p><p id="cloud-sync-status" class="small dim">☁️ স্বয়ংক্রিয় Sync চালু</p><div class="settings-stat"><span>ইন্টারনেট</span><strong id="cloud-network-state">যাচাই হচ্ছে…</strong></div><div class="settings-stat"><span>Sync অবস্থা</span><strong id="cloud-pending-state">যাচাই হচ্ছে…</strong></div><div class="settings-stat"><span>সর্বশেষ Sync</span><strong id="cloud-last-sync">এখনও সফল সিঙ্ক নেই</strong></div><div class="grid2"><button class="btn-ghost cloud-action" onclick="cloudRefresh()">এখন Sync করুন</button><button class="btn-ghost cloud-action" onclick="cloudLogout()">Logout</button></div>';
+        var html='<section class="card stack-sm"><h2 class="sec">☁️ অনলাইন সিঙ্ক</h2><p><strong>'+esc(p.email)+'</strong> · '+role+'</p><p id="cloud-sync-status" class="small dim">☁️ স্বয়ংক্রিয় Sync চালু</p><div class="settings-stat"><span>ইন্টারনেট</span><strong id="cloud-network-state">যাচাই হচ্ছে…</strong></div><div class="settings-stat"><span>Sync অবস্থা</span><strong id="cloud-pending-state">যাচাই হচ্ছে…</strong></div><div class="settings-stat"><span>সর্বশেষ Sync</span><strong id="cloud-last-sync">এখনও সফল সিঙ্ক নেই</strong></div><div class="grid2"><button class="btn-ghost cloud-action" data-mm-action="cloudRefresh">এখন Sync করুন</button><button class="btn-ghost cloud-action" data-mm-action="cloudLogout">Logout</button></div>';
         if(p.role==="admin"){
-          html+='<p class="small dim">শুধু প্রথমবার এই ডিভাইসের পুরোনো Local হিসাব অনলাইনে তুলতে Import প্রয়োজন। আগে Online-এ তথ্য থাকলে Import করবেন না।</p><button class="btn-ghost cloud-action" onclick="cloudImportLocal()">প্রথমবারের Local হিসাব Import</button><button class="btn-ghost cloud-action" onclick="cloudLoadUsers()">User Account পরিচালনা</button>';
-          if(cloudUsersCache.length)html+='<div class="cloud-users">'+cloudUsersCache.map(function(u){return '<div class="cloud-user"><div class="meta"><strong>'+esc(u.name||"নাম দেওয়া হয়নি")+'</strong><div class="small dim">'+esc(u.phone||"মোবাইল দেওয়া হয়নি")+' · '+esc(u.email)+'</div><div class="small dim">'+esc(u.role)+' · '+esc(u.status)+'</div></div><select class="input" aria-label="Role" onchange="cloudSetUser(\''+u.user_id+'\',\'role\',this.value)" '+(u.user_id===p.user_id?'disabled':'')+'><option value="user"'+(u.role==="user"?" selected":"")+'>User</option><option value="admin"'+(u.role==="admin"?" selected":"")+'>Admin</option></select><select class="input" aria-label="Status" onchange="cloudSetUser(\''+u.user_id+'\',\'status\',this.value)" '+(u.user_id===p.user_id?'disabled':'')+'><option value="pending"'+(u.status==="pending"?" selected":"")+'>Pending</option><option value="active"'+(u.status==="active"?" selected":"")+'>Active</option><option value="disabled"'+(u.status==="disabled"?" selected":"")+'>Disabled</option></select><button class="btn-ghost cloud-action" type="button" onclick="cloudOpenPermissions(\''+u.user_id+'\')">অনুমতি</button></div>';}).join("")+'</div>'+cloudPermissionEditorHtml();
+          html+='<p class="small dim">শুধু প্রথমবার এই ডিভাইসের পুরোনো Local হিসাব অনলাইনে তুলতে Import প্রয়োজন। আগে Online-এ তথ্য থাকলে Import করবেন না।</p><button class="btn-ghost cloud-action" data-mm-action="cloudImportLocal">প্রথমবারের Local হিসাব Import</button><button class="btn-ghost cloud-action" data-mm-action="cloudLoadUsers">User Account পরিচালনা</button>';
+          if(cloudUsersCache.length)html+='<div class="cloud-users">'+cloudUsersCache.map(function(u){return '<div class="cloud-user"><div class="meta"><strong>'+esc(u.name||"নাম দেওয়া হয়নি")+'</strong><div class="small dim">'+esc(u.phone||"মোবাইল দেওয়া হয়নি")+' · '+esc(u.email)+'</div><div class="small dim">'+esc(u.role)+' · '+esc(u.status)+'</div></div><select class="input" aria-label="Role" data-mm-action="cloudSetUser" data-mm-user-id="' + esc(u.user_id) + '" data-mm-field="role" '+(u.user_id===p.user_id?'disabled':'')+'><option value="user"'+(u.role==="user"?" selected":"")+'>User</option><option value="admin"'+(u.role==="admin"?" selected":"")+'>Admin</option></select><select class="input" aria-label="Status" data-mm-action="cloudSetUser" data-mm-user-id="' + esc(u.user_id) + '" data-mm-field="status" '+(u.user_id===p.user_id?'disabled':'')+'><option value="pending"'+(u.status==="pending"?" selected":"")+'>Pending</option><option value="active"'+(u.status==="active"?" selected":"")+'>Active</option><option value="disabled"'+(u.status==="disabled"?" selected":"")+'>Disabled</option></select><button class="btn-ghost cloud-action" type="button" data-mm-action="cloudOpenPermissions" data-mm-user-id="' + esc(u.user_id) + '">অনুমতি</button></div>';}).join("")+'</div>'+cloudPermissionEditorHtml();
         }else html+='<p class="small dim">আপনি নিজের যোগ করা তথ্য সম্পাদনা করতে পারবেন। অন্যের তথ্য ও মেসের গুরুত্বপূর্ণ সেটিংস সুরক্ষিত থাকবে।</p>';
         return html+'</section>';
       }
@@ -1089,17 +1089,17 @@
       function cloudGateHtml(){
         if(!S.cloudSession)return cloudPanelHtml();
         var p=S.cloudProfile;
-        if(!p)return '<section class="card stack-sm"><h2 class="sec">অ্যাকাউন্ট যাচাই</h2><p class="err">প্রোফাইল তথ্য আনা যাচ্ছে না। Logout করে আবার Login করুন।</p><button class="btn cloud-action" onclick="cloudLogout()">Logout</button></section>';
+        if(!p)return '<section class="card stack-sm"><h2 class="sec">অ্যাকাউন্ট যাচাই</h2><p class="err">প্রোফাইল তথ্য আনা যাচ্ছে না। Logout করে আবার Login করুন।</p><button class="btn cloud-action" data-mm-action="cloudLogout">Logout</button></section>';
         if(!p.name||!p.phone)return '<section class="card stack-sm"><h2 class="sec">সদস্যের পরিচিতি সম্পূর্ণ করুন</h2><p class="small dim">নাম ও মোবাইল নম্বর যোগ করুন। প্রোফাইল ছবি দিতে ছবির জায়গায় চাপ দিন।</p><div class="my-profile-card">'+profilePhotoPickerHtml(p)+'</div>'+profileEditFields(p,true)+'</section>';
-        if(p.status!=="active")return '<section class="card stack-sm"><h2 class="sec">অনুমোদনের অপেক্ষায়</h2><p>'+esc(p.name)+' · '+esc(p.phone)+'</p><p class="small dim">Admin আপনার অ্যাকাউন্ট Active করলে অ্যাপ ব্যবহার করতে পারবেন।</p><button class="btn cloud-action" onclick="cloudLogout()">Logout</button></section>';
+        if(p.status!=="active")return '<section class="card stack-sm"><h2 class="sec">অনুমোদনের অপেক্ষায়</h2><p>'+esc(p.name)+' · '+esc(p.phone)+'</p><p class="small dim">Admin আপনার অ্যাকাউন্ট Active করলে অ্যাপ ব্যবহার করতে পারবেন।</p><button class="btn cloud-action" data-mm-action="cloudLogout">Logout</button></section>';
         return '<section class="card stack-sm"><h2 class="sec">প্রোফাইল সম্পূর্ণ হয়েছে</h2><p>'+esc(p.name)+' · '+esc(p.phone)+'</p><p class="small dim">অ্যাকাউন্ট লোড হচ্ছে…</p></section>';
       }
       var pendingProfilePhotoFile=null, pendingProfilePhotoPreview=null;
       function profilePhotoPickerHtml(p){
         var image=pendingProfilePhotoPreview||p.profile_image;
         var initial=esc((p.name||p.email||"U").slice(0,1).toUpperCase());
-        return '<label class="profile-avatar-picker" title="প্রোফাইল ছবি পরিবর্তন করুন">'+(image?'<img class="profile-avatar" src="'+esc(image)+'" alt="প্রোফাইল ছবির Preview">':'<span class="profile-avatar profile-avatar-fallback">'+initial+'</span>')+'<input type="file" accept="image/jpeg,image/png,image/webp" onchange="previewMyProfilePhoto(this)"></label>'+
-          (pendingProfilePhotoFile?'<div class="profile-preview-actions"><button class="btn cloud-action" type="button" onclick="uploadMyProfilePhoto()">এই ছবি আপলোড করুন</button><button class="btn-ghost" type="button" onclick="cancelProfilePhotoPreview()">বাতিল</button></div>':'<p class="small dim">ছবি Preview বা পরিবর্তন করতে ছবিতে চাপ দিন</p>');
+        return '<label class="profile-avatar-picker" title="প্রোফাইল ছবি পরিবর্তন করুন">'+(image?'<img class="profile-avatar" src="'+esc(image)+'" alt="প্রোফাইল ছবির Preview">':'<span class="profile-avatar profile-avatar-fallback">'+initial+'</span>')+'<input type="file" accept="image/jpeg,image/png,image/webp" data-mm-action="previewMyProfilePhoto"></label>'+
+          (pendingProfilePhotoFile?'<div class="profile-preview-actions"><button class="btn cloud-action" type="button" data-mm-action="uploadMyProfilePhoto">এই ছবি আপলোড করুন</button><button class="btn-ghost" type="button" data-mm-action="cancelProfilePhotoPreview">বাতিল</button></div>':'<p class="small dim">ছবি Preview বা পরিবর্তন করতে ছবিতে চাপ দিন</p>');
       }
       function previewMyProfilePhoto(input){
         var file=input.files&&input.files[0];input.value="";
@@ -1127,11 +1127,11 @@
       }
       function profileEditFields(p,firstTime){
         p=p||S.cloudProfile||{};
-        return '<div class="profile-form"><label class="f" for="my-profile-name">সদস্যের পূর্ণ নাম</label><input id="my-profile-name" class="input profile-input" maxlength="80" value="'+esc(p.name||"")+'" placeholder="আপনার নাম"><label class="f" for="my-profile-phone">মোবাইল নম্বর</label><input id="my-profile-phone" class="input profile-input" type="tel" maxlength="20" value="'+esc(p.phone||"")+'" placeholder="01XXXXXXXXX"><button class="btn profile-action" onclick="cloudSaveMyProfile('+!!firstTime+')">'+(firstTime?'প্রোফাইল সংরক্ষণ':'পরিবর্তন সংরক্ষণ')+'</button>'+(firstTime?'<button class="btn-ghost cloud-action" onclick="cloudLogout()">Logout</button>':'')+'</div>';
+        return '<div class="profile-form"><label class="f" for="my-profile-name">সদস্যের পূর্ণ নাম</label><input id="my-profile-name" class="input profile-input" maxlength="80" value="'+esc(p.name||"")+'" placeholder="আপনার নাম"><label class="f" for="my-profile-phone">মোবাইল নম্বর</label><input id="my-profile-phone" class="input profile-input" type="tel" maxlength="20" value="'+esc(p.phone||"")+'" placeholder="01XXXXXXXXX"><button class="btn profile-action" data-mm-action="cloudSaveMyProfile" data-mm-first-time="' + (!!firstTime ? "true" : "false") + '">'+(firstTime?'প্রোফাইল সংরক্ষণ':'পরিবর্তন সংরক্ষণ')+'</button>'+(firstTime?'<button class="btn-ghost cloud-action" data-mm-action="cloudLogout">Logout</button>':'')+'</div>';
       }
       function myProfileHtml(){
         var p=S.cloudProfile;if(!p)return '<section class="card"><p>প্রোফাইল লোড হচ্ছে…</p></section>';
-        return '<div class="stack"><section class="card my-profile-card">'+profilePhotoPickerHtml(p)+'<h2 class="sec">'+esc(p.name||'নাম যোগ করুন')+'</h2><p class="small dim profile-email">'+esc(p.email)+'</p><p class="small dim">'+(p.role==='admin'?'Admin':'User')+' · '+(p.status==='active'?'সক্রিয়':'অনুমোদনের অপেক্ষায়')+'</p></section><section class="card stack-sm"><h2 class="sec">👤 আমার পরিচিতি</h2>'+profileEditFields(p,false)+'</section><section class="card stack-sm"><button class="btn-ghost cloud-action" onclick="cloudLogout()">এই অ্যাকাউন্ট থেকে Logout</button></section></div>';
+        return '<div class="stack"><section class="card my-profile-card">'+profilePhotoPickerHtml(p)+'<h2 class="sec">'+esc(p.name||'নাম যোগ করুন')+'</h2><p class="small dim profile-email">'+esc(p.email)+'</p><p class="small dim">'+(p.role==='admin'?'Admin':'User')+' · '+(p.status==='active'?'সক্রিয়':'অনুমোদনের অপেক্ষায়')+'</p></section><section class="card stack-sm"><h2 class="sec">👤 আমার পরিচিতি</h2>'+profileEditFields(p,false)+'</section><section class="card stack-sm"><button class="btn-ghost cloud-action" data-mm-action="cloudLogout">এই অ্যাকাউন্ট থেকে Logout</button></section></div>';
       }
       async function cloudSaveMyProfile(firstTime){
         var button=document.querySelector("#app .profile-action");
@@ -1338,7 +1338,7 @@
         return '<section class="card stack-sm"><h3 class="sec">🔐 '+esc(u.name||u.email)+' — অনুমতি</h3>'+
           '<p class="small dim">প্রতিটি অনুমতি UI ও Database—দুই জায়গাতেই যাচাই হয়। সদস্য মুছে ফেলা ও Backup Restore শুধু Admin করতে পারবেন। দেখা ও পরিবর্তনের অনুমতি আলাদাভাবে নিয়ন্ত্রণ করা যায়।</p>'+
           '<div class="stack-sm">'+cloudPermissionCatalog.map(function(item){var adminOnly=item[0]==="backup_restore";return '<label class="row" style="justify-content:space-between;gap:.7rem"><span>'+item[1]+(adminOnly?' <small class="dim">(শুধু Admin)</small>':'')+'</span><input type="checkbox" data-cloud-permission="'+item[0]+'" '+(!adminOnly&&cloudPermissionValues[item[0]]===true?'checked':'')+(adminOnly?' disabled':'')+'></label>';}).join("")+'</div>'+
-          '<div class="row"><button class="btn cloud-action" onclick="cloudSavePermissions()">অনুমতি সংরক্ষণ</button><button class="btn-ghost cloud-action" onclick="cloudClosePermissions()">বন্ধ করুন</button></div></section>';
+          '<div class="row"><button class="btn cloud-action" data-mm-action="cloudSavePermissions">অনুমতি সংরক্ষণ</button><button class="btn-ghost cloud-action" data-mm-action="cloudClosePermissions">বন্ধ করুন</button></div></section>';
       }
       async function cloudOpenPermissions(userId){
         if(!S.cloudProfile||S.cloudProfile.role!=="admin"||S.cloudProfile.status!=="active")return;
@@ -1374,12 +1374,12 @@
         var st=S.settings;
         var canRestore=!S.cloudSession||(S.cloudProfile&&S.cloudProfile.role==="admin"&&S.cloudProfile.status==="active");
         return '<div class="stack">'+
-          (cloudHasPermission("settings_manage") ? '<section class="card stack-sm"><h2 class="sec">⚙️ সাধারণ সেটিংস</h2><label class="f" for="pref-mess-name">মেসের নাম</label><input id="pref-mess-name" class="input" maxlength="50" value="'+esc(st.messName)+'" placeholder="মেসের নাম"><button class="btn" onclick="saveMessName()">নাম সংরক্ষণ করুন</button><label class="f" for="pref-theme">অ্যাপের থিম</label><select id="pref-theme" class="input" onchange="updateSetting(\'theme\',this.value)"><option value="system"'+(st.theme==="system"?" selected":"")+'>ফোনের থিম অনুযায়ী</option><option value="light"'+(st.theme==="light"?" selected":"")+'>লাইট থিম</option><option value="dark"'+(st.theme==="dark"?" selected":"")+'>ডার্ক থিম</option></select></section>' : '')+
-          (cloudHasPermission("backup_export") ? '<details class="card stack-sm"><summary class="sec">💾 ব্যাকআপ</summary><p class="small dim">নিজের ডিভাইসে নিয়মিত ব্যাকআপ রাখুন।</p><button class="btn" onclick="saveBackupToDevice()">📥 ফোনে ব্যাকআপ সংরক্ষণ</button><button class="btn-ghost" onclick="backupData()">↗️ ব্যাকআপ শেয়ার করুন</button></details>' : '')+
-          (canRestore ? '<details class="card stack-sm"><summary class="sec">↩️ পুনরুদ্ধার (শুধু Admin)</summary><p class="small dim">Restore করলে বর্তমান হিসাব বদলে যাবে।</p><label class="filebtn">⬆️ ব্যাকআপ ফাইল থেকে Restore<input type="file" accept="application/json,.json" class="hidden-file" onchange="restoreData(this)"></label><button class="btn-ghost" onclick="restoreSafetySnapshot()">সর্বশেষ Restore-এর আগের তথ্য ফেরত</button></details>' : '')+
-          (cloudHasPermission("reports_view") ? '<section class="card stack-sm"><h2 class="sec">📚 ইতিহাস ও রিপোর্ট</h2><button class="btn-ghost" onclick="goTab(&quot;history&quot;)">🕘 সম্পাদনা ও মুছে ফেলার ইতিহাস</button>' +
-          (cloudHasPermission("backup_export") ? '<button class="btn-ghost" onclick="exportCSV()">📊 Excel/CSV রিপোর্ট তৈরি</button>' : '') +
-          '<button class="btn-ghost" onclick="printReport()">🖨️ প্রিন্ট / PDF</button></section>' : '')+
+          (cloudHasPermission("settings_manage") ? '<section class="card stack-sm"><h2 class="sec">⚙️ সাধারণ সেটিংস</h2><label class="f" for="pref-mess-name">মেসের নাম</label><input id="pref-mess-name" class="input" maxlength="50" value="'+esc(st.messName)+'" placeholder="মেসের নাম"><button class="btn" data-mm-action="saveMessName">নাম সংরক্ষণ করুন</button><label class="f" for="pref-theme">অ্যাপের থিম</label><select id="pref-theme" class="input" data-mm-action="updateSetting" data-mm-setting="theme"><option value="system"'+(st.theme==="system"?" selected":"")+'>ফোনের থিম অনুযায়ী</option><option value="light"'+(st.theme==="light"?" selected":"")+'>লাইট থিম</option><option value="dark"'+(st.theme==="dark"?" selected":"")+'>ডার্ক থিম</option></select></section>' : '')+
+          (cloudHasPermission("backup_export") ? '<details class="card stack-sm"><summary class="sec">💾 ব্যাকআপ</summary><p class="small dim">নিজের ডিভাইসে নিয়মিত ব্যাকআপ রাখুন।</p><button class="btn" data-mm-action="saveBackupToDevice">📥 ফোনে ব্যাকআপ সংরক্ষণ</button><button class="btn-ghost" data-mm-action="backupData">↗️ ব্যাকআপ শেয়ার করুন</button></details>' : '')+
+          (canRestore ? '<details class="card stack-sm"><summary class="sec">↩️ পুনরুদ্ধার (শুধু Admin)</summary><p class="small dim">Restore করলে বর্তমান হিসাব বদলে যাবে।</p><label class="filebtn">⬆️ ব্যাকআপ ফাইল থেকে Restore<input type="file" accept="application/json,.json" class="hidden-file" data-mm-action="restoreData"></label><button class="btn-ghost" data-mm-action="restoreSafetySnapshot">সর্বশেষ Restore-এর আগের তথ্য ফেরত</button></details>' : '')+
+          (cloudHasPermission("reports_view") ? '<section class="card stack-sm"><h2 class="sec">📚 ইতিহাস ও রিপোর্ট</h2><button class="btn-ghost" data-mm-action="goTab" data-mm-tab="history">🕘 সম্পাদনা ও মুছে ফেলার ইতিহাস</button>' +
+          (cloudHasPermission("backup_export") ? '<button class="btn-ghost" data-mm-action="exportCSV">📊 Excel/CSV রিপোর্ট তৈরি</button>' : '') +
+          '<button class="btn-ghost" data-mm-action="printReport">🖨️ প্রিন্ট / PDF</button></section>' : '')+
           cloudPanelHtml()+
         '</div>';
       }
@@ -1424,23 +1424,23 @@ function loadAuditLog(append) {
           var actionLabels={ADD:"যোগ",EDIT:"সম্পাদনা",DELETE:"মুছে ফেলা",ROLE_CHANGE:"Role পরিবর্তন",PERMISSION_CHANGE:"Permission পরিবর্তন",ACCOUNT_DISABLE:"Account নিষ্ক্রিয়",ACCOUNT_ENABLE:"Account সক্রিয়",ACCOUNT_CREATE:"Account তৈরি",ACCOUNT_DELETE:"Account মুছে ফেলা",LAST_ADMIN_PROTECTION_BLOCK:"শেষ Admin সুরক্ষা — চেষ্টা বাতিল"};
           auditHtml='<section class="card stack-sm"><div class="row"><h2 class="sec grow">🔒 নিরাপদ Audit Log</h2><span class="small dim">শুধু Admin</span></div>'+
             '<p class="small dim">Database trigger থেকে স্বয়ংক্রিয়ভাবে তৈরি। অ্যাপের সাধারণ ব্যবহার দিয়ে এই রেকর্ড সম্পাদনা বা মুছে ফেলা যায় না। সর্বশেষ পরিবর্তন আগে দেখানো হচ্ছে।</p>'+
-            (S.auditLogError?'<p class="err">'+esc(S.auditLogError)+'</p><button class="btn-ghost" onclick="loadAuditLog(false)">আবার চেষ্টা করুন</button>':'')+
+            (S.auditLogError?'<p class="err">'+esc(S.auditLogError)+'</p><button class="btn-ghost" data-mm-action="loadAuditLog" data-mm-flag="false">আবার চেষ্টা করুন</button>':'')+
             (auditRows.length?'<ul class="plain stack-sm">'+auditRows.map(function(x){
               var d=new Date(x.created_at),stamp=isNaN(d.getTime())?"সময় অজানা":d.toLocaleString("bn-BD");
               var details="আগের তথ্য: "+JSON.stringify(x.before_data)+"\nপরের তথ্য: "+JSON.stringify(x.after_data);
               return '<li class="card stack-sm"><div class="row"><strong class="grow">'+esc(auditLabels[x.record_type]||x.record_type)+' · '+esc(x.record_id)+'</strong><span class="small dim">'+esc(stamp)+'</span></div><strong class="small">'+esc(actionLabels[x.action]||x.action)+' · '+esc(x.actor_name||"System")+'</strong><span class="small dim">Actor ID: '+esc(x.actor_user_id||"system")+' · '+esc(x.actor_role||"system")+(x.revision==null?"":" · Revision "+esc(x.revision))+'</span><details class="box"><summary>আগের ও পরের অবস্থা দেখুন</summary><pre>'+esc(details)+'</pre></details></li>';
             }).join("")+'</ul>':(S.auditLogLoading?'<p class="small dim">Audit Log লোড হচ্ছে…</p>':emptyHtml("এখনো কোনো Database Audit Log নেই।")))+
-            (S.auditLogHasMore?'<button class="btn-ghost" onclick="loadAuditLog(true)" '+(S.auditLogLoading?'disabled':'')+'>আরও দেখুন</button>':'')+
+            (S.auditLogHasMore?'<button class="btn-ghost" data-mm-action="loadAuditLog" data-mm-flag="true" '+(S.auditLogLoading?'disabled':'')+'>আরও দেখুন</button>':'')+
             '</section>';
         }
         var html = '<div class="stack">'+auditHtml+'<section class="card stack-sm"><div class="row"><h2 class="sec grow">🕘 পুরোনো কার্যক্রমের ইতিহাস</h2>' +
-          (canClear && rows.length ? '<button type="button" class="btn-ghost" style="color:var(--red)" onclick="clearHistory()">ইতিহাস মুছুন</button>' : '') +
+          (canClear && rows.length ? '<button type="button" class="btn-ghost" style="color:var(--red)" data-mm-action="clearHistory">ইতিহাস মুছুন</button>' : '') +
           '</div><p class="small dim">'+(S.cloudSession?'এটি আগের JSON Snapshot-এ থাকা Legacy History। নতুন পরিবর্তনের নির্ভরযোগ্য রেকর্ড উপরের Audit Log-এ সংরক্ষিত হয়।':'স্থানীয় ইতিহাসের সর্বশেষ ৫০০টি কার্যক্রম।')+'</p>' +
           (rows.length ? '<ul class="plain stack-sm">' + rows.map(function(x) {
             var d = new Date(x.at), stamp = isNaN(d.getTime()) ? "সময় অজানা" : d.toLocaleString("bn-BD");
             var details = "আগের তথ্য: " + JSON.stringify(x.before) + "\nপরের তথ্য: " + JSON.stringify(x.after);
             var restoreButton = x.action === "মুছুন" && S.cloudSession && S.cloudProfile && S.cloudProfile.role === "admin" && S.cloudProfile.status === "active"
-              ? '<button type="button" class="btn" onclick="restoreHistoryRecord(' + Number(x.id) + ')">↩️ এই তথ্য Restore করুন</button>' : '';
+              ? '<button type="button" class="btn" data-mm-action="restoreHistoryRecord" data-mm-id="' + Number(x.id) + '">↩️ এই তথ্য Restore করুন</button>' : '';
             return '<li class="card stack-sm"><div class="row"><strong class="grow">' + esc(x.label || x.type) +
               '</strong><span class="small dim">' + esc(stamp) + '</span></div><strong class="small">' +
               esc(x.type + " · " + x.action) + '</strong><details class="box"><summary>বিস্তারিত দেখুন</summary><pre>' +
@@ -1569,7 +1569,7 @@ function loadAuditLog(append) {
         var p = profileData(S.profileId, S.month);
         if (!p.member) {
           return '<section class="card welcome"><p>এই সদস্যকে পাওয়া যায়নি।</p>' +
-            '<button class="btn" onclick="closeProfile()">ফিরে যান</button></section>';
+            '<button class="btn" data-mm-action="closeProfile">ফিরে যান</button></section>';
         }
         var m = p.member;
         var summary = [
@@ -1577,7 +1577,7 @@ function loadAuditLog(append) {
           ["মিল খরচ", taka(m.mealCost)], ["ভাড়া-বিলের ভাগ", taka(m.fixedShare)],
           ["মোট খরচ", taka(m.mealCost + m.fixedShare)], ["মোট জমা", taka(m.deposit)]
         ];
-        var html = '<div class="stack"><div><button class="backbtn" onclick="closeProfile()">‹ ফিরে যান</button></div>' +
+        var html = '<div class="stack"><div><button class="backbtn" data-mm-action="closeProfile">‹ ফিরে যান</button></div>' +
           '<section class="hero" style="padding:1.25rem"><div class="row">' + avatarHtml(m, "lg") +
           '<div class="grow"><h2 class="truncate" style="font-size:1.5rem;margin:0">' + esc(m.name) +
           (m.active ? "" : " (নিষ্ক্রিয়)") + "</h2>" +
@@ -1597,27 +1597,27 @@ function loadAuditLog(append) {
         }
         html += '<div class="row" style="justify-content:center;margin-top:1rem">' +
           '<label class="pillbtn">' + (m.photo ? "📷 ছবি বদলান" : "📷 ছবি যোগ করুন") +
-          '<input aria-label="' + esc(m.name) + '-এর ছবি বেছে নিন" type="file" accept="image/*" class="hidden-file" onchange="pickProfilePhoto(this)" /></label>' +
-          (m.photo ? '<button class="pillbtn" onclick="removeProfilePhoto()">ছবি মুছুন</button>' : "") +
+          '<input aria-label="' + esc(m.name) + '-এর ছবি বেছে নিন" type="file" accept="image/*" class="hidden-file" data-mm-action="pickProfilePhoto" /></label>' +
+          (m.photo ? '<button class="pillbtn" data-mm-action="removeProfilePhoto">ছবি মুছুন</button>' : "") +
           "</div></section>";
 
         html += '<section class="card stack" style="gap:.75rem"><h3 class="sec">📤 বিবরণী পাঠান</h3>' +
           '<div><label class="f" for="preparer-name">হিসাব প্রস্তুতকারীর নাম</label>' +
           '<div class="row"><input id="preparer-name" class="input grow" value="' + esc(S.preparerName) +
-          '" placeholder="যেমন: শাহিদ" list="member-names" onchange="setPreparer(this.value)" />' +
+          '" placeholder="যেমন: শাহিদ" list="member-names" data-mm-action="setPreparer" />' +
           '<datalist id="member-names">' + S.members.map(function (x) {
             return '<option value="' + esc(x.name) + '"></option>';
           }).join("") + "</datalist>" +
-          '<button type="button" class="btn" onclick="savePreparer()">সংরক্ষণ</button></div>' +
+          '<button type="button" class="btn" data-mm-action="savePreparer">সংরক্ষণ</button></div>' +
           '<p class="small dim" style="margin:.25rem 0 0">এই নাম বিবরণীর ছবি ও হোয়াটসঅ্যাপ বার্তায় উল্লেখ থাকবে।</p></div>' +
-          '<button class="btn" style="width:100%" onclick="sendWhatsAppStatement()">হোয়াটসঅ্যাপে হিসাব বিবরণী পাঠান</button>' +
+          '<button class="btn" style="width:100%" data-mm-action="sendWhatsAppStatement">হোয়াটসঅ্যাপে হিসাব বিবরণী পাঠান</button>' +
           '<details class="box"><summary>📝 লিখিত বিবরণী দেখুন</summary><pre>' +
           esc(statementText(p).replace(/\*/g, "")) + "</pre>" +
-          '<button type="button" class="btn-ghost" onclick="copyWrittenStatement()">লিখিত হিসাব কপি করুন</button></details>' +
+          '<button type="button" class="btn-ghost" data-mm-action="copyWrittenStatement">লিখিত হিসাব কপি করুন</button></details>' +
           '<details class="box"><summary>🖼️ বিবরণীর ছবি দেখুন</summary>' +
           '<img id="statement-img" alt="' + esc(m.name) + "-এর " + monthLabel(S.month) + ' মাসের হিসাব বিবরণীর ছবি" />' +
           '<p class="small dim">নামানো ছবি খুঁজে না পেলে এই ছবিটার স্ক্রিনশট নিয়ে হোয়াটসঅ্যাপ কথোপকথনে অ্যাটাচ করে পাঠাতে পারবেন।</p></details>' +
-          '<button class="btn-ghost" style="width:100%" onclick="downloadStatementImage()">⬇️ ছবি নামান</button>' +
+          '<button class="btn-ghost" style="width:100%" data-mm-action="downloadStatementImage">⬇️ ছবি নামান</button>' +
           '<p class="small dim" style="margin:0">বাটনে চাপ দিলে বিবরণীর ছবি শেয়ার হবে এবং লিখিত হিসাব কপি হবে — শেয়ার মেনু থেকে হোয়াটসঅ্যাপ বেছে সদস্যের চ্যাটে ছবি পাঠিয়ে, কপি করা লিখিত হিসাবটা পেস্ট করে দিন।</p></section>';
 
         html += '<section class="stack-sm"><h3 class="sec">📅 মাস অনুযায়ী বিবরণী</h3><ul class="plain stack-sm">' +
@@ -1625,7 +1625,7 @@ function loadAuditLog(append) {
             return '<li><button class="card monthrow' + (x.month === S.month ? " current" : "") +
               '" aria-label="' + monthLabel(x.month) + ' মাসের বিবরণী দেখুন"' +
               (x.month === S.month ? ' aria-current="true"' : "") +
-              ' onclick="setProfileMonth(\'' + x.month + '\')">' +
+              ' data-mm-action="setProfileMonth" data-mm-month="' + esc(x.month) + '">' +
               '<span class="row" style="justify-content:space-between"><strong>' + monthLabel(x.month) +
               (x.month === S.month ? " (দেখছেন)" : "") + '</strong><strong class="' +
               (x.balance < 0 ? "neg" : "pos") + '">' + taka(x.balance) + "</strong></span>" +
@@ -1880,6 +1880,88 @@ function loadAuditLog(append) {
           showToast("লিখিত হিসাব কপি হয়েছে — ছবি তৈরি করা যায়নি, নিচের বিবরণী থেকে স্ক্রিনশট নিন");
         });
       }
+
+
+      function dispatchMmAction(element,event,eventType) {
+        var data=element.dataset||{},id=data.mmId==null?null:Number(data.mmId);
+        if(eventType==="submit")event.preventDefault();
+        switch(eventType+":"+data.mmAction) {
+          case "click:hideToast": hideToast(); break;
+          case "click:goTab": goTab(data.mmTab); break;
+          case "click:openProfile": openProfile(id); break;
+          case "click:shiftMonthUI": shiftMonthUI(Number(data.mmStep)); break;
+          case "click:stepMeal": stepMeal(id,Number(data.mmStep)); break;
+          case "click:fillDayMeals": fillDayMeals(); break;
+          case "click:bulkMonthMeals": bulkMonthMeals(); break;
+          case "click:monthMealTotal": monthMealTotal(); break;
+          case "click:cancelEditExpense": cancelEditExpense(); break;
+          case "click:startEditExpense": startEditExpense(id); break;
+          case "click:deleteExpense": deleteExpense(id); break;
+          case "click:cancelEditDeposit": cancelEditDeposit(); break;
+          case "click:startEditDeposit": startEditDeposit(id); break;
+          case "click:deleteDeposit": deleteDeposit(id); break;
+          case "click:clearNewPhoto": clearNewPhoto(); break;
+          case "click:removeEditPhoto": removeEditPhoto(); break;
+          case "click:cancelEditMember": cancelEditMember(); break;
+          case "click:startEditMember": startEditMember(id); break;
+          case "click:askDeleteMember": askDeleteMember(id); break;
+          case "click:deleteMember": deleteMember(id); break;
+          case "click:cloudConfigure": cloudConfigure(); break;
+          case "click:cloudLogin": cloudLogin(); break;
+          case "click:cloudSignup": cloudSignup(); break;
+          case "click:cloudResetPassword": cloudResetPassword(); break;
+          case "click:cloudLogout": cloudLogout(); break;
+          case "click:cloudRefresh": cloudRefresh(); break;
+          case "click:cloudImportLocal": cloudImportLocal(); break;
+          case "click:cloudLoadUsers": cloudLoadUsers(); break;
+          case "click:cloudOpenPermissions": cloudOpenPermissions(data.mmUserId); break;
+          case "click:uploadMyProfilePhoto": uploadMyProfilePhoto(); break;
+          case "click:cancelProfilePhotoPreview": cancelProfilePhotoPreview(); break;
+          case "click:cloudSaveMyProfile": cloudSaveMyProfile(data.mmFirstTime==="true"); break;
+          case "click:cloudSavePermissions": cloudSavePermissions(); break;
+          case "click:cloudClosePermissions": cloudClosePermissions(); break;
+          case "click:saveMessName": saveMessName(); break;
+          case "click:saveBackupToDevice": saveBackupToDevice(); break;
+          case "click:backupData": backupData(); break;
+          case "click:restoreSafetySnapshot": restoreSafetySnapshot(); break;
+          case "click:exportCSV": exportCSV(); break;
+          case "click:printReport": printReport(); break;
+          case "click:loadAuditLog": loadAuditLog(data.mmFlag==="true"); break;
+          case "click:clearHistory": clearHistory(); break;
+          case "click:restoreHistoryRecord": restoreHistoryRecord(id); break;
+          case "click:closeProfile": closeProfile(); break;
+          case "click:removeProfilePhoto": removeProfilePhoto(); break;
+          case "click:savePreparer": savePreparer(); break;
+          case "click:sendWhatsAppStatement": sendWhatsAppStatement(); break;
+          case "click:copyWrittenStatement": copyWrittenStatement(); break;
+          case "click:downloadStatementImage": downloadStatementImage(); break;
+          case "click:setProfileMonth": setProfileMonth(data.mmMonth); break;
+          case "change:setMealDate": setMealDate(element.value); break;
+          case "change:manualMeal": manualMeal(id,element); break;
+          case "change:pickNewPhoto": pickNewPhoto(element); break;
+          case "change:pickEditPhoto": pickEditPhoto(element); break;
+          case "change:cloudSetUser": cloudSetUser(data.mmUserId,data.mmField,element.value); break;
+          case "change:previewMyProfilePhoto": previewMyProfilePhoto(element); break;
+          case "change:updateSetting": updateSetting(data.mmSetting,element.value); break;
+          case "change:restoreData": restoreData(element); break;
+          case "change:pickProfilePhoto": pickProfilePhoto(element); break;
+          case "change:setPreparer": setPreparer(element.value); break;
+          case "submit:submitExpense": submitExpense(event); break;
+          case "submit:submitDeposit": submitDeposit(event); break;
+          case "submit:submitMember": submitMember(event); break;
+          case "submit:submitEditMember": submitEditMember(event); break;
+          default: return false;
+        }
+        return true;
+      }
+      function findMmActionElement(target,selector) {
+        if(!target)return null;
+        if(target.nodeType===3)target=target.parentElement;
+        return target&&target.closest?target.closest(selector):null;
+      }
+      document.addEventListener("click",function(event){var el=findMmActionElement(event.target,"[data-mm-action]");if(el)dispatchMmAction(el,event,"click");});
+      document.addEventListener("change",function(event){var el=findMmActionElement(event.target,"[data-mm-action]");if(el)dispatchMmAction(el,event,"change");});
+      document.addEventListener("submit",function(event){var el=findMmActionElement(event.target,"form[data-mm-action]");if(el)dispatchMmAction(el,event,"submit");});
 
       window.addEventListener("online",function(){if(!cloudOfflineMode)scheduleCloudSync();refreshGlobalSyncIndicator();});
       window.addEventListener("offline",refreshGlobalSyncIndicator);

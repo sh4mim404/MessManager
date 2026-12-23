@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <!-- GitHub Pages cannot set custom response headers; these meta policies are the supported document-level protections. -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; frame-src 'none'; script-src 'self' https://cdn.jsdelivr.net; script-src-elem 'self' https://cdn.jsdelivr.net; script-src-attr 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://matldhmoytjsoyydgiqn.supabase.co; connect-src 'self' https://matldhmoytjsoyydgiqn.supabase.co wss://matldhmoytjsoyydgiqn.supabase.co https://cdn.jsdelivr.net; worker-src 'self'; manifest-src 'self'; upgrade-insecure-requests" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; frame-src 'none'; script-src 'self' https://cdn.jsdelivr.net; script-src-elem 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://matldhmoytjsoyydgiqn.supabase.co; connect-src 'self' https://matldhmoytjsoyydgiqn.supabase.co wss://matldhmoytjsoyydgiqn.supabase.co https://cdn.jsdelivr.net; worker-src 'self'; manifest-src 'self'; upgrade-insecure-requests" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <link rel="icon" type="image/svg+xml" href="./icons/mess-logo.svg" />
     <link rel="manifest" href="./manifest.webmanifest"><meta name="theme-color" content="#14532d">
@@ -266,13 +266,13 @@
   <body>
     <main>
       <header>
-        <button class="monthbtn" aria-label="আগের মাস" onclick="shiftMonthUI(-1)">‹</button>
+        <button class="monthbtn" aria-label="আগের মাস" data-mm-action="shiftMonthUI" data-mm-step="-1">‹</button>
         <div>
           <h1><img src="./icons/mess-logo.svg" alt="" style="width:2.25rem;height:2.25rem;vertical-align:middle;border-radius:.65rem;margin-right:.25rem"> <span id="brand-title">মেস ম্যানেজার</span></h1>
           <p class="month" id="month-label"></p>
         </div>
-        <button class="monthbtn" aria-label="পরের মাস" onclick="shiftMonthUI(1)">›</button>
-        <button id="header-profile" class="header-profile" type="button" aria-label="আমার প্রোফাইল" onclick="goTab('my-profile')" hidden></button>
+        <button class="monthbtn" aria-label="পরের মাস" data-mm-action="shiftMonthUI" data-mm-step="1">›</button>
+        <button id="header-profile" class="header-profile" type="button" aria-label="আমার প্রোফাইল" data-mm-action="goTab" data-mm-tab="my-profile" hidden></button>
       </header>
       <div id="global-sync-indicator" class="global-sync-indicator" hidden role="status" aria-live="polite">
         <span data-sync-primary id="global-sync-primary"></span><span id="global-sync-detail"></span>
