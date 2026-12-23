@@ -181,7 +181,7 @@ function mergePendingSnapshots(base,local,remote){
  }
  for(const k of ["month","preparerName","settings"])out[k]=JSON.stringify(local[k])===JSON.stringify(base[k])?remote[k]:local[k];
  out.nextId=Math.max(Number(local.nextId)||1,Number(remote.nextId)||1);
- out.history=mergedHistory.slice(-500);
+ out.history=mergedHistory.filter(x=>x.action===tombstoneAction).concat(mergedHistory.filter(x=>x.action!==tombstoneAction).slice(-500));
  return out;
 }
 async function flushPendingState(currentState){
