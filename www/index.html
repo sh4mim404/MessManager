@@ -1186,6 +1186,8 @@
       // are combined; same-record conflicts use updatedAt, then local wins ties.
       function mergeCloudSnapshots(base,local,remote){
         var merged={};
+        var remoteHistory=Array.isArray(remote.history)?remote.history:[],localHistory=Array.isArray(local.history)?local.history:[];
+        var mergedHistory=remoteHistory.concat(localHistory.filter(function(x){return !remoteHistory.some(function(y){return JSON.stringify(x)===JSON.stringify(y);});}));
         ["members","deposits","expenses","meals"].forEach(function(key){
           var b=Array.isArray(base[key])?base[key]:[],l=Array.isArray(local[key])?local[key]:[],r=Array.isArray(remote[key])?remote[key]:[];
           var ids=[],seen={};[b,l,r].forEach(function(rows){rows.forEach(function(x){var k=String(x.id);if(!seen[k]){seen[k]=true;ids.push(k);}});});
@@ -1193,7 +1195,12 @@
           merged[key]=[];
           ids.forEach(function(id){
             var bv=bm[id],lv=lm[id],rv=rm[id],lc=JSON.stringify(lv)===JSON.stringify(bv),rc=JSON.stringify(rv)===JSON.stringify(bv),chosen;
-            if(lc)chosen=rv;else if(rc)chosen=lv;else if(!lv&&!rv)chosen=null;else if(!lv)chosen=rv;else if(!rv)chosen=lv;else{
+            if(bv&&(!lv||!rv)){
+              // Match offline merge: an explicit deletion wins over a concurrent edit.
+              chosen=undefined;
+              var already=mergedHistory.some(function(x){return x.action==="__SYNC_TOMBSTONE__"&&x.type===key&&String(x.recordId)===id;});
+              if(!already)mergedHistory.push({id:"tombstone:"+key+":"+id,action:"__SYNC_TOMBSTONE__",type:key,recordId:id,at:new Date().toISOString(),before:bv,after:null});
+            }else if(lc)chosen=rv;else if(rc)chosen=lv;else if(!lv&&!rv)chosen=null;else if(!lv)chosen=rv;else if(!rv)chosen=lv;else{
               var lt=Date.parse(lv.updatedAt||"")||0,rt=Date.parse(rv.updatedAt||"")||0;
               chosen=rt>lt?rv:lv;
             }
@@ -1202,7 +1209,7 @@
         });
         ["month","preparerName","settings"].forEach(function(k){merged[k]=JSON.stringify(local[k])===JSON.stringify(base[k])?remote[k]:local[k];});
         merged.nextId=Math.max(Number(local.nextId)||1,Number(remote.nextId)||1);
-        merged.history=(Array.isArray(remote.history)?remote.history:[]).concat((Array.isArray(local.history)?local.history:[]).filter(function(x){return !(remote.history||[]).some(function(y){return JSON.stringify(x)===JSON.stringify(y);});})).slice(-500);
+        merged.history=mergedHistory.filter(function(x){return x.action==="__SYNC_TOMBSTONE__";}).concat(mergedHistory.filter(function(x){return x.action!=="__SYNC_TOMBSTONE__";}).slice(-500));
         return merged;
       }
       function cloudPayloadFromRemote(d){
