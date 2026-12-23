@@ -423,7 +423,7 @@
               (m.expensePaid > 0 ? " (নিজের খরচ " + taka(m.expensePaid) + ")" : "") +
               " · মিল " + num(m.meals) + " · মিল খরচ " + taka(m.mealCost) +
               (m.fixedShare > 0 ? " · ভাড়া-বিল " + taka(m.fixedShare) : "") + "</span></span>" +
-            '<span class="mm-style-1ndon24"><span class="bold ' + (m.balance < 0 ?  mm-style-10m9b1r"neg" : "pos") + '">' + taka(m.balance) + "</span>" +
+            '<span class="mm-style-1ndon24"><span class="bold ' + (m.balance < 0 ? "neg" : "pos") + ' mm-style-10m9b1r">' + taka(m.balance) + "</span>" +
             '<span class="dim mm-style-1x6m5rc">' +
               (m.balance < 0 ? "দিতে হবে" : m.balance > 0 ? "ফেরত পাবেন" : "হিসাব মিলেছে") + (canOpenMemberProfiles ? " ›" : "") + "</span></span>" +
             (canOpenMemberProfiles ? "</button></li>" : "</div></li>");
