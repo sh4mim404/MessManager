@@ -1420,8 +1420,22 @@
         catch(e){showToast(e.message||"অ্যাকাউন্ট তৈরি হয়নি");}
       }
       async function cloudResetPassword(){try{var email=document.getElementById("cloud-email").value;if(!email)throw new Error("আগে Email লিখুন");await window.MessCloud.resetPassword(email);showToast("Password reset ইমেইল পাঠানো হয়েছে");}catch(e){showToast(e.message||"Reset ইমেইল পাঠানো যায়নি");}}
+      var cloudOfflineMode=false,cloudOnlineRestoreInFlight=false;
+      function restoreCachedCloudSession(session){
+        var userId=session&&session.user&&session.user.id;if(!userId)return false;
+        try{
+          if(localStorage.getItem(CLOUD_OWNER_KEY)!==userId)return false;
+          var profile=JSON.parse(localStorage.getItem("mess-manager-offline-profile-v1:"+userId)||"null");
+          var permissions=JSON.parse(localStorage.getItem("mess-manager-offline-permissions-v1:"+userId)||"null");
+          if(!profile||profile.user_id!==userId||profile.status!=="active"||!profile.name||!profile.phone||!permissions||typeof permissions!=="object")return false;
+          S.cloudSession=session;S.cloudProfile=profile;cloudPermissionCache=permissions;S.cloudReady=true;cloudOfflineMode=true;lastCloudSnapshot=null;
+          return true;
+        }catch(error){console.warn("Offline account restore unavailable",error);return false;}
+      }
       async function cloudAfterLogin(){
         S.cloudSession=await window.MessCloud.getSession();S.cloudProfile=await window.MessCloud.getMyProfile();S.cloudReady=false;cloudPermissionCache=await window.MessCloud.getMyPermissions();
+        if(S.cloudSession&&S.cloudSession.user){try{localStorage.setItem("mess-manager-offline-profile-v1:"+S.cloudSession.user.id,JSON.stringify(S.cloudProfile));localStorage.setItem("mess-manager-offline-permissions-v1:"+S.cloudSession.user.id,JSON.stringify(cloudPermissionCache));}catch(cacheError){console.warn("Offline account cache could not be saved",cacheError)}}
+        cloudOfflineMode=false;
         if(S.cloudProfile&&S.cloudProfile.status==="active"&&S.cloudProfile.name&&S.cloudProfile.phone){
           var pending=await window.MessCloud.getPendingSyncInfo();
           var remote=await window.MessCloud.pullState();
@@ -2036,11 +2050,12 @@ function historyHtml() {
         });
       }
 
-      window.addEventListener("online", scheduleCloudSync);
+      window.addEventListener("online",function(){if(!cloudOfflineMode)scheduleCloudSync();});
+      window.addEventListener("online",function(){if(!cloudOfflineMode||cloudOnlineRestoreInFlight||!S.cloudSession)return;cloudOnlineRestoreInFlight=true;cloudAfterLogin().then(function(){render();retryPendingCloudSync();}).catch(function(error){console.warn("Online account refresh deferred",error)}).finally(function(){cloudOnlineRestoreInFlight=false;});});
       loadState();
       if(window.MessCloud&&window.MessCloud.init()){
         window.MessCloud.getSession().then(async function(session){
-          if(session){try{await cloudAfterLogin();}catch(e){console.error("Cloud login restore failed",e);S.cloudSession=session;}}
+          if(session){try{await cloudAfterLogin();}catch(e){console.warn("Cloud login restore failed",e);if(!restoreCachedCloudSession(session)){S.cloudSession=session;S.cloudReady=false;showToast("অফলাইনে অ্যাকাউন্ট খোলা যাচ্ছে না—আগে একবার অনলাইনে প্রবেশ করুন।");}}}
           cloudSessionRestoring=false;
           render();
         }).catch(function(e){console.error("Session restoration failed",e);cloudSessionRestoring=false;render();showToast("অ্যাকাউন্ট যাচাই করা যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।");});

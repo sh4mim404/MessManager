@@ -18,7 +18,9 @@ const permissionEnforcementSql = read("supabase/migrations/202612220004_mess_per
 const serverReadSql = read("supabase/migrations/202612220005_server_read_permissions.sql");
 
 assert(cloudSource === cloudBundle, "src/cloud-sync.js and www/cloud-sync.js differ; run npm run build:plugins.");
-assert(sw.includes('const CACHE = "mess-manager-shell-v8";'), "Cloud sync changes must invalidate the previously cached app shell and cloud bundle");
+assert(sw.includes('const CACHE = "mess-manager-shell-v9";'), "Offline launch changes must invalidate the previously cached app shell and cloud bundle");
+assert(sw.includes("await cache.add(SUPABASE_SCRIPT)"), "Supabase client must be cached for offline session restoration");
+assert(sw.includes("url.origin === SUPABASE_ORIGIN") && sw.includes("cache.match(SUPABASE_SCRIPT)"), "Cached Supabase client must be served offline");
 assert(html.includes('src="\' + esc(m.photo) + \'"'), "Member photo URLs must be HTML-attribute escaped to prevent stored markup injection");
 console.log("✓ Browser cloud bundle matches source");
 assert(html.includes('id="header-profile"') && html.includes('onclick="goTab(\'my-profile\')"'), "Every authenticated page must expose the profile avatar shortcut");
@@ -88,6 +90,10 @@ console.log("✓ Permission refresh account-switch race regression invariants");
  
 // Session restoration must finish before the login gate can render.
 assert(html.includes("var cloudSessionRestoring = true;"), "App startup must begin in session-restoration state");
+assert(html.includes("function restoreCachedCloudSession(session)") && html.includes("S.cloudReady=true;cloudOfflineMode=true"), "A previously authenticated account must open its cached app data offline");
+assert(html.includes("mess-manager-offline-profile-v1:") && html.includes("mess-manager-offline-permissions-v1:"), "Offline account profile and permissions must be cached per account");
+assert(cloudSource.includes("async function getCurrentUserId(){const session=await getSession();return session&&session.user?session.user.id:null}"), "Pending offline writes must identify the persisted local session without requiring a network user lookup");
+assert(cloudSource.includes("function getStoredSession()") && cloudSource.includes("localStorage.getItem(\"sb-\"+ref+\"-auth-token\""), "Offline startup must recover the locally persisted Supabase session");
 const renderStart = html.indexOf("function render()");
 const restoreGuard = html.indexOf("if(cloudSessionRestoring)", renderStart);
 const authGate = html.indexOf('if(document.body.dataset.cloudGate==="auth")', renderStart);

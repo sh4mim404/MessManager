@@ -1,4 +1,6 @@
-const CACHE = "mess-manager-shell-v8";
+const CACHE = "mess-manager-shell-v9";
+const SUPABASE_SCRIPT = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js";
+const SUPABASE_ORIGIN = "https://cdn.jsdelivr.net";
 const ASSETS = [
   "./",
   "./index.html",
@@ -13,7 +15,10 @@ const STATIC_PATHS = new Set(ASSETS.map(path => new URL(path, self.registration.
 self.addEventListener("install", event => {
   event.waitUntil(
     caches.open(CACHE)
-      .then(cache => cache.addAll(ASSETS))
+      .then(async cache => {
+        await cache.addAll(ASSETS);
+        try { await cache.add(SUPABASE_SCRIPT); } catch (error) { console.warn("Supabase offline cache unavailable", error); }
+      })
       .then(() => self.skipWaiting())
   );
 });
@@ -36,6 +41,17 @@ self.addEventListener("fetch", event => {
   if (request.method !== "GET") return;
 
   const url = new URL(request.url);
+  if (url.origin === SUPABASE_ORIGIN && url.href === SUPABASE_SCRIPT) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      const cached = await cache.match(SUPABASE_SCRIPT);
+      if (cached) return cached;
+      const response = await fetch(request);
+      if (response && response.ok) await cache.put(SUPABASE_SCRIPT, response.clone());
+      return response;
+    })());
+    return;
+  }
   if (url.origin !== APP_ORIGIN) return;
 
   const isAppNavigation = request.mode === "navigate";
@@ -48,15 +64,16 @@ self.addEventListener("fetch", event => {
     const cache = await caches.open(CACHE);
 
     if (isAppNavigation) {
+      // Prefer the installed app shell immediately. The next service-worker
+      // install refreshes this cache, so navigation never depends on network.
+      const cachedShell = await cache.match("./index.html");
+      if (cachedShell) return cachedShell;
       try {
         const response = await fetch(request);
-        if (response && response.ok) {
-          // Cache only the app shell, never an API response.
-          return response;
-        }
+        if (response && response.ok) return response;
         throw new Error("Navigation request failed");
       } catch {
-        return (await cache.match("./index.html")) || Response.error();
+        return Response.error();
       }
     }
 

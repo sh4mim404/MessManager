@@ -45,7 +45,8 @@ async function signOut(){
  if(error)throw error;
 }
 async function resetPassword(email){const {error}=await requireClient().auth.resetPasswordForEmail(email.trim());if(error)throw error}
-async function getSession(){const {data,error}=await requireClient().auth.getSession();if(error)throw error;return data.session}
+function getStoredSession(){const cfg=getConfig();if(!cfg)return null;try{const ref=new URL(cfg.url).hostname.split(".")[0],stored=JSON.parse(localStorage.getItem("sb-"+ref+"-auth-token")||"null"),session=stored&&stored.currentSession||stored;return session&&session.user&&session.access_token?session:null}catch(_){return null}}
+async function getSession(){try{const {data,error}=await requireClient().auth.getSession();if(!error&&data&&data.session)return data.session;const stored=getStoredSession();if(stored)return stored;if(error)throw error;return null}catch(error){const stored=getStoredSession();if(stored)return stored;throw error}}
 function onAuthStateChange(cb){if(authListener)authListener.unsubscribe();authListener=requireClient().auth.onAuthStateChange((event,session)=>cb(event,session)).data.subscription;return authListener}
 async function getMyProfile(){const c=requireClient(),{data:{user}}=await c.auth.getUser();if(!user)return null;const {data,error}=await c.from("mess_profiles").select("user_id,email,name,phone,profile_image,role,status,created_at").eq("user_id",user.id).single();if(error)throw error;return data}
 async function pullState(){const c=requireClient(),result=await c.rpc("mess_get_permitted_state");if(!result.error){permissionRpcAvailable=true;const data=result.data;if(!data||!data.data)throw new Error("অনুমতি অনুযায়ী হিসাব আনা যায়নি");revision=Number(data.revision)||0;return data}if(result.error.code==="PGRST202"){permissionRpcAvailable=false;const fallback=await c.from("mess_state").select("data,revision,updated_at").eq("id",1).single();if(fallback.error){if(fallback.error.code==="42501")permissionRpcAvailable=null;throw fallback.error}revision=Number(fallback.data.revision)||0;return fallback.data}throw result.error}
@@ -134,7 +135,7 @@ async function removePendingIfMatches(key,expected){
   }
  }catch(error){if(!idbChecked)throw error;console.warn("Pending local mirror cleanup deferred",error)}
 }
-async function getCurrentUserId(){const {data,error}=await requireClient().auth.getUser();if(error)throw error;return data.user?data.user.id:null}
+async function getCurrentUserId(){const session=await getSession();return session&&session.user?session.user.id:null}
 function createPendingSnapshotId(){
  try{if(window.crypto&&typeof window.crypto.randomUUID==="function")return window.crypto.randomUUID()}catch(_){}
  return Date.now().toString(36)+"-"+Math.random().toString(36).slice(2)+"-"+Math.random().toString(36).slice(2);
