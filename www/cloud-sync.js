@@ -134,7 +134,7 @@ async function removePendingIfMatches(key,expected){
   }
  }catch(error){if(!idbChecked)throw error;console.warn("Pending local mirror cleanup deferred",error)}
 }
-async function getCurrentUserId(){const {data,error}=await requireClient().auth.getUser();if(error)throw error;return data.user?data.user.id:null}
+async function getCurrentUserId(){const c=requireClient();try{const {data,error}=await c.auth.getSession();if(!error&&data&&data.session&&data.session.user)return data.session.user.id}catch(error){console.warn("Session user lookup fallback",error)}const cfg=getConfig();if(cfg){try{const ref=new URL(cfg.url).hostname.split(".")[0],stored=JSON.parse(localStorage.getItem("sb-"+ref+"-auth-token")||"null"),session=stored&&stored.currentSession||stored;return session&&session.user?session.user.id:null}catch(_){}}return null}
 function createPendingSnapshotId(){
  try{if(window.crypto&&typeof window.crypto.randomUUID==="function")return window.crypto.randomUUID()}catch(_){}
  return Date.now().toString(36)+"-"+Math.random().toString(36).slice(2)+"-"+Math.random().toString(36).slice(2);
