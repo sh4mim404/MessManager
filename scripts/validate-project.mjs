@@ -67,6 +67,9 @@ assert(actionCalls.some(call => call[0] === "deleteDeposit" && call[1] === 24), 
 actionCalls.length = 0;
 dispatchMmAction({dataset:{mmAction:"deleteMember",mmId:"25"}},{preventDefault(){}}, "click");
 assert(actionCalls.some(call => call[0] === "deleteMember" && call[1] === 25), "Delegated member deletion must retain the numeric record ID.");
+assert(appJs.includes("data-mm-action=\"deleteExpense\" data-mm-id=\"' + Number(e.id) + '\""), "Expense delete markup must pass its record ID.");
+assert(appJs.includes("data-mm-action=\"deleteDeposit\" data-mm-id=\"' + Number(d.depositId) + '\""), "Deposit delete markup must pass its record ID.");
+assert(appJs.includes("data-mm-action=\"deleteMember\" data-mm-id=\"' + Number(m.id) + '\""), "Member delete markup must pass its record ID.");
 actionCalls.length = 0;
 dispatchMmAction({dataset:{mmAction:"cloudSetUser",mmUserId:"user-123",mmField:"role"},value:"admin"},{preventDefault(){}}, "change");
 assert(actionCalls.some(call => call[0] === "cloudSetUser" && call[1] === "user-123" && call[2] === "role" && call[3] === "admin"), "Delegated account controls must preserve explicit string/value arguments.");
@@ -348,7 +351,7 @@ for (const match of html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/gi
 }
 console.log("✓ All local script assets exist");
 
-for (const file of ["src/cloud-sync.js", "src/native-share.js", "www/service-worker.js"]) {
+for (const file of ["www/app.js", "src/cloud-sync.js", "src/native-share.js", "www/service-worker.js"]) {
   const result = spawnSync(process.execPath, ["--check", file], { cwd: root, encoding: "utf8" });
   assert(result.status === 0, file + " syntax check failed: " + (result.stderr || result.stdout));
 }
