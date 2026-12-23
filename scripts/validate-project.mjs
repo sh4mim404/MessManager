@@ -39,7 +39,7 @@ for (const asset of ["./app.js", "./cloud-retry.js", "./register-service-worker.
   assert(syntax.status === 0, assetPath + " must pass Node syntax validation: " + syntax.stderr);
 }
 const inlineHandlerCount = ((html + appJs).match(/\s(?:onclick|onchange|onsubmit)\s*=/gi) || []).length;
-assert(inlineHandlerCount > 0, "The transitional event-handler allowance must be backed by known inline handlers.");
+assert(inlineHandlerCount === 84, "Expected the reviewed 84 inline event handlers; update this inventory when migrating delegated handlers.");
 assert(csp.includes("script-src-attr 'unsafe-inline'"), "Inline event handlers must remain explicitly isolated to script-src-attr until delegated-handler migration is complete.");
 assert(serviceWorker.includes('mess-manager-shell-v14'), "The service-worker cache version must be bumped when external app scripts are added.");
 console.log("✓ Browser CSP: external scripts only; inline handlers isolated to script-src-attr; offline assets and syntax validated");
