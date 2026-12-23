@@ -1144,7 +1144,7 @@
       window.addEventListener("focus",cloudRefreshPermissions);
       var CLOUD_BASELINE_PREFIX="mess-manager-cloud-baseline-v1:";
       var CLOUD_OWNER_KEY="mess-manager-cloud-owner-v1";
-      var cloudSyncInFlight=false;
+      var cloudSyncInFlight=0;
       function cloudBaselineKey(userId){return CLOUD_BASELINE_PREFIX+String(userId||"");}
       function readCloudBaseline(userId){try{var raw=localStorage.getItem(cloudBaselineKey(userId));var item=raw?JSON.parse(raw):null;return item&&typeof item.snapshot==="string"?item:null;}catch(_){return null;}}
       function writeCloudBaseline(userId,remoteRevision,snapshot){
@@ -1166,21 +1166,21 @@
         clearTimeout(cloudSyncTimer);
         var payload=JSON.parse(JSON.stringify(cloudPayload())),snapshot=JSON.stringify(payload);
         if(snapshot===lastCloudSnapshot)return false;
-        cloudSyncInFlight=true;
+        cloudSyncInFlight++;
         try{
           var result=await window.MessCloud.pushState(payload);
           lastCloudSnapshot=snapshot;
           if(S.cloudSession&&S.cloudSession.user)writeCloudBaseline(S.cloudSession.user.id,result.revision,snapshot);
           recordCloudSuccess();
           return true;
-        }finally{cloudSyncInFlight=false;}
+        }finally{cloudSyncInFlight=Math.max(0,cloudSyncInFlight-1);}
       }
       function scheduleCloudSync(){
         if(cloudApplyingRemote||!S.cloudReady||!S.cloudProfile||S.cloudProfile.status!=="active"||!window.MessCloud)return;
         var payload=JSON.parse(JSON.stringify(cloudPayload())),snapshot=JSON.stringify(payload);if(snapshot===lastCloudSnapshot)return;
         clearTimeout(cloudSyncTimer);
         cloudSyncTimer=setTimeout(async function(){
-          cloudSyncInFlight=true;
+          cloudSyncInFlight++;
           try{
             var result=await window.MessCloud.pushState(payload);
             lastCloudSnapshot=snapshot;
@@ -1188,7 +1188,7 @@
             recordCloudSuccess();var el=document.getElementById("cloud-sync-status");if(el)el.textContent="☁️ অনলাইনে সিঙ্ক হয়েছে";
             if(JSON.stringify(cloudPayload())!==lastCloudSnapshot)scheduleCloudSync();
           }catch(e){console.error("Cloud sync failed",e);var el=document.getElementById("cloud-sync-status");if(e.code==="SYNC_CONFLICT"){try{await window.MessCloud.enqueuePendingState(cloudPayload(),true);}catch(queueError){console.error("Conflict snapshot save failed",queueError);}if(el)el.textContent="⚠️ অন্য Admin পরিবর্তন করেছেন—আপনার পরিবর্তন আলাদা করে সংরক্ষিত, review দরকার";}else{try{await window.MessCloud.enqueuePendingState(cloudPayload(),false);if(el)el.textContent="📴 অফলাইন পরিবর্তন ডিভাইসে সংরক্ষিত · Sync অপেক্ষমাণ";}catch(queueError){console.error("Offline queue failed",queueError);if(el)el.textContent="⚠️ সিঙ্ক হয়নি—ব্যাকআপ নিন";}}}
-          finally{cloudSyncInFlight=false;}
+          finally{cloudSyncInFlight=Math.max(0,cloudSyncInFlight-1);}
         },900);
       }
       function cloudPanelHtml(){
@@ -1371,7 +1371,7 @@
           if(S.cloudProfile.role==="admin"&&S.cloudReady){try{var profiles=await window.MessCloud.listProfiles();cloudUsersCache=profiles;syncCloudProfilesToMembers(profiles);}catch(profileError){console.warn("Member profiles could not be synchronized",profileError);}}
           if(S.cloudReady)window.MessCloud.subscribe(function(row){
             if(!row.data||!Array.isArray(row.data.members))return;
-            if(cloudSyncInFlight)return;
+            if(cloudSyncInFlight>0)return;
             if(JSON.stringify(cloudPayload())!==lastCloudSnapshot){
               S.cloudReady=false;
               window.MessCloud.enqueuePendingState(cloudPayload(),true).catch(function(error){console.error("Realtime conflict snapshot save failed",error);});
