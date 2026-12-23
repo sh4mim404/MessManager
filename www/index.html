@@ -1199,6 +1199,25 @@
           finally{cloudSyncInFlight=Math.max(0,cloudSyncInFlight-1);}
         },900);
       }
+      function pendingReviewHtml(){
+        if(!pendingReviewData||!pendingReviewData.pending)return '<section class="card stack-sm"><h3 class="sec">অপেক্ষমাণ পরিবর্তন</h3><p class="small dim">এই Admin অ্যাকাউন্টের জন্য কোনো অপেক্ষমাণ পরিবর্তন নেই। অন্য অ্যাকাউন্ট বা অন্য ডিভাইসের Local Pending এখানে দেখা যাবে না।</p></section>';
+        var r=pendingReviewData,st=r.state||{},cur=r.current||{},count=function(a){return Array.isArray(a)?a.length:0;};
+        return '<section class="card stack-sm"><h3 class="sec">🔎 পরিবর্তন যাচাই</h3><p class="small dim">তৈরির সময়: '+esc(r.createdAt||"অজানা")+'</p><div class="settings-stat"><span>ভিত্তি Revision</span><strong>'+r.baseRevision+'</strong></div><div class="settings-stat"><span>সার্ভারের বর্তমান Revision</span><strong>'+r.currentRevision+'</strong></div><div class="settings-stat"><span>সদস্য · জমা · খরচ · মিল (অপেক্ষমাণ)</span><strong>'+count(st.members)+' · '+count(st.deposits)+' · '+count(st.expenses)+' · '+count(st.meals)+'</strong></div><div class="settings-stat"><span>সদস্য · জমা · খরচ · মিল (সার্ভার)</span><strong>'+count(cur.members)+' · '+count(cur.deposits)+' · '+count(cur.expenses)+' · '+count(cur.meals)+'</strong></div>'+(r.canApprove?'<p class="small">Revision মিলে গেছে। যাচাই শেষে Approve করা যাবে।</p>':'<p class="err">সার্ভারে এর মধ্যে নতুন পরিবর্তন এসেছে। নিরাপত্তার জন্য Approve বন্ধ আছে। Reject করতে পারবেন; Approve করার আগে হিসাব ম্যানুয়ালি মিলিয়ে নতুন সমন্বয় প্রয়োজন।</p>')+'<div class="grid2"><button class="btn cloud-action" onclick="cloudApprovePending()" '+(!r.canApprove?'disabled':'')+'>Approve ও Sync</button><button class="btn-ghost cloud-action" onclick="cloudRejectPending()">Reject</button></div><button class="btn-ghost cloud-action" onclick="cloudLoadPendingReview()">আবার যাচাই</button></section>';
+      }
+      async function cloudLoadPendingReview(){
+        try{pendingReviewData=await window.MessCloud.getPendingSyncReview();render();if(!pendingReviewData.pending)showToast("কোনো অপেক্ষমাণ পরিবর্তন নেই");}
+        catch(e){showToast(e.message||"Review তথ্য আনা যায়নি");}
+      }
+      async function cloudApprovePending(){
+        if(!confirm("অপেক্ষমাণ সম্পূর্ণ হিসাবটি সার্ভারে Sync করবেন?"))return;
+        try{var result=await window.MessCloud.approvePendingSync();var remote=await window.MessCloud.pullState();if(remote.data&&Array.isArray(remote.data.members)){applyCloudPayload(remote.data,remote.revision);S.cloudReady=true;}pendingReviewData=null;render();showToast("পরিবর্তন Approve ও Sync হয়েছে ✓");}
+        catch(e){showToast(e.message||"Approve করা যায়নি");}
+      }
+      async function cloudRejectPending(){
+        if(!confirm("অপেক্ষমাণ পরিবর্তন বাতিল করবেন? সার্ভারের বর্তমান হিসাব অপরিবর্তিত থাকবে।"))return;
+        try{await window.MessCloud.rejectPendingSync();pendingReviewData=null;render();showToast("অপেক্ষমাণ পরিবর্তন Reject হয়েছে");}
+        catch(e){showToast(e.message||"Reject করা যায়নি");}
+      }
       function cloudPanelHtml(){
         var cfg=window.MessCloud&&window.MessCloud.getConfig();
         if(!cfg)return '<section class="card stack-sm"><h2 class="sec">☁️ Admin / User ও Online Sync</h2><p class="small dim">অনলাইন সিস্টেম চালু করতে Supabase Project URL ও Publishable Key দিন। এগুলো Supabase Dashboard → Project Settings → API থেকে পাবেন।</p><label class="f">Project URL</label><input id="cloud-url" class="input" type="url" placeholder="https://your-project.supabase.co"><label class="f">Publishable / anon key</label><input id="cloud-key" class="input" type="password" autocomplete="off" placeholder="sb_publishable_..."><button class="btn cloud-action" onclick="cloudConfigure()">অনলাইন সংযোগ সেটআপ</button></section>';
@@ -1209,7 +1228,7 @@
         var role=p.role==="admin"?"Admin":"User";
         var html='<section class="card stack-sm"><h2 class="sec">☁️ Online Sync</h2><p><strong>'+esc(p.email)+'</strong> · '+role+'</p><p id="cloud-sync-status" class="small dim">☁️ সংযোগ প্রস্তুত</p><div class="settings-stat"><span>ইন্টারনেট</span><strong id="cloud-network-state">যাচাই হচ্ছে…</strong></div><div class="settings-stat"><span>অপেক্ষমাণ সিঙ্ক</span><strong id="cloud-pending-state">যাচাই হচ্ছে…</strong></div><div class="settings-stat"><span>সর্বশেষ সফল সিঙ্ক</span><strong id="cloud-last-sync">এখনও জানা নেই</strong></div><div class="grid2"><button class="btn-ghost cloud-action" onclick="cloudRefresh()">সর্বশেষ হিসাব আনুন</button><button class="btn-ghost cloud-action" onclick="cloudLogout()">Logout</button></div>';
         if(p.role==="admin"){
-          html+='<p class="small dim">এই ডিভাইসের পুরোনো Local হিসাব প্রথমবার অনলাইনে তুলতে নিচের Import ব্যবহার করুন। এতে বর্তমান Online হিসাব প্রতিস্থাপিত হবে।</p><button class="btn cloud-action" onclick="cloudImportLocal()">এই ডিভাইসের হিসাব Online-এ Import</button><button class="btn-ghost cloud-action" onclick="cloudLoadUsers()">User Account পরিচালনা</button>';
+          html+='<button class="btn-ghost cloud-action" onclick="cloudLoadPendingReview()">অপেক্ষমাণ পরিবর্তন Review</button>'+(pendingReviewData!==null?pendingReviewHtml():'')+'<p class="small dim">এই ডিভাইসের পুরোনো Local হিসাব প্রথমবার অনলাইনে তুলতে নিচের Import ব্যবহার করুন। এতে বর্তমান Online হিসাব প্রতিস্থাপিত হবে।</p><button class="btn cloud-action" onclick="cloudImportLocal()">এই ডিভাইসের হিসাব Online-এ Import</button><button class="btn-ghost cloud-action" onclick="cloudLoadUsers()">User Account পরিচালনা</button>';
           if(cloudUsersCache.length)html+='<div class="cloud-users">'+cloudUsersCache.map(function(u){return '<div class="cloud-user"><div class="meta"><strong>'+esc(u.name||"নাম দেওয়া হয়নি")+'</strong><div class="small dim">'+esc(u.phone||"মোবাইল দেওয়া হয়নি")+' · '+esc(u.email)+'</div><div class="small dim">'+esc(u.role)+' · '+esc(u.status)+'</div></div><select class="input" aria-label="Role" onchange="cloudSetUser(\''+u.user_id+'\',\'role\',this.value)" '+(u.user_id===p.user_id?'disabled':'')+'><option value="user"'+(u.role==="user"?" selected":"")+'>User</option><option value="admin"'+(u.role==="admin"?" selected":"")+'>Admin</option></select><select class="input" aria-label="Status" onchange="cloudSetUser(\''+u.user_id+'\',\'status\',this.value)" '+(u.user_id===p.user_id?'disabled':'')+'><option value="pending"'+(u.status==="pending"?" selected":"")+'>Pending</option><option value="active"'+(u.status==="active"?" selected":"")+'>Active</option><option value="disabled"'+(u.status==="disabled"?" selected":"")+'>Disabled</option></select><button class="btn-ghost cloud-action" type="button" onclick="cloudOpenPermissions(\''+u.user_id+'\')">অনুমতি</button></div>';}).join("")+'</div>'+cloudPermissionEditorHtml();
         }else html+='<p class="small dim">User অ্যাকাউন্টে হিসাব দেখা যাবে; পরিবর্তন Admin-এর অনুমতিতে হবে।</p>';
         return html+'</section>';
