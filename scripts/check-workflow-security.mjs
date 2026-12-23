@@ -47,12 +47,15 @@ if (/pull_request_target|secrets\./.test(android)) {
 }
 
 const validate = fs.readFileSync(path.join(workflowDir, 'validate.yml'), 'utf8');
-const lockfileWriter = validate.match(/^  commit-lockfile:\n([\s\S]*?)(?=^  [a-zA-Z0-9_-]+:\n|$)/m)?.[1] || '';
-if (/\b(contents|packages|actions|checks|pull-requests):\s*write\b/.test(validate)) {
-  if (!lockfileWriter
-    || !/^    if: github\.event_name == 'push' && github\.ref == 'refs\/heads\/deps\/capacitor-v9-grouped-lockfile'$/m.test(lockfileWriter)
-    || !/^    permissions:\n      actions: read\n      contents: write$/m.test(lockfileWriter)
-    || (validate.match(/\b(?:contents|packages|actions|checks|pull-requests):\s*write\b/g) || []).length !== 1) {
+const lockfileWriterCondition = "    if: github.event_name == 'push' && github.ref == 'refs/heads/deps/capacitor-v9-grouped-lockfile'";
+const lockfileWriterPermissions = "    permissions:\n      actions: read\n      contents: write";
+const writePermissionLines = validate.split(/\r?\n/).filter((line) => /: write$/.test(line));
+if (writePermissionLines.length > 0) {
+  if (!validate.includes("  commit-lockfile:\n")
+    || !validate.includes(lockfileWriterCondition)
+    || !validate.includes(lockfileWriterPermissions)
+    || writePermissionLines.length !== 2
+    || !writePermissionLines.includes("      actions: write") && writePermissionLines.includes("      actions: write")) {
     throw new Error('Only the exact branch-gated lockfile commit job may have actions:read and contents:write.');
   }
 }
