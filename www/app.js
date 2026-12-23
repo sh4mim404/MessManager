@@ -594,8 +594,7 @@
         var f = editing || { title: "", amount: "", date: defaultDate(), category: "বাজার", paidBy: null };
         var canSubmitExpense=cloudHasPermission(editing?"expenses_edit":"expenses_add");
         var html = '<div class="stack">';
-        if(canSubmitExpense){ html += '<form class="card stack' + (editing ?  mm-style-1web8hx" editing" : "") +
-          '" data-mm-action="submitExpense">' +
+        if(canSubmitExpense){ html += '<form class="card stack mm-form-stack' + (editing ? " editing" : "") + '" data-mm-action="submitExpense">' +
           '<h2 class="sec">' + (editing ? "✏️ খরচ বদলান" : "🛒 নতুন খরচ") + "</h2>" +
           '<div><label class="f" for="exp-title">বিবরণ</label>' +
           '<input id="exp-title" class="input" value="' + esc(f.title) + '" placeholder="যেমন: চাল ২৫ কেজি, মাছ-সবজি" /></div>' +
@@ -699,7 +698,7 @@
         var editing = ui.editingDepositId != null ? S.deposits.find(function(d){return d.id===ui.editingDepositId;}) : null;
         var canSubmitDeposit=cloudHasPermission(editing?"deposits_edit":"deposits_add");
         var html = '<div class="stack">';
-        if(canSubmitDeposit){ html += '<form class="card stack' + (editing ?  mm-style-1web8hx" editing" : "") + '" data-mm-action="submitDeposit">' +
+        if(canSubmitDeposit){ html += '<form class="card stack mm-form-stack' + (editing ? " editing" : "") + '" data-mm-action="submitDeposit">' +
           '<h2 class="sec">' + (editing ? "✏️ জমার তথ্য বদলান" : "💰 নতুন জমা") + '</h2>' +
           '<div><label class="f" for="dep-member">সদস্য</label><select id="dep-member" class="input">' +
           S.members.map(function (m) { return '<option value="' + m.id + '"' + (editing && editing.memberId===m.id ? " selected" : "") + '>' + esc(m.name) + "</option>"; }).join("") +
