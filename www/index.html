@@ -1304,7 +1304,7 @@
         if(!S.cloudSession)return cloudPanelHtml();
         var p=S.cloudProfile;
         if(!p)return '<section class="card stack-sm"><h2 class="sec">অ্যাকাউন্ট যাচাই</h2><p class="err">প্রোফাইল তথ্য আনা যাচ্ছে না। Logout করে আবার Login করুন।</p><button class="btn cloud-action" onclick="cloudLogout()">Logout</button></section>';
-        if(!p.name||!p.phone)return '<section class="card stack-sm"><h2 class="sec">সদস্যের পরিচিতি সম্পূর্ণ করুন</h2><p class="small dim">নাম, মোবাইল নম্বর ও প্রোফাইল ছবি যোগ করুন। এগুলো মেসের সদস্য তালিকায় আপনার পরিচয় হিসেবে ব্যবহৃত হবে।</p>'+profileEditFields(p,true)+'</section>';
+        if(!p.name||!p.phone)return '<section class="card stack-sm"><h2 class="sec">সদস্যের পরিচিতি সম্পূর্ণ করুন</h2><p class="small dim">নাম ও মোবাইল নম্বর যোগ করুন। প্রোফাইল ছবি দিতে ছবির জায়গায় চাপ দিন।</p><div class="my-profile-card">'+profilePhotoPickerHtml(p)+'</div>'+profileEditFields(p,true)+'</section>';
         if(p.status!=="active")return '<section class="card stack-sm"><h2 class="sec">অনুমোদনের অপেক্ষায়</h2><p>'+esc(p.name)+' · '+esc(p.phone)+'</p><p class="small dim">Admin আপনার অ্যাকাউন্ট Active করলে অ্যাপ ব্যবহার করতে পারবেন।</p><button class="btn cloud-action" onclick="cloudLogout()">Logout</button></section>';
         return '<section class="card stack-sm"><h2 class="sec">প্রোফাইল সম্পূর্ণ হয়েছে</h2><p>'+esc(p.name)+' · '+esc(p.phone)+'</p><p class="small dim">অ্যাকাউন্ট লোড হচ্ছে…</p></section>';
       }
@@ -2071,11 +2071,27 @@ function historyHtml() {
     </script>
 
     <script>
-      window.addEventListener("online",async function(){
-        if(!S.cloudReady||!S.cloudProfile||S.cloudProfile.status!=="active"||!window.MessCloud)return;
-        try{var result=await window.MessCloud.flushPendingState(cloudPayload());if(result.synced){lastCloudSnapshot=JSON.stringify(cloudPayload());if(S.cloudSession&&S.cloudSession.user&&result.result)writeCloudBaseline(S.cloudSession.user.id,result.result.revision,lastCloudSnapshot);recordCloudSuccess();var el=document.getElementById("cloud-sync-status");if(el)el.textContent="☁️ অফলাইন পরিবর্তন Sync হয়েছে";showToast("ইন্টারনেট ফিরেছে—অপেক্ষমাণ পরিবর্তন Sync হয়েছে ✓");}}
-        catch(e){console.warn("Offline queue retry failed",e);var el=document.getElementById("cloud-sync-status");if(el)el.textContent=e.code==="SYNC_CONFLICT"?"⚠️ Sync Conflict—Admin review দরকার":"⚠️ Sync অপেক্ষমাণ";}
-      });
+      var pendingRetryInFlight=false;
+      async function retryPendingCloudSync(){
+        if(pendingRetryInFlight||!navigator.onLine||!S.cloudReady||!S.cloudProfile||S.cloudProfile.status!=="active"||!window.MessCloud)return;
+        pendingRetryInFlight=true;
+        try{
+          var result=await window.MessCloud.flushPendingState(cloudPayload());
+          if(result.synced){
+            var remote=await window.MessCloud.pullState();
+            if(remote.data&&Array.isArray(remote.data.members)){applyCloudPayload(remote.data,remote.revision);S.cloudReady=true;lastCloudSnapshot=JSON.stringify(cloudPayload());}
+            if(S.cloudSession&&S.cloudSession.user&&result.result)writeCloudBaseline(S.cloudSession.user.id,result.result.revision,lastCloudSnapshot);
+            recordCloudSuccess();var el=document.getElementById("cloud-sync-status");if(el)el.textContent="☁️ সব পরিবর্তন স্বয়ংক্রিয়ভাবে Sync হয়েছে";
+            render();showToast("ইন্টারনেট ফিরেছে—অফলাইন পরিবর্তন স্বয়ংক্রিয়ভাবে Sync হয়েছে ✓");
+          }
+        }catch(e){
+          console.warn("Automatic offline merge retry deferred",e);
+          var el=document.getElementById("cloud-sync-status");if(el)el.textContent="⏳ পরিবর্তন নিরাপদে রাখা হয়েছে—স্বয়ংক্রিয় Sync আবার চেষ্টা হবে";
+        }finally{pendingRetryInFlight=false;}
+      }
+      window.addEventListener("online",retryPendingCloudSync);
+      window.addEventListener("focus",retryPendingCloudSync);
+      document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")retryPendingCloudSync();});
     </script>
   <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js").catch(()=>{}));}</script>
   </body>
