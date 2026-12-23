@@ -148,9 +148,9 @@ assert(serverReadSql.includes("before_value := before_value - 'deposits' - 'meal
 assert(serverReadSql.includes("এই তালিকায় নতুন তথ্য যোগ করার অনুমতি নেই"), "Unauthorized array additions must be rejected");
 assert(app.includes("cloudRequirePermission"), "Client permission guards are missing");
 assert(app.includes("cloudCanViewTab"), "View permission navigation guards are missing");
-const permissionRefreshStart = html.indexOf("async function cloudRefreshPermissions()");
-const permissionRefreshEnd = html.indexOf("document.addEventListener(\"visibilitychange\"", permissionRefreshStart);
-const permissionRefreshSource = html.slice(permissionRefreshStart, permissionRefreshEnd);
+const permissionRefreshStart = app.indexOf("async function cloudRefreshPermissions()");
+const permissionRefreshEnd = app.indexOf("document.addEventListener(\"visibilitychange\"", permissionRefreshStart);
+const permissionRefreshSource = app.slice(permissionRefreshStart, permissionRefreshEnd);
 assert(permissionRefreshSource.includes("var refreshUserId=S.cloudSession.user&&S.cloudSession.user.id;"), "Permission refresh must capture the initiating account ID");
 assert(permissionRefreshSource.includes("S.cloudSession.user.id!==refreshUserId"), "Permission refresh must reject results from a previous account");
 assert(permissionRefreshSource.includes("profile.user_id!==refreshUserId"), "Permission refresh must verify the returned profile belongs to the initiating account");
@@ -163,9 +163,9 @@ assert(app.includes("function restoreCachedCloudSession(session)") && app.includ
 assert(app.includes("mess-manager-offline-profile-v1:") && app.includes("mess-manager-offline-permissions-v1:"), "Offline account profile and permissions must be cached per account");
 assert(cloudSource.includes("async function getCurrentUserId(){const session=await getSession();return session&&session.user?session.user.id:null}"), "Pending offline writes must identify the persisted local session without requiring a network user lookup");
 assert(cloudSource.includes("function getStoredSession()") && cloudSource.includes("localStorage.getItem(\"sb-\"+ref+\"-auth-token\""), "Offline startup must recover the locally persisted Supabase session");
-const renderStart = html.indexOf("function render()");
-const restoreGuard = html.indexOf("if(cloudSessionRestoring)", renderStart);
-const authGate = html.indexOf('if(document.body.dataset.cloudGate==="auth")', renderStart);
+const renderStart = app.indexOf("function render()");
+const restoreGuard = app.indexOf("if(cloudSessionRestoring)", renderStart);
+const authGate = app.indexOf('if(document.body.dataset.cloudGate==="auth")', renderStart);
 assert(renderStart >= 0 && restoreGuard > renderStart && authGate > restoreGuard, "Session-restoration screen must render before the login/signup gate");
 assert(app.includes('window.MessCloud.getSession().then(async function(session){'), "Startup must await the persisted cloud session");
 assert(app.includes("cloudSessionRestoring=false;\n          render();"), "Successful session restoration must release the loading screen before rendering");
@@ -215,9 +215,9 @@ assert(permissionEnforcementSql.includes("'expenses_add','expenses_edit','expens
 
 // Permission Matrix audit: client and database must honor explicit User grants.
 const permissionMatrixAuditSql = read("supabase/migrations/20261223112506_permission_matrix_enforcement.sql");
-const permissionGateStart = html.indexOf("function cloudHasPermission(key){");
-const permissionGateEnd = html.indexOf("function cloudRequirePermission", permissionGateStart);
-const permissionGate = html.slice(permissionGateStart, permissionGateEnd);
+const permissionGateStart = app.indexOf("function cloudHasPermission(key){");
+const permissionGateEnd = app.indexOf("function cloudRequirePermission", permissionGateStart);
+const permissionGate = app.slice(permissionGateStart, permissionGateEnd);
 assert(permissionGateStart >= 0 && permissionGateEnd > permissionGateStart, "Permission gate must exist");
 assert(!/members_manage|meals_\(add\|edit\|delete\)/.test(permissionGate), "Client must not auto-grant write permissions to Users");
 assert(permissionGate.includes("return cloudPermissionCache[key]===true"), "User permissions must require an explicit true grant");
@@ -247,10 +247,10 @@ assert(!cloudSource.includes("if(item.blocked)return {synced:false,pending:true,
 assert(app.includes('async function cloudLoadUsers(){if(!S.cloudProfile||S.cloudProfile.role!=="admin"||S.cloudProfile.status!=="active")'), "User list refresh must require an active Admin");
 assert(app.includes('if(!S.cloudProfile||S.cloudProfile.role!=="admin"||S.cloudProfile.status!=="active"){showToast("শুধু সক্রিয় Admin অ্যাকাউন্ট পরিবর্তন করতে পারবেন")'), "Role/status changes must require an active Admin");
 assert(cloudSource.includes("if(Number(item.baseRevision)!==revision){") && cloudSource.includes("const baseSnapshot=item.baseSnapshot||(baseRecord&&baseRecord.snapshot)") && cloudSource.includes("if(!baseSnapshot)"), "Pending sync must merge against its captured baseline and preserve older data when no baseline exists");
-const mergeStart = html.indexOf("function mergeCloudSnapshots(base,local,remote){");
-const mergeEnd = html.indexOf("function cloudPayloadFromRemote(d){", mergeStart);
+const mergeStart = app.indexOf("function mergeCloudSnapshots(base,local,remote){");
+const mergeEnd = app.indexOf("function cloudPayloadFromRemote(d){", mergeStart);
 assert(mergeStart >= 0 && mergeEnd > mergeStart, "Online three-way merge function is missing");
-const mergeOnline = vm.runInNewContext(html.slice(mergeStart, mergeEnd) + "; mergeCloudSnapshots", { JSON, Date });
+const mergeOnline = vm.runInNewContext(app.slice(mergeStart, mergeEnd) + "; mergeCloudSnapshots", { JSON, Date });
 const mergeBase = { members:[{id:1,name:"Base",updatedAt:"2026-01-01T00:00:00Z"}], deposits:[], expenses:[], meals:[], history:[], nextId:2, month:"2026-01", preparerName:"", settings:{} };
 const mergeLocal = Object.assign({}, mergeBase, { members:[], deposits:[{id:2,amount:10,ownerUserId:"local"}] });
 const mergeRemote = Object.assign({}, mergeBase, { members:[{id:1,name:"Remote edit",updatedAt:"2026-01-03T00:00:00Z"}], expenses:[{id:3,amount:20,ownerUserId:"remote"}] });
@@ -280,9 +280,9 @@ assert(app.includes("function cloudPayloadFromRemote(d)") && app.includes("cloud
 assert(app.includes("await syncLocalChangesNow();var remote=await window.MessCloud.pullState()"), "Manual refresh must upload local changes before pulling server state");
 assert(app.includes("if(JSON.stringify(cloudPayload())!==lastCloudSnapshot)"), "Realtime must not overwrite unsynced local changes");
 assert(app.includes("cloudSyncInFlight>0"), "Realtime must ignore notifications while a local write is in flight");
-const profileSyncStart = html.indexOf("function syncCloudProfilesToMembers(profiles)");
-const profileSyncEnd = html.indexOf("var cloudPermissionTarget", profileSyncStart);
-const profileSyncBlock = html.slice(profileSyncStart, profileSyncEnd);
+const profileSyncStart = app.indexOf("function syncCloudProfilesToMembers(profiles)");
+const profileSyncEnd = app.indexOf("var cloudPermissionTarget", profileSyncStart);
+const profileSyncBlock = app.slice(profileSyncStart, profileSyncEnd);
 assert(profileSyncStart >= 0 && profileSyncEnd > profileSyncStart && !profileSyncBlock.includes("S.members.push("), "Refreshing account profiles must never recreate an Admin-deleted mess member");
 assert(profileSyncBlock.includes("S.members.find(function(x){return x.cloudUserId===p.user_id;})"), "Only explicitly linked accounts may update an existing mess member");
 assert(!profileSyncBlock.includes("String(p.phone)") && !profileSyncBlock.includes("!x.cloudUserId"), "Signup profiles must never auto-link to a mess member by phone number");
