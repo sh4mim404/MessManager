@@ -34,6 +34,14 @@
       header .month{ color:var(--dim); font-weight:500; margin:0; text-align:center; }
       .monthbtn{ width:2.75rem; height:2.75rem; border-radius:999px; background:var(--surface);
         border:1px solid var(--border); color:var(--text); font-size:1.25rem; }
+      .global-sync-indicator{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap;
+        margin:.15rem 0 .75rem;padding:.45rem .7rem;border:1px solid var(--border);border-radius:.7rem;
+        background:var(--surface);font-size:.78rem;color:var(--dim);}
+      .global-sync-indicator[hidden]{display:none}
+      .global-sync-indicator [data-sync-primary]{font-weight:700;color:var(--text)}
+      .global-sync-indicator[data-state="offline"]{border-color:var(--red)}
+      .global-sync-indicator[data-state="pending"]{border-color:#d97706}
+      .global-sync-indicator[data-state="syncing"]{border-color:var(--accent)}
       .notice-bar{ background:var(--surface); border:1px solid var(--border); border-radius:1rem;
         padding:.75rem 1rem; margin:.25rem 0 1rem; font-size:.95rem; }
       .card{ background:var(--surface); border:1px solid var(--border); border-radius:1rem; padding:1rem; }
@@ -263,6 +271,9 @@
         <button class="monthbtn" aria-label="পরের মাস" onclick="shiftMonthUI(1)">›</button>
         <button id="header-profile" class="header-profile" type="button" aria-label="আমার প্রোফাইল" onclick="goTab('my-profile')" hidden></button>
       </header>
+      <div id="global-sync-indicator" class="global-sync-indicator" hidden role="status" aria-live="polite">
+        <span data-sync-primary id="global-sync-primary"></span><span id="global-sync-detail"></span>
+      </div>
 
       <div id="app"></div>
       <footer>তৈরি করেছেন: <a href="https://facebook.com/sh4mim.official" target="_blank" rel="noreferrer">সাঈদ হাসান</a></footer>
@@ -1288,7 +1299,7 @@
         var payload=JSON.parse(JSON.stringify(cloudPayload())),snapshot=JSON.stringify(payload);if(snapshot===lastCloudSnapshot)return;
         clearTimeout(cloudSyncTimer);
         cloudSyncTimer=setTimeout(async function(){
-          cloudSyncInFlight++;
+          cloudSyncTimer=null;cloudSyncInFlight++;refreshGlobalSyncIndicator();
           try{
             var result=await window.MessCloud.pushState(payload);
             lastCloudSnapshot=snapshot;
@@ -1296,8 +1307,9 @@
             recordCloudSuccess();var el=document.getElementById("cloud-sync-status");if(el)el.textContent="☁️ অনলাইনে সিঙ্ক হয়েছে";
             if(JSON.stringify(cloudPayload())!==lastCloudSnapshot)scheduleCloudSync();
           }catch(e){console.error("Cloud sync failed",e);var el=document.getElementById("cloud-sync-status");if(e.code==="SYNC_CONFLICT"){try{var userId=S.cloudSession&&S.cloudSession.user&&S.cloudSession.user.id,baseRecord=userId&&readCloudBaseline(userId),remote=e.latest||await window.MessCloud.pullState();if(baseRecord&&baseRecord.snapshot&&remote&&remote.data){var base=JSON.parse(baseRecord.snapshot),local=JSON.parse(snapshot),server=cloudPayloadFromRemote(remote.data),merged=mergeCloudSnapshots(base,local,server);applyCloudPayload(merged,remote.revision);var retry=await window.MessCloud.pushState(merged);lastCloudSnapshot=JSON.stringify(cloudPayload());writeCloudBaseline(userId,retry.revision,lastCloudSnapshot);recordCloudSuccess();if(el)el.textContent="☁️ পরিবর্তনগুলো স্বয়ংক্রিয়ভাবে Merge ও Sync হয়েছে";}else{await window.MessCloud.enqueuePendingState(cloudPayload(),true);if(el)el.textContent="⚠️ পুরোনো Sync ভিত্তি নেই—পরিবর্তন নিরাপদে অপেক্ষমাণ";}}catch(queueError){console.error("Automatic merge deferred",queueError);try{await window.MessCloud.enqueuePendingState(cloudPayload(),true);}catch(_){ }if(el)el.textContent="⚠️ পরিবর্তন অপেক্ষমাণ—Sync আবার চেষ্টা করুন";}}else{try{await window.MessCloud.enqueuePendingState(cloudPayload(),false);if(el)el.textContent="📴 অফলাইন পরিবর্তন ডিভাইসে সংরক্ষিত · Sync অপেক্ষমাণ";}catch(queueError){console.error("Offline queue failed",queueError);if(el)el.textContent="⚠️ সিঙ্ক হয়নি—ব্যাকআপ নিন";}}}
-          finally{cloudSyncInFlight=Math.max(0,cloudSyncInFlight-1);}
+          finally{cloudSyncInFlight=Math.max(0,cloudSyncInFlight-1);refreshGlobalSyncIndicator();}
         },900);
+        refreshGlobalSyncIndicator();
       }
       function cloudPanelHtml(){
         var cfg=window.MessCloud&&window.MessCloud.getConfig();
@@ -1328,9 +1340,25 @@
         var saved=null;try{saved=localStorage.getItem(key)}catch(_){}
         if(lastEl)lastEl.textContent=saved?new Date(saved).toLocaleString("bn-BD"):"এখনও সফল সিঙ্ক রেকর্ড নেই";
       }
+      async function refreshGlobalSyncIndicator(){
+        var wrap=$("global-sync-indicator"),primary=$("global-sync-primary"),detail=$("global-sync-detail");
+        if(!wrap||!primary||!detail)return;
+        var profile=S.cloudProfile,userId=profile&&profile.user_id;
+        if(!S.cloudSession||!profile||profile.status!=="active"||!userId){wrap.hidden=true;return;}
+        var online=navigator.onLine,info={pending:false,count:0};
+        if(window.MessCloud){try{info=await window.MessCloud.getPendingSyncInfo();}catch(error){info={pending:true,count:1,corrupt:true};}}
+        if(!S.cloudProfile||S.cloudProfile.user_id!==userId)return;
+        var saved=null;try{saved=localStorage.getItem("mess-manager-last-successful-sync:"+userId)}catch(_){}
+        var state="online",label="অনলাইন · Sync প্রস্তুত",extra="সর্বশেষ Sync: "+(saved?new Date(saved).toLocaleString("bn-BD"):"এখনও সফল Sync নেই");
+        if(!online){state="offline";label="অফলাইন";extra=info.pending?"১টি পরিবর্তনের Snapshot ডিভাইসে সংরক্ষিত":"ইন্টারনেট এলে পরিবর্তন স্বয়ংক্রিয়ভাবে Sync হবে";}
+        else if(info.corrupt){state="pending";label="Sync তথ্য যাচাই করা যাচ্ছে না";extra="ডিভাইসের পরিবর্তন অক্ষত রাখুন এবং ব্যাকআপ নিন";}
+        else if(info.pending){state="pending";label="১টি পরিবর্তনের Snapshot অপেক্ষমাণ";extra=info.blocked?"স্বয়ংক্রিয় Sync-এর জন্য পুনরায় চেষ্টা হবে":"ইন্টারনেট সংযোগে স্বয়ংক্রিয় Sync হবে";}
+        else if(cloudSyncInFlight||cloudSyncTimer){state="syncing";label="পরিবর্তন Sync হচ্ছে";extra="সর্বশেষ Sync: "+(saved?new Date(saved).toLocaleString("bn-BD"):"এখনও সফল Sync নেই");}
+        wrap.dataset.state=state;primary.textContent=label;detail.textContent=extra;wrap.hidden=false;
+      }
       function recordCloudSuccess(){
         try{if(S.cloudProfile&&S.cloudProfile.user_id)localStorage.setItem("mess-manager-last-successful-sync:"+S.cloudProfile.user_id,new Date().toISOString())}catch(_){}
-        refreshCloudDashboard();
+        refreshCloudDashboard();refreshGlobalSyncIndicator();
       }
       function cloudGateHtml(){
         if(!S.cloudSession)return cloudPanelHtml();
@@ -2095,7 +2123,8 @@ function historyHtml() {
         });
       }
 
-      window.addEventListener("online",function(){if(!cloudOfflineMode)scheduleCloudSync();});
+      window.addEventListener("online",function(){if(!cloudOfflineMode)scheduleCloudSync();refreshGlobalSyncIndicator();});
+      window.addEventListener("offline",refreshGlobalSyncIndicator);
       window.addEventListener("online",function(){if(!cloudOfflineMode||cloudOnlineRestoreInFlight||!S.cloudSession)return;cloudOnlineRestoreInFlight=true;cloudAfterLogin().then(function(){render();retryPendingCloudSync();}).catch(function(error){console.warn("Online account refresh deferred",error)}).finally(function(){cloudOnlineRestoreInFlight=false;});});
       loadState();
       if(window.MessCloud&&window.MessCloud.init()){
