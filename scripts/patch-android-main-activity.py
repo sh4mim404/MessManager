@@ -2,8 +2,8 @@
 """Idempotently register BackupSaverPlugin without duplicating MainActivity.onCreate."""
 import re, sys
 from pathlib import Path
-CLASS_RE = re.compile(r"public\\s+class\\s+MainActivity\\s+extends\\s+BridgeActivity\\s*\\{")
-METHOD_RE = re.compile(r"(?:(?:public|protected)\\s+)?void\\s+onCreate\\s*\\(\\s*(?:(?:android\\.os\\.)?Bundle)\\s+([A-Za-z_]\\w*)\\s*\\)\\s*\\{")
+CLASS_RE = re.compile(r"public\s+class\s+MainActivity\s+extends\s+BridgeActivity\s*\{")
+METHOD_RE = re.compile(r"(?:(?:public|protected)\s+)?void\s+onCreate\s*\(\s*(?:(?:android\.os\.)?Bundle)\s+([A-Za-z_]\w*)\s*\)\s*\{")
 def _closing_brace(src, opening):
     depth = 0
     for i in range(opening, len(src)):
@@ -22,13 +22,13 @@ def patch_source(src):
         opening = method.end() - 1
         closing = _closing_brace(src, opening)
         body = src[opening+1:closing]
-        super_call = re.search(r"\\bsuper\\.onCreate\\s*\\(", body)
+        super_call = re.search(r"\bsuper\.onCreate\s*\(", body)
         at = opening + 1 + super_call.start() if super_call else opening + 1
-        return src[:at] + registration + "\\n        " + src[at:]
-    return (src[:cls.end()] + "\\n    @Override\\n"
-      "    public void onCreate(android.os.Bundle savedInstanceState) {\\n"
-      "        registerPlugin(BackupSaverPlugin.class);\\n"
-      "        super.onCreate(savedInstanceState);\\n"
+        return src[:at] + registration + "\n        " + src[at:]
+    return (src[:cls.end()] + "\n    @Override\n"
+      "    public void onCreate(android.os.Bundle savedInstanceState) {\n"
+      "        registerPlugin(BackupSaverPlugin.class);\n"
+      "        super.onCreate(savedInstanceState);\n"
       "    }" + src[cls.end():])
 def main():
     if len(sys.argv) != 2: raise SystemExit("Usage: patch-android-main-activity.py <MainActivity.java>")
