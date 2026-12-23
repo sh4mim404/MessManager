@@ -49,7 +49,36 @@ async function getSession(){const {data,error}=await requireClient().auth.getSes
 function onAuthStateChange(cb){if(authListener)authListener.unsubscribe();authListener=requireClient().auth.onAuthStateChange((event,session)=>cb(event,session)).data.subscription;return authListener}
 async function getMyProfile(){const c=requireClient(),{data:{user}}=await c.auth.getUser();if(!user)return null;const {data,error}=await c.from("mess_profiles").select("user_id,email,name,phone,profile_image,role,status,created_at").eq("user_id",user.id).single();if(error)throw error;return data}
 async function pullState(){const c=requireClient(),result=await c.rpc("mess_get_permitted_state");if(!result.error){permissionRpcAvailable=true;const data=result.data;if(!data||!data.data)throw new Error("অনুমতি অনুযায়ী হিসাব আনা যায়নি");revision=Number(data.revision)||0;return data}if(result.error.code==="PGRST202"){permissionRpcAvailable=false;const fallback=await c.from("mess_state").select("data,revision,updated_at").eq("id",1).single();if(fallback.error){if(fallback.error.code==="42501")permissionRpcAvailable=null;throw fallback.error}revision=Number(fallback.data.revision)||0;return fallback.data}throw result.error}
-async function pushState(state){const c=requireClient(),expected=revision;if(permissionRpcAvailable===false){const fallback=await c.from("mess_state").update({data:state,revision:expected+1,updated_at:new Date().toISOString()}).eq("id",1).eq("revision",expected).select("revision,updated_at").maybeSingle();if(fallback.error){if(fallback.error.code==="42501")permissionRpcAvailable=null;throw fallback.error}if(!fallback.data){const latest=await pullState();const conflict=new Error("অন্য Admin ইতোমধ্যে হিসাব পরিবর্তন করেছেন। সর্বশেষ তথ্য রিলোড করা হয়েছে।");conflict.code="SYNC_CONFLICT";conflict.latest=latest;throw conflict}revision=Number(fallback.data.revision)||0;return fallback.data}const {data,error}=await c.rpc("mess_push_permitted_state",{p_data:state,p_expected_revision:expected});if(error){if(error.code==="PGRST202"){permissionRpcAvailable=false;return pushState(state)}if(error.code==="40001"){error.code="SYNC_CONFLICT";error.message="অন্য সদস্য ইতোমধ্যে হিসাব পরিবর্তন করেছেন। সর্বশেষ তথ্য Sync করুন";}throw error}if(!data||typeof data.revision==="undefined")throw new Error("সিঙ্কের ফলাফল পাওয়া যায়নি");permissionRpcAvailable=true;revision=Number(data.revision)||0;return data}
+let pushQueue=Promise.resolve();
+async function pushState(state){
+ // Capture the client and immutable snapshot when the caller requests a write.
+ // A queued write must never cross an account switch.
+ const requestClient=requireClient(),snapshot=JSON.parse(JSON.stringify(state));
+ const run=async function(){
+  if(requestClient!==client)throw new Error("অ্যাকাউন্ট পরিবর্তনের সময় অপেক্ষমাণ Sync বাতিল হয়েছে");
+  const c=requestClient,expected=revision;
+  if(permissionRpcAvailable===false){
+   const fallback=await c.from("mess_state").update({data:snapshot,revision:expected+1,updated_at:new Date().toISOString()}).eq("id",1).eq("revision",expected).select("revision,updated_at").maybeSingle();
+   if(fallback.error){if(fallback.error.code==="42501")permissionRpcAvailable=null;throw fallback.error}
+   if(!fallback.data){const latest=await pullState();const conflict=new Error("অন্য Admin ইতোমধ্যে হিসাব পরিবর্তন করেছেন। সর্বশেষ তথ্য রিলোড করা হয়েছে।");conflict.code="SYNC_CONFLICT";conflict.latest=latest;throw conflict}
+   revision=Number(fallback.data.revision)||0;return fallback.data;
+  }
+  let result=await c.rpc("mess_push_permitted_state",{p_data:snapshot,p_expected_revision:expected});
+  if(result.error&&result.error.code==="PGRST202"){
+   permissionRpcAvailable=false;
+   const fallback=await c.from("mess_state").update({data:snapshot,revision:expected+1,updated_at:new Date().toISOString()}).eq("id",1).eq("revision",expected).select("revision,updated_at").maybeSingle();
+   if(fallback.error){if(fallback.error.code==="42501")permissionRpcAvailable=null;throw fallback.error}
+   if(!fallback.data){const latest=await pullState();const conflict=new Error("অন্য Admin ইতোমধ্যে হিসাব পরিবর্তন করেছেন। সর্বশেষ তথ্য রিলোড করা হয়েছে।");conflict.code="SYNC_CONFLICT";conflict.latest=latest;throw conflict}
+   revision=Number(fallback.data.revision)||0;return fallback.data;
+  }
+  if(result.error){if(result.error.code==="40001"){result.error.code="SYNC_CONFLICT";result.error.message="অন্য সদস্য ইতোমধ্যে হিসাব পরিবর্তন করেছেন। সর্বশেষ তথ্য Sync করুন";}throw result.error}
+  if(!result.data||typeof result.data.revision==="undefined")throw new Error("সিঙ্কের ফলাফল পাওয়া যায়নি");
+  permissionRpcAvailable=true;revision=Number(result.data.revision)||0;return result.data;
+ };
+ const pending=pushQueue.then(run,run);
+ pushQueue=pending.then(()=>undefined,()=>undefined);
+ return pending;
+}
 const PENDING_SYNC_PREFIX = "mess-manager-pending-sync-v1:";
 function pendingKey(userId){return PENDING_SYNC_PREFIX+String(userId||"")}
 const PENDING_DB_NAME="mess-manager-offline-v1",PENDING_DB_VERSION=1,PENDING_STORE="pending";
@@ -121,12 +150,18 @@ async function getPendingSyncInfo(){
  try{const item=await readPending(pendingKey(userId));return item?{pending:true,count:1,createdAt:item.createdAt,blocked:!!item.blocked}:{pending:false,count:0,blocked:false}}
  catch(_){return {pending:true,count:1,corrupt:true}}
 }
-async function flushPendingState(){
+async function flushPendingState(currentState){
  const userId=await getCurrentUserId();if(!userId)return {synced:false,reason:"no-session"};
  const key=pendingKey(userId);let item;
  try{item=await readPending(key)}catch(_){throw new Error("অপেক্ষমাণ অফলাইন ডেটা পড়া যাচ্ছে না; ব্যাকআপ নিয়ে সহায়তা নিন")}
  if(!item)return {synced:false,pending:false};
  if(item.userId!==userId)throw new Error("অন্য অ্যাকাউন্টের অপেক্ষমাণ ডেটা সিঙ্ক করা যাবে না");
+ // On login the app's persisted state is newer than an older queued snapshot
+ // if the user made another change just before closing the app.
+ if(currentState&&typeof currentState==="object"&&!Array.isArray(currentState)){
+  item.state=JSON.parse(JSON.stringify(currentState));
+  if(item.blocked)await writePending(key,item);
+ }
  if(item.blocked)return {synced:false,pending:true,blocked:true};
  if(Number(item.baseRevision)!==revision){item.blocked=true;await writePending(key,item);const conflict=new Error("অফলাইন থাকার সময় সার্ভারের হিসাব বদলেছে। আপনার পরিবর্তন রাখা হয়েছে; Admin review দরকার।");conflict.code="SYNC_CONFLICT";throw conflict;}
  if(!item.state||!Array.isArray(item.state.members)||!Array.isArray(item.state.meals))throw new Error("অপেক্ষমাণ ডেটার কাঠামো সঠিক নয়");

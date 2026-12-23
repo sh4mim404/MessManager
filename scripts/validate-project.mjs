@@ -18,6 +18,7 @@ const permissionEnforcementSql = read("supabase/migrations/202612220004_mess_per
 const serverReadSql = read("supabase/migrations/202612220005_server_read_permissions.sql");
 
 assert(cloudSource === cloudBundle, "src/cloud-sync.js and www/cloud-sync.js differ; run npm run build:plugins.");
+assert(sw.includes('const CACHE = "mess-manager-shell-v6";'), "Cloud sync changes must invalidate the previously cached app shell and cloud bundle");
 console.log("✓ Browser cloud bundle matches source");
 
 assert(cloudSource.includes("async function getUserPermissions(userId)"), "Missing getUserPermissions API");
@@ -121,9 +122,28 @@ assert(cloudSource.includes("if(item.blocked)return {synced:false,pending:true,b
 assert(html.includes('async function cloudLoadUsers(){if(!S.cloudProfile||S.cloudProfile.role!=="admin"||S.cloudProfile.status!=="active")'), "User list refresh must require an active Admin");
 assert(html.includes('if(!S.cloudProfile||S.cloudProfile.role!=="admin"||S.cloudProfile.status!=="active"){showToast("শুধু সক্রিয় Admin অ্যাকাউন্ট পরিবর্তন করতে পারবেন")'), "Role/status changes must require an active Admin");
 assert(cloudSource.includes("if(Number(item.baseRevision)!==revision){item.blocked=true;await writePending(key,item);"), "Revision conflicts must preserve and block the pending snapshot");
+assert(cloudSource.includes("async function flushPendingState(currentState)") && cloudSource.includes("item.state=JSON.parse(JSON.stringify(currentState))"), "Reconnect must flush the latest local snapshot, not an older queued copy");
+assert(cloudSource.includes("if(item.blocked)await writePending(key,item);"), "Blocked conflict snapshots must retain the newest local edits for review");
+assert(html.includes("flushPendingState(cloudPayload())"), "Login and reconnect must pass the latest persisted state to pending sync");
+assert(html.includes("flushPendingState(localOwner===userId?cloudPayload():null)"), "Pending sync must not substitute another account's local state into the current account queue");
 assert(cloudSource.includes('conflict.code="SYNC_CONFLICT";throw conflict;'), "Revision conflicts must be surfaced to the caller");
 assert(cloudSource.includes('if(!item.state||!Array.isArray(item.state.members)||!Array.isArray(item.state.meals))throw new Error("অপেক্ষমাণ ডেটার কাঠামো সঠিক নয়")'), "Malformed pending snapshots must not be uploaded");
 assert(cloudSource.includes("expected=revision;") && cloudSource.includes("p_expected_revision:expected"), "Cloud writes must use optimistic revision matching");
+assert(cloudSource.includes("let pushQueue=Promise.resolve();"), "Concurrent cloud writes must be serialized per client");
+assert(cloudSource.includes("const requestClient=requireClient(),snapshot=JSON.parse(JSON.stringify(state));") && cloudSource.includes("if(requestClient!==client)throw new Error"), "Queued snapshots must not be sent through a different account after an account switch");
+assert(cloudSource.includes("snapshot=JSON.parse(JSON.stringify(state))"), "Queued cloud writes must capture immutable state snapshots");
+assert(cloudSource.includes("const pending=pushQueue.then(run,run);") && cloudSource.includes("pushQueue=pending.then(()=>undefined,()=>undefined);"), "A failed write must not poison the serialized write queue");
+assert(!cloudSource.includes("return pushState(state)"), "RPC fallback must not recursively enqueue and deadlock the write queue");
+assert(html.includes("CLOUD_BASELINE_PREFIX") && html.includes("writeCloudBaseline(userId,remoteRevision,snapshot)"), "Last synced state and revision must persist across app refreshes");
+assert(html.includes("function cloudSnapshotHash(snapshot)") && html.includes("hash:cloudSnapshotHash(snapshot)"), "Persist only a compact fingerprint, not a duplicate copy of user data");
+assert(html.includes("localOwner===userId&&baseline&&cloudSnapshotHash(localSnapshot)!==baseline.hash"), "Login must detect local changes left unsynced before a refresh");
+assert(html.includes("function cloudPayloadFromRemote(d)") && html.includes("cloudSnapshotHash(localSnapshot)===cloudSnapshotHash(remoteSnapshot)"), "Login must recognize a write committed before its acknowledgement was interrupted");
+assert(html.includes("await syncLocalChangesNow();var remote=await window.MessCloud.pullState()"), "Manual refresh must upload local changes before pulling server state");
+assert(html.includes("if(JSON.stringify(cloudPayload())!==lastCloudSnapshot)"), "Realtime must not overwrite unsynced local changes");
+assert(html.includes("cloudSyncInFlight>0"), "Realtime must ignore notifications while a local write is in flight");
+const profileSyncStart = html.indexOf("function syncCloudProfilesToMembers(profiles)");
+const profileSyncEnd = html.indexOf("var cloudPermissionTarget", profileSyncStart);
+assert(profileSyncStart >= 0 && profileSyncEnd > profileSyncStart && !html.slice(profileSyncStart, profileSyncEnd).includes("S.members.push("), "Refreshing account profiles must never recreate an Admin-deleted mess member");
 assert(cloudSource.includes('rpc("mess_get_permitted_state")'), "Cloud reads must use the filtered server-side RPC");
 assert(cloudSource.includes('rpc("mess_push_permitted_state"'), "Cloud writes must use the permission-aware server-side RPC");
 assert(cloudSource.includes('table:"mess_state_events"'), "Realtime must subscribe only to revision metadata, not raw state");
