@@ -1,0 +1,86 @@
+create table if not exists public.mess_audit_log (
+  id bigint generated always as identity primary key,
+  actor_user_id uuid references auth.users(id) on delete set null,
+  actor_role text check (actor_role is null or actor_role in ('admin','user')),
+  actor_name text,
+  action text not null check (action in ('ADD','EDIT','DELETE')),
+  record_type text not null check (record_type in ('member','deposit','expense','meal')),
+  record_id text not null,
+  before_data jsonb,
+  after_data jsonb,
+  revision bigint not null,
+  created_at timestamptz not null default clock_timestamp(),
+  constraint mess_audit_log_change_shape check (
+    (action = 'ADD' and before_data is null and after_data is not null) or
+    (action = 'EDIT' and before_data is not null and after_data is not null) or
+    (action = 'DELETE' and before_data is not null and after_data is null)
+  )
+);
+create index if not exists mess_audit_log_created_at_idx on public.mess_audit_log (created_at desc, id desc);
+create index if not exists mess_audit_log_record_idx on public.mess_audit_log (record_type, record_id, id desc);
+alter table public.mess_audit_log enable row level security;
+revoke all on table public.mess_audit_log from public, anon, authenticated;
+grant select on table public.mess_audit_log to authenticated;
+drop policy if exists "Active admins can read audit log" on public.mess_audit_log;
+create policy "Active admins can read audit log" on public.mess_audit_log for select to authenticated
+  using ((select public.mess_is_active()) and (select public.mess_is_admin()));
+create or replace function public.mess_audit_log_immutable()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  raise exception 'Audit Log অপরিবর্তনীয়; UPDATE বা DELETE অনুমোদিত নয়';
+end;
+$$;
+revoke all on function public.mess_audit_log_immutable() from public, anon, authenticated;
+drop trigger if exists mess_audit_log_prevent_mutation on public.mess_audit_log;
+create trigger mess_audit_log_prevent_mutation before update or delete on public.mess_audit_log
+  for each row execute function public.mess_audit_log_immutable();
+
+create or replace function public.mess_capture_state_audit_log()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare
+  collection_key text;
+  record_type_value text;
+  old_item jsonb;
+  new_item jsonb;
+  actor_id uuid := auth.uid();
+  actor_role_value text;
+  actor_name_value text;
+begin
+  if new.data is not distinct from old.data then return new; end if;
+  select p.role, coalesce(nullif(p.name,''), p.email) into actor_role_value, actor_name_value
+  from public.mess_profiles p where p.user_id = actor_id;
+  foreach collection_key in array array['members','deposits','expenses','meals']
+  loop
+    record_type_value := case collection_key when 'members' then 'member' when 'deposits' then 'deposit'
+      when 'expenses' then 'expense' else 'meal' end;
+    for old_item in select e.value from jsonb_array_elements(coalesce(old.data -> collection_key, '[]'::jsonb)) e(value)
+    loop
+      select e.value into new_item from jsonb_array_elements(coalesce(new.data -> collection_key, '[]'::jsonb)) e(value)
+      where e.value -> 'id' = old_item -> 'id' limit 1;
+      if new_item is null then
+        insert into public.mess_audit_log(actor_user_id,actor_role,actor_name,action,record_type,record_id,before_data,after_data,revision)
+        values(actor_id,actor_role_value,actor_name_value,'DELETE',record_type_value,old_item ->> 'id',old_item,null,new.revision);
+      elsif new_item is distinct from old_item then
+        insert into public.mess_audit_log(actor_user_id,actor_role,actor_name,action,record_type,record_id,before_data,after_data,revision)
+        values(actor_id,actor_role_value,actor_name_value,'EDIT',record_type_value,old_item ->> 'id',old_item,new_item,new.revision);
+      end if;
+      new_item := null;
+    end loop;
+    for new_item in select e.value from jsonb_array_elements(coalesce(new.data -> collection_key, '[]'::jsonb)) e(value)
+    loop
+      if not exists(select 1 from jsonb_array_elements(coalesce(old.data -> collection_key, '[]'::jsonb)) e(value)
+        where e.value -> 'id' = new_item -> 'id') then
+        insert into public.mess_audit_log(actor_user_id,actor_role,actor_name,action,record_type,record_id,before_data,after_data,revision)
+        values(actor_id,actor_role_value,actor_name_value,'ADD',record_type_value,new_item ->> 'id',null,new_item,new.revision);
+      end if;
+    end loop;
+  end loop;
+  return new;
+end;
+$$;
+revoke all on function public.mess_capture_state_audit_log() from public, anon, authenticated;
+drop trigger if exists mess_state_capture_audit_log on public.mess_state;
+create trigger mess_state_capture_audit_log after update of data on public.mess_state
+  for each row when (old.data is distinct from new.data) execute function public.mess_capture_state_audit_log();
+comment on table public.mess_audit_log is
+  'Append-only audit trail generated by a database trigger for shared member, deposit, expense and meal changes. Readable only by active Admins.';

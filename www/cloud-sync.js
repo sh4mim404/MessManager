@@ -218,6 +218,13 @@ async function flushPendingState(currentState){
  await removePendingIfMatches(key,item);
  return {synced:true,result};
 }
+async function getAuditLog(limit=50,beforeId=null){
+ const profile=await getMyProfile();if(!profile||profile.role!=="admin"||profile.status!=="active")throw new Error("শুধু সক্রিয় Admin Audit Log দেখতে পারবেন");
+ const safeLimit=Math.max(1,Math.min(100,Number(limit)||50));
+ let query=requireClient().from("mess_audit_log").select("id,actor_user_id,actor_role,actor_name,action,record_type,record_id,before_data,after_data,revision,created_at").order("id",{ascending:false}).limit(safeLimit);
+ if(beforeId!==null&&beforeId!==undefined)query=query.lt("id",Number(beforeId));
+ const {data,error}=await query;if(error)throw error;return data||[];
+}
 async function getPendingSyncReview(){
  const profile=await getMyProfile();if(!profile||profile.role!=="admin"||profile.status!=="active")throw new Error("শুধু সক্রিয় Admin অপেক্ষমাণ পরিবর্তন Review করতে পারবেন");
  const userId=await getCurrentUserId();if(!userId)throw new Error("আবার Login করুন");
@@ -302,4 +309,4 @@ async function uploadProfileImage(file){
  return data.publicUrl+"?v="+Date.now();
 }
 function subscribe(cb){const c=requireClient();if(channel)c.removeChannel(channel);if(permissionRpcAvailable===false){channel=c.channel("mess-state-live-legacy").on("postgres_changes",{event:"UPDATE",schema:"public",table:"mess_state",filter:"id=eq.1"},p=>{if(p.new&&Number(p.new.revision)>revision){revision=Number(p.new.revision);cb(p.new)}}).subscribe();return channel}channel=c.channel("mess-state-live").on("postgres_changes",{event:"UPDATE",schema:"public",table:"mess_state_events",filter:"id=eq.1"},async p=>{if(p.new&&Number(p.new.revision)>revision){try{const latest=await pullState();cb(latest)}catch(error){console.warn("Filtered realtime refresh failed",error)}}}).subscribe();return channel}
-window.MessCloud={getConfig,configure,init,signUp,signIn,signOut,resetPassword,getSession,onAuthStateChange,getMyProfile,pullState,pushState,listProfiles,getMyPermissions,getUserPermissions,setUserPermissions,updateProfile,uploadProfileImage,enqueuePendingState,getPendingSyncInfo,flushPendingState,getPendingSyncReview,approvePendingSync,rejectPendingSync,subscribe};
+window.MessCloud={getConfig,configure,init,signUp,signIn,signOut,resetPassword,getSession,onAuthStateChange,getMyProfile,pullState,pushState,listProfiles,getMyPermissions,getUserPermissions,setUserPermissions,updateProfile,uploadProfileImage,enqueuePendingState,getPendingSyncInfo,flushPendingState,getPendingSyncReview,approvePendingSync,rejectPendingSync,getAuditLog,subscribe};
