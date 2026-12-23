@@ -141,7 +141,9 @@ function createPendingSnapshotId(){
 }
 async function enqueuePendingState(state,blocked){
  const userId=await getCurrentUserId();if(!userId)throw new Error("অফলাইন পরিবর্তন সংরক্ষণের জন্য আগে লগইন করুন");
- const key=pendingKey(userId),item={userId,snapshotId:createPendingSnapshotId(),createdAt:new Date().toISOString(),state,blocked:!!blocked,baseRevision:revision};
+ const baselineKey="mess-manager-cloud-baseline-v1:"+String(userId);let baseline=null;
+ try{baseline=JSON.parse(localStorage.getItem(baselineKey)||"null")}catch(_){}
+ const key=pendingKey(userId),item={userId,snapshotId:createPendingSnapshotId(),createdAt:new Date().toISOString(),state:JSON.parse(JSON.stringify(state)),blocked:false,baseRevision:Number(baseline&&baseline.revision)||revision,baseSnapshot:baseline&&typeof baseline.snapshot==="string"?baseline.snapshot:null};
  await writePending(key,item);
  return {pending:true,createdAt:item.createdAt};
 }
@@ -183,9 +185,15 @@ async function flushPendingState(currentState){
  if(Number(item.baseRevision)!==revision){
   const remote=await pullState(),baselineKey="mess-manager-cloud-baseline-v1:"+String(userId);let baseRecord=null;
   try{baseRecord=JSON.parse(localStorage.getItem(baselineKey)||"null")}catch(_){}
-  if(!baseRecord||!baseRecord.snapshot){item.blocked=true;await writePending(key,item);const conflict=new Error("পুরোনো Sync ভিত্তি নেই; নিরাপদে স্বয়ংক্রিয় Merge করা যাচ্ছে না");conflict.code="SYNC_CONFLICT";throw conflict;}
-  const base=JSON.parse(baseRecord.snapshot),remoteState=remote.data||remote,merged=mergePendingSnapshots(base,item.state,remoteState);
-  item.state=merged;item.baseRevision=Number(remote.revision)||revision;item.blocked=false;await writePending(key,item);
+  const baseSnapshot=item.baseSnapshot||(baseRecord&&baseRecord.snapshot);
+  if(!baseSnapshot){
+   // Older queued data may not have a common ancestor. Never overwrite newer
+   // server data blindly; keep the queue for a later automatic retry.
+   const conflict=new Error("পুরোনো Offline পরিবর্তনের ভিত্তি অনুপস্থিত; ডেটা নিরাপদে রাখা হয়েছে");
+   conflict.code="SYNC_CONFLICT";throw conflict;
+  }
+  const base=JSON.parse(baseSnapshot),remoteState=remote.data||remote,merged=mergePendingSnapshots(base,item.state,remoteState);
+  item.state=merged;item.baseRevision=Number(remote.revision)||revision;item.baseSnapshot=JSON.stringify(remoteState);item.blocked=false;await writePending(key,item);
  }
  const result=await pushState(item.state);
  // Remove only if no newer snapshot replaced this one while the request was running.
