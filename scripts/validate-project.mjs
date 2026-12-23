@@ -109,7 +109,7 @@ assert(html.includes('function clearHistory()'), "History clear action is missin
 assert(html.includes('if (!cloudRequirePermission("settings_manage")) return;'), "History clear must require settings permission");
 assert(html.includes('if (!(S.history || []).length)'), "History clear must safely handle empty history");
 assert(html.includes('if (!confirm("') && html.includes("সদস্য, মিল, জমা ও খরচের মূল তথ্য অক্ষত থাকবে") && html.includes("এই কাজটি ফিরিয়ে আনা যাবে না"), "History clear must warn that only activity history is removed and cannot be undone");
-assert(html.includes('S.history = []; saveState(); render(); showToast("কার্যক্রমের ইতিহাস মুছে ফেলা হয়েছে")'), "History clear must persist the cleared history");
+assert(html.includes('S.history = (S.history || []).filter(function(x) { return x.action === "__SYNC_TOMBSTONE__"; }); saveState(); render(); showToast("কার্যক্রমের ইতিহাস মুছে ফেলা হয়েছে")'), "History clear must preserve hidden sync tombstones while clearing visible history");
 console.log("✓ Deposit editing and history clearing regression invariants");
 assert(html.includes('function restoreHistoryRecord(historyId)'), "Admin per-record restore handler is missing");
 assert(html.includes('x.action === "মুছুন"') && html.includes('onclick="restoreHistoryRecord('), "Deleted history entries must expose a restore action");
