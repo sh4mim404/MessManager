@@ -39,11 +39,14 @@ for (const file of files) {
 }
 
 const android = fs.readFileSync(path.join(workflowDir, 'android-apk.yml'), 'utf8');
-if (!/^\s*if:\s*github\.event_name\s*!=\s*'pull_request'\s*$/m.test(android)) {
-  throw new Error('Android packaging must not run for untrusted pull_request events.');
+if (/\\b(?:assembleDebug|assembleRelease|bundleRelease|gradlew\\s+assemble|gradlew\\s+bundle)\\b/.test(android)) {
+  throw new Error('Android workflow must not compile or package a mobile artifact in this validation-only task.');
 }
-if (/pull_request_target|secrets\./.test(android)) {
-  throw new Error('Android PR workflow contains a privileged trigger or secret reference.');
+if (/pull_request_target|secrets\\./.test(android)) {
+  throw new Error('Android workflow contains a privileged trigger or secret reference.');
+}
+if (!/^\\s*if:\\s*false\\s*$/m.test(android)) {
+  throw new Error('Android artifact upload must remain explicitly disabled.');
 }
 
 const validate = fs.readFileSync(path.join(workflowDir, 'validate.yml'), 'utf8');
