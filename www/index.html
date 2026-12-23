@@ -737,19 +737,24 @@
         html += '<ul class="plain stack-sm">';
         active.forEach(function (m) {
           var c = mealCountFor(data, m.id, date);
+          var mealRow=S.meals.find(function(x){return x.memberId===m.id&&x.date===date;});
+          var canMutateMeal=!mealRow||cloudCanMutateRecord(mealRow);
+          var canIncreaseMeal=canMutateMeal&&cloudHasPermission(mealRow?"meals_edit":"meals_add");
+          var canDecreaseMeal=canMutateMeal&&cloudHasPermission(c<=0.5?"meals_delete":"meals_edit");
+          var canClearMeal=canMutateMeal&&cloudHasPermission("meals_delete");
           html += '<li class="card row" style="gap:.5rem"><div class="grow">' +
             '<p class="bold truncate" style="margin:0">' + esc(m.name) + '</p>' +
             '<p class="small dim" style="margin:0">এ মাসে মোট ' + num(m.meals) + " মিল</p></div>" +
-            '<button class="stepbtn minus" aria-label="' + esc(m.name) + '-এর মিল কমান"' + (c <= 0 ? " disabled" : "") +
+            '<button class="stepbtn minus" aria-label="' + esc(m.name) + '-এর মিল কমান"' + (c <= 0 || !canDecreaseMeal ? " disabled" : "") +
               ' onclick="stepMeal(' + m.id + ',-0.5)">−</button>' +
             '<input class="meal-input" aria-label="' + esc(m.name) + '-এর মিল ম্যানুয়ালি লিখুন" type="number" inputmode="decimal" step="0.5" placeholder="০" value="' + (c || "") +
-              '" onchange="manualMeal(' + m.id + ',this)" />' +
-            '<button class="stepbtn plus" aria-label="' + esc(m.name) + '-এর মিল বাড়ান"' + (c >= 10 ? " disabled" : "") +
+              '" onchange="manualMeal(' + m.id + ',this)"' + (canIncreaseMeal||canClearMeal ? "" : " disabled") + ' />' +
+            '<button class="stepbtn plus" aria-label="' + esc(m.name) + '-এর মিল বাড়ান"' + (c >= 10 || !canIncreaseMeal ? " disabled" : "") +
               ' onclick="stepMeal(' + m.id + ',0.5)">+</button></li>';
         });
         html += "</ul>";
         html += '<p class="small dim center" style="margin:0">+ / − চাপলে আধা মিল করে বাড়বে-কমবে, অথবা মাঝের বাক্সে নিজে সংখ্যা লিখে বাইরে ট্যাপ করুন।</p>';
-        html += '<button class="btn" style="width:100%" onclick="fillDayMeals()">যাদের মিল ওঠেনি, সবার ৩ মিল বসান</button>';
+        if(cloudHasPermission("meals_add"))html += '<button class="btn" style="width:100%" onclick="fillDayMeals()">যাদের মিল ওঠেনি, সবার ৩ মিল বসান</button>';
         var memberOptions = active.map(function (m) { return '<option value="' + m.id + '">' + esc(m.name) + "</option>"; }).join("");
         var totalOptions = active.map(function (m) {
           return '<option value="' + m.id + '">' + esc(m.name) + " (এখন " + num(m.meals) + " মিল)</option>";
@@ -760,14 +765,14 @@
           '<div><label class="f" for="bulk-perday">প্রতিদিন কয় মিল</label>' +
           '<input id="bulk-perday" type="number" inputmode="decimal" step="0.5" class="input" value="3" placeholder="৩" /></div>' +
           '<label class="check"><input type="checkbox" id="bulk-overwrite" /> আগের বসানো মিলও বদলে দিন</label>' +
-          '<button class="btn" style="width:100%" onclick="bulkMonthMeals()">পুরো মাসে বসান</button>' +
+          (cloudHasPermission("meals_add") ? '<button class="btn" style="width:100%" onclick="bulkMonthMeals()">পুরো মাসে বসান</button>' : "") +
           '<p class="small dim" style="margin:0">টিক না দিলে শুধু যেদিনগুলোতে মিল ওঠেনি সেদিনগুলোতেই বসবে।</p></section>';
         html += '<section class="card stack" style="gap:.75rem"><h2 class="sec">🧮 মাসের মোট মিল একবারে</h2>' +
           '<div><label class="f" for="total-member">সদস্য</label>' +
           '<select id="total-member" class="input">' + totalOptions + "</select></div>" +
           '<div><label class="f" for="total-meals">এ মাসে মোট কয় মিল</label>' +
           '<input id="total-meals" type="number" inputmode="decimal" step="0.5" class="input" placeholder="যেমন: ৭৫" /></div>' +
-          '<button class="btn" style="width:100%" onclick="monthMealTotal()">মোট মিল বসান</button>' +
+          (cloudHasPermission("meals_add")&&cloudHasPermission("meals_edit")&&cloudHasPermission("meals_delete") ? '<button class="btn" style="width:100%" onclick="monthMealTotal()">মোট মিল বসান</button>' : "") +
           '<p class="small dim" style="margin:0">মাস শেষে হিসাব মেলাতে কাজে লাগবে — ওই সদস্যের আগের মিল বদলে এই মোটটাই বসবে।</p>';
         if (ui.bulkError) html += '<p class="err" role="alert">' + esc(ui.bulkError) + "</p>";
         html += "</section></div>";
@@ -874,7 +879,9 @@
         var editing = ui.editingExpenseId != null
           ? S.expenses.find(function (e) { return e.id === ui.editingExpenseId; }) : null;
         var f = editing || { title: "", amount: "", date: defaultDate(), category: "বাজার", paidBy: null };
-        var html = '<div class="stack"><form class="card stack' + (editing ? " editing" : "") +
+        var canSubmitExpense=cloudHasPermission(editing?"expenses_edit":"expenses_add");
+        var html = '<div class="stack">';
+        if(canSubmitExpense){ html += '<form class="card stack' + (editing ? " editing" : "") +
           '" style="gap:.75rem" onsubmit="return submitExpense(event)">' +
           '<h2 class="sec">' + (editing ? "✏️ খরচ বদলান" : "🛒 নতুন খরচ") + "</h2>" +
           '<div><label class="f" for="exp-title">বিবরণ</label>' +
@@ -898,7 +905,7 @@
         html += '<div class="row"><button type="submit" class="btn grow">' +
           (editing ? "বদল সংরক্ষণ করুন" : "খরচ যোগ করুন") + "</button>" +
           (editing ? '<button type="button" class="btn-ghost" onclick="cancelEditExpense()">বাতিল</button>' : "") +
-          "</div></form>";
+          "</div></form>"; }
         html += '<h2 class="sec">এ মাসের খরচ — মোট ' + taka(data.totalExpense) + "</h2>";
         var byCat = CATEGORIES.map(function (c) {
           return { category: c, total: data.expenses.filter(function (e) { return e.category === c; })
@@ -920,8 +927,8 @@
               '<p class="small dim" style="margin:0">' + dateLabel(e.date) + " · " + esc(e.category) +
               (payer ? " · " + esc(payer.name) : "") + "</p></div>" +
               '<p class="bold" style="margin:0">' + taka(e.amount) + "</p>" +
-              '<button class="iconbtn" aria-label="' + esc(e.title) + ' খরচ বদলান" onclick="startEditExpense(' + e.id + ')">✏️</button>' +
-              '<button class="iconbtn" style="color:var(--red)" aria-label="' + esc(e.title) + ' খরচ মুছুন" onclick="deleteExpense(' + e.id + ')">🗑</button></li>';
+              (cloudHasPermission("expenses_edit")&&cloudCanMutateRecord(e) ? '<button class="iconbtn" aria-label="' + esc(e.title) + ' খরচ বদলান" onclick="startEditExpense(' + e.id + ')">✏️</button>' : "") +
+              (cloudHasPermission("expenses_delete")&&cloudCanMutateRecord(e) ? '<button class="iconbtn" style="color:var(--red)" aria-label="' + esc(e.title) + ' খরচ মুছুন" onclick="deleteExpense(' + e.id + ')">🗑</button>' : "") + '</li>';
           }).join("") + "</ul>";
         }
         html += "</div>";
@@ -957,6 +964,7 @@
         return false;
       }
       function startEditExpense(id) {
+        if(!cloudRequirePermission("expenses_edit"))return;
         var row=S.expenses.find(function(x){return x.id===id;});if(!cloudCanMutateRecord(row)){showToast("শুধু নিজের তৈরি খরচ সম্পাদনা করতে পারবেন");return;}
         ui.editingExpenseId = id; ui.formError = "";
         render(); window.scrollTo({ top: 0, behavior: "smooth" });
@@ -976,7 +984,9 @@
       function depositsHtml(data) {
         if (data.members.length === 0) return emptyHtml("আগে সদস্য যোগ করুন, তারপর জমা তোলা যাবে।");
         var editing = ui.editingDepositId != null ? S.deposits.find(function(d){return d.id===ui.editingDepositId;}) : null;
-        var html = '<div class="stack"><form class="card stack' + (editing ? " editing" : "") + '" style="gap:.75rem" onsubmit="return submitDeposit(event)">' +
+        var canSubmitDeposit=cloudHasPermission(editing?"deposits_edit":"deposits_add");
+        var html = '<div class="stack">';
+        if(canSubmitDeposit){ html += '<form class="card stack' + (editing ? " editing" : "") + '" style="gap:.75rem" onsubmit="return submitDeposit(event)">' +
           '<h2 class="sec">' + (editing ? "✏️ জমার তথ্য বদলান" : "💰 নতুন জমা") + '</h2>' +
           '<div><label class="f" for="dep-member">সদস্য</label><select id="dep-member" class="input">' +
           S.members.map(function (m) { return '<option value="' + m.id + '"' + (editing && editing.memberId===m.id ? " selected" : "") + '>' + esc(m.name) + "</option>"; }).join("") +
@@ -989,7 +999,7 @@
           '<input id="dep-note" class="input" value="' + (editing ? esc(editing.note || "") : "") + '" placeholder="যেমন: বিকাশে পাঠিয়েছেন" /></div>';
         if (ui.formError) html += '<p class="err" role="alert">' + esc(ui.formError) + "</p>";
         html += '<div class="row"><button type="submit" class="btn grow">' + (editing ? "বদল সংরক্ষণ করুন" : "জমা যোগ করুন") + '</button>' +
-          (editing ? '<button type="button" class="btn-ghost" onclick="cancelEditDeposit()">বাতিল</button>' : "") + '</div></form>';
+          (editing ? '<button type="button" class="btn-ghost" onclick="cancelEditDeposit()">বাতিল</button>' : "") + '</div></form>'; }
         html += '<h2 class="sec">এ মাসের জমা — মোট ' + taka(data.totalDeposit) + "</h2>";
         var rows = data.deposits.map(function (d) {
           var m = memberById(d.memberId);
@@ -1006,8 +1016,8 @@
               '<p class="small dim" style="margin:0">' + dateLabel(d.date) + (d.sub ? " · " + esc(d.sub) : "") + "</p></div>" +
               '<p class="bold pos" style="margin:0">' + taka(d.amount) + "</p>" +
               (d.depositId != null
-                ? (cloudHasPermission("deposits_edit") ? '<button class="iconbtn" aria-label="' + esc(d.name) + '-এর জমা সম্পাদনা" onclick="startEditDeposit(' + d.depositId + ')">✏️</button>' : "") +
-                  '<button class="iconbtn" style="color:var(--red)" aria-label="' + esc(d.name) + '-এর জমা মুছুন" onclick="deleteDeposit(' + d.depositId + ')">🗑</button>'
+                ? (cloudHasPermission("deposits_edit")&&cloudCanMutateRecord(S.deposits.find(function(x){return x.id===d.depositId;})) ? '<button class="iconbtn" aria-label="' + esc(d.name) + '-এর জমা সম্পাদনা" onclick="startEditDeposit(' + d.depositId + ')">✏️</button>' : "") +
+                  (cloudHasPermission("deposits_delete")&&cloudCanMutateRecord(S.deposits.find(function(x){return x.id===d.depositId;})) ? '<button class="iconbtn" style="color:var(--red)" aria-label="' + esc(d.name) + '-এর জমা মুছুন" onclick="deleteDeposit(' + d.depositId + ')">🗑</button>' : "")
                 : '<span class="iconbtn dim" title="খরচের পেজ থেকে মুছতে হবে">🛒</span>') +
               "</li>";
           }).join("") + "</ul>";
@@ -1049,7 +1059,9 @@
 
       /* ---------- সদস্য ---------- */
       function membersHtml(data) {
-        var html = '<div class="stack"><form class="card stack" style="gap:.75rem" onsubmit="return submitMember(event)">' +
+        var canManageMembers=cloudHasPermission("members_manage");
+        var html = '<div class="stack">';
+        if(canManageMembers){ html += '<form class="card stack" style="gap:.75rem" onsubmit="return submitMember(event)">' +
           '<h2 class="sec">👥 নতুন সদস্য</h2>' +
           '<div><label class="f" for="mem-name">নাম</label>' +
           '<input id="mem-name" class="input" placeholder="যেমন: রাহিম" /></div>' +
@@ -1064,10 +1076,10 @@
           (ui.newMemberPhoto ? '<button type="button" class="iconbtn" style="color:var(--red);font-size:1rem;font-weight:600" onclick="clearNewPhoto()">ছবি বাদ দিন</button>' : "") +
           "</div>";
         if (ui.formError) html += '<p class="err" role="alert">' + esc(ui.formError) + "</p>";
-        html += '<button type="submit" class="btn" style="width:100%">সদস্য যোগ করুন</button></form>';
+        html += '<button type="submit" class="btn" style="width:100%">সদস্য যোগ করুন</button></form>'; }
 
         var editing = ui.editingMemberId != null ? memberById(ui.editingMemberId) : null;
-        if (editing) {
+        if (editing && canManageMembers) {
           html += '<form class="card stack editing" style="gap:.75rem" onsubmit="return submitEditMember(event)">' +
             '<h2 class="sec">তথ্য বদলান</h2>' +
             '<div><label class="f" for="edit-name">নাম</label>' +
@@ -1095,7 +1107,7 @@
               '<span class="grow"><span class="bold truncate" style="display:block">' + esc(m.name) + (m.active ? "" : " (নিষ্ক্রিয়)") + "</span>" +
               '<span class="small dim" style="display:block">' + esc(m.phone || "নম্বর নেই") +
               " · জমা " + taka(m.deposit) + " · মিল " + num(m.meals) + " · ব্যক্তিগত তথ্য ›</span></span></button>" +
-              '<button class="iconbtn" aria-label="' + esc(m.name) + '-এর তথ্য বদলান" onclick="startEditMember(' + m.id + ')">✏️</button>' +
+              (cloudHasPermission("members_manage")&&cloudCanMutateRecord(m) ? '<button class="iconbtn" aria-label="' + esc(m.name) + '-এর তথ্য বদলান" onclick="startEditMember(' + m.id + ')">✏️</button>' : "") +
               (S.cloudSession && (!S.cloudProfile || S.cloudProfile.role !== "admin") ? "" : '<button class="iconbtn" aria-label="' + esc(m.name) + '-কে মুছুন" onclick="askDeleteMember(' + m.id + ')">🗑</button>') + '</div>';
             if (ui.confirmDeleteId === m.id) {
               row += '<div class="confirm"><p style="font-weight:500;margin:0 0 .5rem">' + esc(m.name) +
@@ -1124,7 +1136,7 @@
         render();
         return false;
       }
-      function startEditMember(id) { var m=memberById(id);if(!cloudCanMutateRecord(m)){showToast("শুধু নিজের তৈরি সদস্য সম্পাদনা করতে পারবেন");return;}ui.editingMemberId = id; render(); }
+      function startEditMember(id) { if(!cloudRequirePermission("members_manage"))return;var m=memberById(id);if(!cloudCanMutateRecord(m)){showToast("শুধু নিজের তৈরি সদস্য সম্পাদনা করতে পারবেন");return;}ui.editingMemberId = id; render(); }
       function cancelEditMember() { ui.editingMemberId = null; render(); }
       function submitEditMember(ev) {
         if(!cloudRequirePermission("members_manage"))return false;
@@ -1171,10 +1183,10 @@
       var lastCloudSnapshot = null;
       function cloudCanMutateRecord(record){if(!S.cloudSession)return true;if(!S.cloudProfile||S.cloudProfile.status!=="active")return false;if(S.cloudProfile.role==="admin")return true;return !!record&&!!S.cloudSession.user&&record.ownerUserId===S.cloudSession.user.id;}
       function cloudHasPermission(key){
-        if(S.cloudSession&&S.cloudProfile&&S.cloudProfile.status==="active"&&S.cloudProfile.role!=="admin"&&/^(members_manage|meals_(add|edit|delete)|deposits_(add|edit|delete)|expenses_(add|edit|delete))$/.test(key))return true;
         if(!S.cloudSession)return true;
         if(!S.cloudProfile||S.cloudProfile.status!=="active")return false;
         if(S.cloudProfile.role==="admin")return true;
+        if(key==="backup_restore")return false;
         return cloudPermissionCache[key]===true;
       }
       function cloudRequirePermission(key){
@@ -1600,7 +1612,7 @@
       }
       var cloudPermissionTarget=null,cloudPermissionValues={};
       var cloudPermissionCatalog=[
-        ["dashboard_view","ড্যাশবোর্ড দেখা"],["members_view","সদস্য তালিকা দেখা"],["members_manage","সদস্য পরিচালনা"],
+        ["dashboard_view","ড্যাশবোর্ড দেখা"],["members_view","সদস্য তালিকা দেখা"],["members_manage","সদস্য যোগ/সম্পাদনা"],
         ["meals_view","মিল দেখা"],["meals_add","মিল যোগ"],["meals_edit","মিল সম্পাদনা"],["meals_delete","মিল মুছে ফেলা"],
         ["deposits_view","জমা দেখা"],["deposits_add","জমা যোগ"],["deposits_edit","জমা সম্পাদনা"],["deposits_delete","জমা মুছে ফেলা"],
         ["expenses_view","খরচ দেখা"],["expenses_add","খরচ যোগ"],["expenses_edit","খরচ সম্পাদনা"],["expenses_delete","খরচ মুছে ফেলা"],
@@ -1611,8 +1623,8 @@
         if(!cloudPermissionTarget)return "";
         var u=cloudUsersCache.find(function(x){return x.user_id===cloudPermissionTarget;});if(!u)return "";
         return '<section class="card stack-sm"><h3 class="sec">🔐 '+esc(u.name||u.email)+' — অনুমতি</h3>'+
-          '<p class="small dim">মিল, জমা, খরচ, সদস্য ও সেটিংসের পরিবর্তন সার্ভারে অনুমতি অনুযায়ী যাচাই হয়। তবে বর্তমানে মেসের হিসাবের তথ্য সব সক্রিয় সদস্য দেখতে পারেন; আলাদা Read restriction এখনো নেই।</p>'+
-          '<div class="stack-sm">'+cloudPermissionCatalog.map(function(item){return '<label class="row" style="justify-content:space-between;gap:.7rem"><span>'+item[1]+'</span><input type="checkbox" data-cloud-permission="'+item[0]+'" '+(cloudPermissionValues[item[0]]===true?'checked':'')+'></label>';}).join("")+'</div>'+
+          '<p class="small dim">প্রতিটি অনুমতি UI ও Database—দুই জায়গাতেই যাচাই হয়। সদস্য মুছে ফেলা ও Backup Restore শুধু Admin করতে পারবেন। দেখা ও পরিবর্তনের অনুমতি আলাদাভাবে নিয়ন্ত্রণ করা যায়।</p>'+
+          '<div class="stack-sm">'+cloudPermissionCatalog.map(function(item){var adminOnly=item[0]==="backup_restore";return '<label class="row" style="justify-content:space-between;gap:.7rem"><span>'+item[1]+(adminOnly?' <small class="dim">(শুধু Admin)</small>':'')+'</span><input type="checkbox" data-cloud-permission="'+item[0]+'" '+(!adminOnly&&cloudPermissionValues[item[0]]===true?'checked':'')+(adminOnly?' disabled':'')+'></label>';}).join("")+'</div>'+
           '<div class="row"><button class="btn cloud-action" onclick="cloudSavePermissions()">অনুমতি সংরক্ষণ</button><button class="btn-ghost cloud-action" onclick="cloudClosePermissions()">বন্ধ করুন</button></div></section>';
       }
       async function cloudOpenPermissions(userId){
@@ -1624,7 +1636,7 @@
       function cloudClosePermissions(){cloudPermissionTarget=null;cloudPermissionValues={};render();}
       async function cloudSavePermissions(){
         if(!cloudPermissionTarget)return;
-        var values={};document.querySelectorAll("[data-cloud-permission]").forEach(function(el){values[el.getAttribute("data-cloud-permission")]=!!el.checked;});
+        var values={};document.querySelectorAll("[data-cloud-permission]:not(:disabled)").forEach(function(el){values[el.getAttribute("data-cloud-permission")]=!!el.checked;});
         try{await window.MessCloud.setUserPermissions(cloudPermissionTarget,values);cloudPermissionValues=values;showToast("অনুমতি সংরক্ষিত হয়েছে ✓");render();}
         catch(e){showToast("অনুমতি সংরক্ষণ হয়নি: "+(e.message||"SQL migration পরীক্ষা করুন"));}
       }
@@ -1647,10 +1659,14 @@
       }
       function settingsHtml() {
         var st=S.settings;
+        var canRestore=!S.cloudSession||(S.cloudProfile&&S.cloudProfile.role==="admin"&&S.cloudProfile.status==="active");
         return '<div class="stack">'+
-          '<section class="card stack-sm"><h2 class="sec">⚙️ সাধারণ সেটিংস</h2><label class="f" for="pref-mess-name">মেসের নাম</label><input id="pref-mess-name" class="input" maxlength="50" value="'+esc(st.messName)+'" placeholder="মেসের নাম"><button class="btn" onclick="saveMessName()">নাম সংরক্ষণ করুন</button><label class="f" for="pref-theme">অ্যাপের থিম</label><select id="pref-theme" class="input" onchange="updateSetting(\'theme\',this.value)"><option value="system"'+(st.theme==="system"?" selected":"")+'>ফোনের থিম অনুযায়ী</option><option value="light"'+(st.theme==="light"?" selected":"")+'>লাইট থিম</option><option value="dark"'+(st.theme==="dark"?" selected":"")+'>ডার্ক থিম</option></select></section>'+
-          '<details class="card stack-sm"><summary class="sec">💾 ব্যাকআপ ও পুনরুদ্ধার</summary><p class="small dim">নিয়মিত ফোনে ব্যাকআপ রাখুন। Restore করলে বর্তমান হিসাব বদলে যাবে।</p><button class="btn" onclick="saveBackupToDevice()">📥 ফোনে ব্যাকআপ সংরক্ষণ</button><button class="btn-ghost" onclick="backupData()">↗️ ব্যাকআপ শেয়ার করুন</button><label class="filebtn">⬆️ ব্যাকআপ ফাইল থেকে Restore<input type="file" accept="application/json,.json" class="hidden-file" onchange="restoreData(this)"></label><button class="btn-ghost" onclick="restoreSafetySnapshot()">↩️ সর্বশেষ Restore-এর আগের তথ্য ফেরত</button></details>'+
-          '<section class="card stack-sm"><h2 class="sec">📚 ইতিহাস ও রিপোর্ট</h2><button class="btn-ghost" onclick="goTab(&quot;history&quot;)">🕘 সম্পাদনা ও মুছে ফেলার ইতিহাস</button><button class="btn-ghost" onclick="exportCSV()">📊 Excel/CSV রিপোর্ট তৈরি</button><button class="btn-ghost" onclick="printReport()">🖨️ প্রিন্ট / PDF</button></section>'+
+          (cloudHasPermission("settings_manage") ? '<section class="card stack-sm"><h2 class="sec">⚙️ সাধারণ সেটিংস</h2><label class="f" for="pref-mess-name">মেসের নাম</label><input id="pref-mess-name" class="input" maxlength="50" value="'+esc(st.messName)+'" placeholder="মেসের নাম"><button class="btn" onclick="saveMessName()">নাম সংরক্ষণ করুন</button><label class="f" for="pref-theme">অ্যাপের থিম</label><select id="pref-theme" class="input" onchange="updateSetting(\'theme\',this.value)"><option value="system"'+(st.theme==="system"?" selected":"")+'>ফোনের থিম অনুযায়ী</option><option value="light"'+(st.theme==="light"?" selected":"")+'>লাইট থিম</option><option value="dark"'+(st.theme==="dark"?" selected":"")+'>ডার্ক থিম</option></select></section>' : '')+
+          (cloudHasPermission("backup_export") ? '<details class="card stack-sm"><summary class="sec">💾 ব্যাকআপ</summary><p class="small dim">নিজের ডিভাইসে নিয়মিত ব্যাকআপ রাখুন।</p><button class="btn" onclick="saveBackupToDevice()">📥 ফোনে ব্যাকআপ সংরক্ষণ</button><button class="btn-ghost" onclick="backupData()">↗️ ব্যাকআপ শেয়ার করুন</button></details>' : '')+
+          (canRestore ? '<details class="card stack-sm"><summary class="sec">↩️ পুনরুদ্ধার (শুধু Admin)</summary><p class="small dim">Restore করলে বর্তমান হিসাব বদলে যাবে।</p><label class="filebtn">⬆️ ব্যাকআপ ফাইল থেকে Restore<input type="file" accept="application/json,.json" class="hidden-file" onchange="restoreData(this)"></label><button class="btn-ghost" onclick="restoreSafetySnapshot()">সর্বশেষ Restore-এর আগের তথ্য ফেরত</button></details>' : '')+
+          (cloudHasPermission("reports_view") ? '<section class="card stack-sm"><h2 class="sec">📚 ইতিহাস ও রিপোর্ট</h2><button class="btn-ghost" onclick="goTab(&quot;history&quot;)">🕘 সম্পাদনা ও মুছে ফেলার ইতিহাস</button>' +
+          (cloudHasPermission("backup_export") ? '<button class="btn-ghost" onclick="exportCSV()">📊 Excel/CSV রিপোর্ট তৈরি</button>' : '') +
+          '<button class="btn-ghost" onclick="printReport()">🖨️ প্রিন্ট / PDF</button></section>' : '')+
           cloudPanelHtml()+
         '</div>';
       }

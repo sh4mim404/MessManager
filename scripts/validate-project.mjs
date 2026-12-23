@@ -109,7 +109,7 @@ assert(html.includes('function depositsHtml(data)'), "Deposit screen renderer is
 assert(html.includes('ui.editingDepositId != null ? S.deposits.find'), "Deposit edit mode must load the selected deposit");
 assert(html.includes('editing ? "✏️ জমার তথ্য বদলান" : "💰 নতুন জমা"'), "Deposit form must clearly distinguish edit and add modes");
 assert(html.includes('onclick="cancelEditDeposit()"'), "Deposit edit mode must provide a cancel action");
-assert(html.includes('cloudHasPermission("deposits_edit") ?') && html.includes("startEditDeposit("), "Deposit edit action must be permission-gated");
+assert(html.includes('cloudHasPermission("deposits_edit")&&cloudCanMutateRecord(S.deposits.find(function(x){return x.id===d.depositId;}))') && html.includes("startEditDeposit("), "Deposit edit action must be permission- and ownership-gated");
 assert(html.includes('cloudRequirePermission(ui.editingDepositId!=null ? "deposits_edit" : "deposits_add")'), "Deposit save must enforce add/edit permission separately");
 assert(html.includes('var before = cloneData(dep); Object.assign(dep,payload); logHistory("সম্পাদনা","জমা",before,dep'), "Deposit edits must preserve before/after history");
 assert(html.includes('function clearHistory()'), "History clear action is missing");
@@ -143,6 +143,30 @@ assert(permissionEnforcementSql.includes("if not public.mess_has_permission('mem
 assert(permissionEnforcementSql.includes("'meals_add','meals_edit','meals_delete'"), "Meal changes must be split by operation");
 assert(permissionEnforcementSql.includes("'deposits_add','deposits_edit','deposits_delete'"), "Deposit changes must be split by operation");
 assert(permissionEnforcementSql.includes("'expenses_add','expenses_edit','expenses_delete'"), "Expense changes must be split by operation");
+
+// Permission Matrix audit: client and database must honor explicit User grants.
+const permissionMatrixAuditSql = read("supabase/migrations/20261223110000_permission_matrix_enforcement.sql");
+const permissionGateStart = html.indexOf("function cloudHasPermission(key){");
+const permissionGateEnd = html.indexOf("function cloudRequirePermission", permissionGateStart);
+const permissionGate = html.slice(permissionGateStart, permissionGateEnd);
+assert(permissionGateStart >= 0 && permissionGateEnd > permissionGateStart, "Permission gate must exist");
+assert(!/members_manage|meals_\(add\|edit\|delete\)/.test(permissionGate), "Client must not auto-grant write permissions to Users");
+assert(permissionGate.includes("return cloudPermissionCache[key]===true"), "User permissions must require an explicit true grant");
+assert(permissionMatrixAuditSql.includes("p.permissions -> permission_key = 'true'::jsonb"), "Database permission lookup must default-deny missing/false grants");
+assert(permissionMatrixAuditSql.includes("mess_authorized_owned_array_change_allowed"), "Database trigger must enforce per-operation permission and record ownership");
+assert(permissionMatrixAuditSql.includes("'meals_add','meals_edit','meals_delete'") && permissionMatrixAuditSql.includes("'deposits_add','deposits_edit','deposits_delete'") && permissionMatrixAuditSql.includes("'expenses_add','expenses_edit','expenses_delete'"), "Database trigger must enforce separate add/edit/delete permissions");
+assert(permissionMatrixAuditSql.includes("সদস্য মুছে ফেলার অনুমতি শুধু Admin-এর আছে"), "Only Admin may delete members");
+assert(html.includes('(শুধু Admin)') && html.includes('["backup_restore","ব্যাকআপ Restore"]') && html.includes('var adminOnly=item[0]==="backup_restore"') && html.includes("adminOnly?' disabled':''"), "Backup restore must be visibly Admin-only in the permission editor");
+assert(html.includes('if(!cloudRequirePermission("members_manage"))return;var m=memberById(id)'), "Member edit entry point must check permission");
+assert(html.includes('if(!cloudRequirePermission("expenses_edit"))return;'), "Expense edit entry point must check permission");
+assert(html.includes('var canManageMembers=cloudHasPermission("members_manage")') && html.includes('if (editing && canManageMembers)'), "Member add/edit forms must be hidden without members_manage");
+assert(html.includes('var canSubmitExpense=cloudHasPermission(editing?"expenses_edit":"expenses_add")'), "Expense form must be hidden without the relevant add/edit permission");
+assert(html.includes('var canSubmitDeposit=cloudHasPermission(editing?"deposits_edit":"deposits_add")'), "Deposit form must be hidden without the relevant add/edit permission");
+assert(html.includes('if(key==="backup_restore")return false;') && html.includes('var canRestore=!S.cloudSession||(S.cloudProfile&&S.cloudProfile.role==="admin"'), "Backup restore must remain Admin-only in client permissions and settings");
+assert(html.includes('var mealRow=S.meals.find') && html.includes('var canDecreaseMeal=canMutateMeal&&cloudHasPermission(c<=0.5?"meals_delete":"meals_edit")'), "Meal controls must respect per-operation permissions and record ownership");
+assert(!cloudSource.includes('"backup_restore","settings_manage","user_management","approval_manage"'), "Unsupported or Admin-only permissions must not be grantable through the User permission API");
+console.log("✓ Permission Matrix frontend and database enforcement regression invariants");
+
 console.log("✓ Permission API, UI guards and database enforcement invariants");
 console.log("✓ Default-deny, active-admin, account and domain permission regression invariants");
 
