@@ -1707,15 +1707,15 @@ function loadAuditLog(append) {
         var auditHtml="";
         if(isCloudAdmin){
           var auditRows=S.auditLog||[];
-          var auditLabels={member:"সদস্য",deposit:"জমা",expense:"খরচ",meal:"মিল"};
-          var actionLabels={ADD:"যোগ",EDIT:"সম্পাদনা",DELETE:"মুছে ফেলা"};
+          var auditLabels={member:"সদস্য",deposit:"জমা",expense:"খরচ",meal:"মিল",profile:"অ্যাকাউন্ট",permission:"Permission"};
+          var actionLabels={ADD:"যোগ",EDIT:"সম্পাদনা",DELETE:"মুছে ফেলা",ROLE_CHANGE:"Role পরিবর্তন",PERMISSION_CHANGE:"Permission পরিবর্তন",ACCOUNT_DISABLE:"Account নিষ্ক্রিয়",ACCOUNT_ENABLE:"Account সক্রিয়"};
           auditHtml='<section class="card stack-sm"><div class="row"><h2 class="sec grow">🔒 নিরাপদ Audit Log</h2><span class="small dim">শুধু Admin</span></div>'+
             '<p class="small dim">Database trigger থেকে স্বয়ংক্রিয়ভাবে তৈরি। অ্যাপের সাধারণ ব্যবহার দিয়ে এই রেকর্ড সম্পাদনা বা মুছে ফেলা যায় না। সর্বশেষ পরিবর্তন আগে দেখানো হচ্ছে।</p>'+
             (S.auditLogError?'<p class="err">'+esc(S.auditLogError)+'</p><button class="btn-ghost" onclick="loadAuditLog(false)">আবার চেষ্টা করুন</button>':'')+
             (auditRows.length?'<ul class="plain stack-sm">'+auditRows.map(function(x){
               var d=new Date(x.created_at),stamp=isNaN(d.getTime())?"সময় অজানা":d.toLocaleString("bn-BD");
               var details="আগের তথ্য: "+JSON.stringify(x.before_data)+"\nপরের তথ্য: "+JSON.stringify(x.after_data);
-              return '<li class="card stack-sm"><div class="row"><strong class="grow">'+esc(auditLabels[x.record_type]||x.record_type)+' · '+esc(x.record_id)+'</strong><span class="small dim">'+esc(stamp)+'</span></div><strong class="small">'+esc(actionLabels[x.action]||x.action)+' · '+esc(x.actor_name||"অজানা ব্যবহারকারী")+'</strong><span class="small dim">Revision '+esc(x.revision)+' · '+esc(x.actor_role||"system")+'</span><details class="box"><summary>পরিবর্তনের বিস্তারিত</summary><pre>'+esc(details)+'</pre></details></li>';
+              return '<li class="card stack-sm"><div class="row"><strong class="grow">'+esc(auditLabels[x.record_type]||x.record_type)+' · '+esc(x.record_id)+'</strong><span class="small dim">'+esc(stamp)+'</span></div><strong class="small">'+esc(actionLabels[x.action]||x.action)+' · '+esc(x.actor_name||"System")+'</strong><span class="small dim">Actor ID: '+esc(x.actor_user_id||"system")+' · '+esc(x.actor_role||"system")+(x.revision==null?"":" · Revision "+esc(x.revision))+'</span><details class="box"><summary>আগের ও পরের অবস্থা দেখুন</summary><pre>'+esc(details)+'</pre></details></li>';
             }).join("")+'</ul>':(S.auditLogLoading?'<p class="small dim">Audit Log লোড হচ্ছে…</p>':emptyHtml("এখনো কোনো Database Audit Log নেই।")))+
             (S.auditLogHasMore?'<button class="btn-ghost" onclick="loadAuditLog(true)" '+(S.auditLogLoading?'disabled':'')+'>আরও দেখুন</button>':'')+
             '</section>';
