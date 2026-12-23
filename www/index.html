@@ -1155,9 +1155,32 @@
       function readCloudBaseline(userId){try{var raw=localStorage.getItem(cloudBaselineKey(userId));var item=raw?JSON.parse(raw):null;return item&&typeof item.hash==="string"?item:null;}catch(_){return null;}}
       function writeCloudBaseline(userId,remoteRevision,snapshot){
         if(!userId||!Number.isFinite(Number(remoteRevision))||typeof snapshot!=="string")return;
-        try{localStorage.setItem(cloudBaselineKey(userId),JSON.stringify({revision:Number(remoteRevision),hash:cloudSnapshotHash(snapshot)}));localStorage.setItem(CLOUD_OWNER_KEY,String(userId));}catch(error){console.warn("Cloud baseline persistence failed",error);}
+        try{localStorage.setItem(cloudBaselineKey(userId),JSON.stringify({revision:Number(remoteRevision),hash:cloudSnapshotHash(snapshot),snapshot:snapshot}));localStorage.setItem(CLOUD_OWNER_KEY,String(userId));}catch(error){console.warn("Cloud baseline persistence failed",error);}
       }
       function cloudPayload(){return {month:S.month,members:S.members,deposits:S.deposits,expenses:S.expenses,meals:S.meals,preparerName:S.preparerName,nextId:S.nextId,history:S.history||[],settings:S.settings};}
+      // Three-way merge by stable record ID. Independent edits/additions/deletions
+      // are combined; same-record conflicts use updatedAt, then local wins ties.
+      function mergeCloudSnapshots(base,local,remote){
+        var merged={};
+        ["members","deposits","expenses","meals"].forEach(function(key){
+          var b=Array.isArray(base[key])?base[key]:[],l=Array.isArray(local[key])?local[key]:[],r=Array.isArray(remote[key])?remote[key]:[];
+          var ids=[],seen={};[b,l,r].forEach(function(rows){rows.forEach(function(x){var k=String(x.id);if(!seen[k]){seen[k]=true;ids.push(k);}});});
+          var bm={},lm={},rm={};b.forEach(function(x){bm[String(x.id)]=x;});l.forEach(function(x){lm[String(x.id)]=x;});r.forEach(function(x){rm[String(x.id)]=x;});
+          merged[key]=[];
+          ids.forEach(function(id){
+            var bv=bm[id],lv=lm[id],rv=rm[id],lc=JSON.stringify(lv)===JSON.stringify(bv),rc=JSON.stringify(rv)===JSON.stringify(bv),chosen;
+            if(lc)chosen=rv;else if(rc)chosen=lv;else if(!lv&&!rv)chosen=null;else if(!lv)chosen=rv;else if(!rv)chosen=lv;else{
+              var lt=Date.parse(lv.updatedAt||"")||0,rt=Date.parse(rv.updatedAt||"")||0;
+              chosen=rt>lt?rv:lv;
+            }
+            if(chosen)merged[key].push(chosen);
+          });
+        });
+        ["month","preparerName","settings"].forEach(function(k){merged[k]=JSON.stringify(local[k])===JSON.stringify(base[k])?remote[k]:local[k];});
+        merged.nextId=Math.max(Number(local.nextId)||1,Number(remote.nextId)||1);
+        merged.history=(Array.isArray(remote.history)?remote.history:[]).concat((Array.isArray(local.history)?local.history:[]).filter(function(x){return !(remote.history||[]).some(function(y){return JSON.stringify(x)===JSON.stringify(y);});})).slice(-500);
+        return merged;
+      }
       function cloudPayloadFromRemote(d){
         return {month:d.month||S.month,members:d.members,deposits:d.deposits,expenses:d.expenses,meals:d.meals,preparerName:d.preparerName||"",nextId:Number(d.nextId)||1,history:Array.isArray(d.history)?d.history:[],settings:Object.assign({},S.settings,d.settings||{})};
       }
@@ -1196,7 +1219,7 @@
             if(S.cloudSession&&S.cloudSession.user)writeCloudBaseline(S.cloudSession.user.id,result.revision,snapshot);
             recordCloudSuccess();var el=document.getElementById("cloud-sync-status");if(el)el.textContent="☁️ অনলাইনে সিঙ্ক হয়েছে";
             if(JSON.stringify(cloudPayload())!==lastCloudSnapshot)scheduleCloudSync();
-          }catch(e){console.error("Cloud sync failed",e);var el=document.getElementById("cloud-sync-status");if(e.code==="SYNC_CONFLICT"){try{await window.MessCloud.enqueuePendingState(cloudPayload(),true);}catch(queueError){console.error("Conflict snapshot save failed",queueError);}if(el)el.textContent="⚠️ অন্য Admin পরিবর্তন করেছেন—আপনার পরিবর্তন আলাদা করে সংরক্ষিত, review দরকার";}else{try{await window.MessCloud.enqueuePendingState(cloudPayload(),false);if(el)el.textContent="📴 অফলাইন পরিবর্তন ডিভাইসে সংরক্ষিত · Sync অপেক্ষমাণ";}catch(queueError){console.error("Offline queue failed",queueError);if(el)el.textContent="⚠️ সিঙ্ক হয়নি—ব্যাকআপ নিন";}}}
+          }catch(e){console.error("Cloud sync failed",e);var el=document.getElementById("cloud-sync-status");if(e.code==="SYNC_CONFLICT"){try{var userId=S.cloudSession&&S.cloudSession.user&&S.cloudSession.user.id,baseRecord=userId&&readCloudBaseline(userId),remote=e.latest||await window.MessCloud.pullState();if(baseRecord&&baseRecord.snapshot&&remote&&remote.data){var base=JSON.parse(baseRecord.snapshot),local=JSON.parse(snapshot),server=cloudPayloadFromRemote(remote.data),merged=mergeCloudSnapshots(base,local,server);applyCloudPayload(merged,remote.revision);var retry=await window.MessCloud.pushState(merged);lastCloudSnapshot=JSON.stringify(cloudPayload());writeCloudBaseline(userId,retry.revision,lastCloudSnapshot);recordCloudSuccess();if(el)el.textContent="☁️ পরিবর্তনগুলো স্বয়ংক্রিয়ভাবে Merge ও Sync হয়েছে";}else{await window.MessCloud.enqueuePendingState(cloudPayload(),true);if(el)el.textContent="⚠️ পুরোনো Sync ভিত্তি নেই—পরিবর্তন নিরাপদে অপেক্ষমাণ";}}catch(queueError){console.error("Automatic merge deferred",queueError);try{await window.MessCloud.enqueuePendingState(cloudPayload(),true);}catch(_){ }if(el)el.textContent="⚠️ পরিবর্তন অপেক্ষমাণ—Sync আবার চেষ্টা করুন";}}else{try{await window.MessCloud.enqueuePendingState(cloudPayload(),false);if(el)el.textContent="📴 অফলাইন পরিবর্তন ডিভাইসে সংরক্ষিত · Sync অপেক্ষমাণ";}catch(queueError){console.error("Offline queue failed",queueError);if(el)el.textContent="⚠️ সিঙ্ক হয়নি—ব্যাকআপ নিন";}}}
           finally{cloudSyncInFlight=Math.max(0,cloudSyncInFlight-1);}
         },900);
       }
