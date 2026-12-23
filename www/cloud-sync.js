@@ -170,6 +170,32 @@ async function flushPendingState(currentState){
  await removePendingIfMatches(key,item);
  return {synced:true,result};
 }
+async function getPendingSyncReview(){
+ const profile=await getMyProfile();if(!profile||profile.role!=="admin"||profile.status!=="active")throw new Error("শুধু সক্রিয় Admin অপেক্ষমাণ পরিবর্তন Review করতে পারবেন");
+ const userId=await getCurrentUserId();if(!userId)throw new Error("আবার Login করুন");
+ const item=await readPending(pendingKey(userId));if(!item)return {pending:false};
+ const remote=await pullState();
+ const valid=item.state&&Array.isArray(item.state.members)&&Array.isArray(item.state.meals)&&Array.isArray(item.state.deposits)&&Array.isArray(item.state.expenses);
+ return {pending:true,snapshotId:item.snapshotId||null,createdAt:item.createdAt||null,blocked:!!item.blocked,baseRevision:Number(item.baseRevision)||0,currentRevision:Number(remote.revision)||0,canApprove:!!valid&&Number(item.baseRevision)===Number(remote.revision),state:valid?item.state:null,current:remote.data};
+}
+async function approvePendingSync(){
+ const profile=await getMyProfile();if(!profile||profile.role!=="admin"||profile.status!=="active")throw new Error("শুধু সক্রিয় Admin পরিবর্তন Approve করতে পারবেন");
+ const userId=await getCurrentUserId();if(!userId)throw new Error("আবার Login করুন");
+ const key=pendingKey(userId),item=await readPending(key);if(!item)throw new Error("কোনো অপেক্ষমাণ পরিবর্তন নেই");
+ const remote=await pullState();
+ if(Number(item.baseRevision)!==Number(remote.revision))throw new Error("সার্ভারের Revision বদলেছে। নিরাপদে Approve করা যাচ্ছে না; আগে দুই হিসাব মিলিয়ে নিন।");
+ if(!item.state||!Array.isArray(item.state.members)||!Array.isArray(item.state.meals)||!Array.isArray(item.state.deposits)||!Array.isArray(item.state.expenses))throw new Error("অপেক্ষমাণ ডেটার কাঠামো সঠিক নয়");
+ const result=await pushState(item.state);
+ await removePendingIfMatches(key,item);
+ return {approved:true,revision:result.revision};
+}
+async function rejectPendingSync(){
+ const profile=await getMyProfile();if(!profile||profile.role!=="admin"||profile.status!=="active")throw new Error("শুধু সক্রিয় Admin পরিবর্তন Reject করতে পারবেন");
+ const userId=await getCurrentUserId();if(!userId)throw new Error("আবার Login করুন");
+ const key=pendingKey(userId),item=await readPending(key);if(!item)return {rejected:false};
+ await removePendingIfMatches(key,item);
+ return {rejected:true};
+}
 const PERMISSION_KEYS = Object.freeze([
  "dashboard_view","members_view","members_manage","meals_view","meals_add","meals_edit","meals_delete",
  "deposits_view","deposits_add","deposits_edit","deposits_delete","expenses_view","expenses_add","expenses_edit","expenses_delete",
@@ -228,4 +254,4 @@ async function uploadProfileImage(file){
  return data.publicUrl+"?v="+Date.now();
 }
 function subscribe(cb){const c=requireClient();if(channel)c.removeChannel(channel);if(permissionRpcAvailable===false){channel=c.channel("mess-state-live-legacy").on("postgres_changes",{event:"UPDATE",schema:"public",table:"mess_state",filter:"id=eq.1"},p=>{if(p.new&&Number(p.new.revision)>revision){revision=Number(p.new.revision);cb(p.new)}}).subscribe();return channel}channel=c.channel("mess-state-live").on("postgres_changes",{event:"UPDATE",schema:"public",table:"mess_state_events",filter:"id=eq.1"},async p=>{if(p.new&&Number(p.new.revision)>revision){try{const latest=await pullState();cb(latest)}catch(error){console.warn("Filtered realtime refresh failed",error)}}}).subscribe();return channel}
-window.MessCloud={getConfig,configure,init,signUp,signIn,signOut,resetPassword,getSession,onAuthStateChange,getMyProfile,pullState,pushState,listProfiles,getMyPermissions,getUserPermissions,setUserPermissions,updateProfile,uploadProfileImage,enqueuePendingState,getPendingSyncInfo,flushPendingState,subscribe};
+window.MessCloud={getConfig,configure,init,signUp,signIn,signOut,resetPassword,getSession,onAuthStateChange,getMyProfile,pullState,pushState,listProfiles,getMyPermissions,getUserPermissions,setUserPermissions,updateProfile,uploadProfileImage,enqueuePendingState,getPendingSyncInfo,flushPendingState,getPendingSyncReview,approvePendingSync,rejectPendingSync,subscribe};
