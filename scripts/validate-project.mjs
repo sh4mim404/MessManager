@@ -116,7 +116,7 @@ assert(profilePermissionAuditSql.includes("revoke all on function public.mess_ca
 assert(app.includes('ROLE_CHANGE:"Role পরিবর্তন"') && app.includes('PERMISSION_CHANGE:"Permission পরিবর্তন"') && app.includes('ACCOUNT_DISABLE:"Account নিষ্ক্রিয়"') && app.includes('ACCOUNT_ENABLE:"Account সক্রিয়"'), "Admin Audit Log UI must label role, permission and account status events");
 assert(app.includes("Actor ID:") && app.includes("আগের ও পরের অবস্থা দেখুন"), "Audit UI must show actor identity and before/after state");
 assert(cloudSource.includes("async function getAuditLog") && cloudSource.includes('from("mess_audit_log")') && cloudSource.includes('role!=="admin"'), "Audit log client reads must be paginated and Admin-gated");
-assert(app.includes("🔒 নিরাপদ Audit Log") && app.includes("পুরোনো কার্যক্রমের ইতিহাস") && app.includes("loadAuditLog(true)"), "History UI must distinguish append-only audit records from legacy JSON history");
+assert(app.includes("🔒 নিরাপদ Audit Log") && app.includes("পুরোনো কার্যক্রমের ইতিহাস") && app.includes('data-mm-action="loadAuditLog" data-mm-flag="true"'), "History UI must distinguish append-only audit records from legacy JSON history");
 assert(app.includes("Cloud History মুছে ফেলা বন্ধ"), "Cloud legacy history clearing must be disabled to avoid destructive history actions");
 console.log("✓ Append-only Audit Log, Admin RLS, pagination and legacy-history regression checks");
 
