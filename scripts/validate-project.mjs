@@ -532,4 +532,8 @@ live=liveAccounting();
 assert(live.totalExpense===600 && live.mealRate===0 && live.members[1].balance===-200,"Expense deletion must immediately recalculate totals and balances.");
 console.log("✓ Live accounting state-change regression tests: deposit add/edit, expense add/delete, meal add/edit, member add and fixed-share balances");
 
+
+const pagesWorkflow = read(".github/workflows/deploy-pages.yml");
+assert(pagesWorkflow.includes("name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}") && pagesWorkflow.includes("artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}"), "Pages artifact names must be unique per workflow attempt so a safe deployment retry cannot select duplicate artifacts.");
+
 console.log("All static project checks passed.");

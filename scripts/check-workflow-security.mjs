@@ -67,8 +67,10 @@ if (!deploy.includes('uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b2
   || !deploy.includes('          retention-days: 1')) {
   throw new Error('Pages workflow must upload ./www with the pinned upload-pages-artifact action and short retention.');
 }
-if (deploy.includes('actions/upload-artifact@') || deploy.includes('artifact_name:') || deploy.includes('Archive web app for Pages')) {
-  throw new Error('Pages workflow must not use a generic artifact upload or custom artifact name.');
+if (deploy.includes('actions/upload-artifact@') || deploy.includes('Archive web app for Pages')
+  || !deploy.includes('name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}')
+  || !deploy.includes('artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}')) {
+  throw new Error('Pages workflow must use the pinned Pages artifact with a run-attempt-scoped name; generic artifact uploads are forbidden.');
 }
 if (!/^  deploy:\n    permissions:\n      contents: read\n      pages: write\n      id-token: write/m.test(deploy)) {
   throw new Error('Pages write and OIDC permissions must be limited to the deploy job.');
