@@ -1146,10 +1146,15 @@
       var CLOUD_OWNER_KEY="mess-manager-cloud-owner-v1";
       var cloudSyncInFlight=0;
       function cloudBaselineKey(userId){return CLOUD_BASELINE_PREFIX+String(userId||"");}
-      function readCloudBaseline(userId){try{var raw=localStorage.getItem(cloudBaselineKey(userId));var item=raw?JSON.parse(raw):null;return item&&typeof item.snapshot==="string"?item:null;}catch(_){return null;}}
+      function cloudSnapshotHash(snapshot){
+        var a=2166136261,b=2246822519;
+        for(var i=0;i<snapshot.length;i++){var ch=snapshot.charCodeAt(i);a=Math.imul(a^ch,16777619);b=Math.imul(b^ch,3266489917);}
+        return snapshot.length+":"+(a>>>0).toString(16)+":"+(b>>>0).toString(16);
+      }
+      function readCloudBaseline(userId){try{var raw=localStorage.getItem(cloudBaselineKey(userId));var item=raw?JSON.parse(raw):null;return item&&typeof item.hash==="string"?item:null;}catch(_){return null;}}
       function writeCloudBaseline(userId,remoteRevision,snapshot){
         if(!userId||!Number.isFinite(Number(remoteRevision))||typeof snapshot!=="string")return;
-        try{localStorage.setItem(cloudBaselineKey(userId),JSON.stringify({revision:Number(remoteRevision),snapshot:snapshot}));localStorage.setItem(CLOUD_OWNER_KEY,String(userId));}catch(error){console.warn("Cloud baseline persistence failed",error);}
+        try{localStorage.setItem(cloudBaselineKey(userId),JSON.stringify({revision:Number(remoteRevision),hash:cloudSnapshotHash(snapshot)}));localStorage.setItem(CLOUD_OWNER_KEY,String(userId));}catch(error){console.warn("Cloud baseline persistence failed",error);}
       }
       function cloudPayload(){return {month:S.month,members:S.members,deposits:S.deposits,expenses:S.expenses,meals:S.meals,preparerName:S.preparerName,nextId:S.nextId,history:S.history||[],settings:S.settings};}
       function applyCloudPayload(d,remoteRevision){
@@ -1349,7 +1354,7 @@
               }else{S.cloudReady=false;showToast("অফলাইন পরিবর্তন রাখা হয়েছে—Admin review প্রয়োজন");}
             }catch(queueError){S.cloudReady=false;console.warn("Pending offline sync needs review",queueError);showToast("অফলাইন পরিবর্তন ডিভাইসে রাখা হয়েছে—Admin review প্রয়োজন");}
           }else if(remote.data&&Array.isArray(remote.data.members)){
-            if(userId&&localOwner===userId&&baseline&&localSnapshot!==baseline.snapshot){
+            if(userId&&localOwner===userId&&baseline&&cloudSnapshotHash(localSnapshot)!==baseline.hash){
               if(Number(remote.revision)===Number(baseline.revision)){
                 try{
                   var recovered=await window.MessCloud.pushState(JSON.parse(JSON.stringify(cloudPayload())));
