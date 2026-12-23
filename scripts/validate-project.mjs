@@ -130,7 +130,7 @@ assert(cloudSource.includes('if(!item.state||!Array.isArray(item.state.members)|
 assert(cloudSource.includes("expected=revision;") && cloudSource.includes("p_expected_revision:expected"), "Cloud writes must use optimistic revision matching");
 assert(cloudSource.includes("let pushQueue=Promise.resolve();"), "Concurrent cloud writes must be serialized per client");
 assert(cloudSource.includes("const requestClient=requireClient(),snapshot=JSON.parse(JSON.stringify(state));") && cloudSource.includes("if(requestClient!==client)throw new Error"), "Queued snapshots must not be sent through a different account after an account switch");
-assert(cloudSource.includes("const snapshot=JSON.parse(JSON.stringify(state));"), "Queued cloud writes must capture immutable state snapshots");
+assert(cloudSource.includes("snapshot=JSON.parse(JSON.stringify(state))"), "Queued cloud writes must capture immutable state snapshots");
 assert(cloudSource.includes("const pending=pushQueue.then(run,run);") && cloudSource.includes("pushQueue=pending.then(()=>undefined,()=>undefined);"), "A failed write must not poison the serialized write queue");
 assert(!cloudSource.includes("return pushState(state)"), "RPC fallback must not recursively enqueue and deadlock the write queue");
 assert(html.includes("CLOUD_BASELINE_PREFIX") && html.includes("writeCloudBaseline(userId,remoteRevision,snapshot)"), "Last synced state and revision must persist across app refreshes");
