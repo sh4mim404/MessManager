@@ -26,6 +26,8 @@ jobs:
         run: npm install
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
+      - name: Verify resolved Capacitor and patched toolchain versions
+        run: npm ls @capacitor/cli @capacitor/core @capacitor/android @capacitor/share @capacitor/filesystem native-run plist tar
       - name: Audit all dependencies and report summary
         shell: bash
         run: |
