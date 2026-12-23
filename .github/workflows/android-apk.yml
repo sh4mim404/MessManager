@@ -7,20 +7,27 @@ on:
   push:
     branches: [ main, master ]
 
+permissions:
+  contents: read
+
 jobs:
   build:
-    # Dependency-only advisory PR: native package generation is explicitly out of scope.
-    if: github.event_name != 'pull_request' || github.head_ref != 'fix/development-dependency-advisories' && github.head_ref != 'fix/ci-deprecation-warnings'
+    # APK generation is intentionally disabled for all pull requests; PR code is untrusted.
+    if: github.event_name != 'pull_request'
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     steps:
       - name: Checkout project
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - name: Set up Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
       - name: Set up Java
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: '21'
@@ -168,7 +175,7 @@ jobs:
           echo "Building Advanced Mess Manager APK with Android Save As support"
           cd android && ./gradlew assembleDebug
       - name: Upload APK
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: Mess-Manager-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
