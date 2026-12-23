@@ -154,8 +154,8 @@ async function getPendingSyncInfo(){
 }
 function mergePendingSnapshots(base,local,remote){
  const out={},tombstoneAction="__SYNC_TOMBSTONE__";
- const histories=[...(remote.history||[]),...(local.history||[])];
- const mergedHistory=histories.filter((x,i)=>histories.findIndex(y=>String(y.id)===String(x.id)&&y.action===x.action&&y.type===x.type)===i);
+ const remoteHistory=remote.history||[],localHistory=local.history||[];
+ const mergedHistory=remoteHistory.concat(localHistory.filter(x=>!remoteHistory.some(y=>JSON.stringify(y)===JSON.stringify(x))));
  for(const key of ["members","deposits","expenses","meals"]){
   const b=base[key]||[],l=local[key]||[],r=remote[key]||[],ids=[],seen=new Set(),bm=new Map(),lm=new Map(),rm=new Map();
   [b,l,r].forEach(rows=>rows.forEach(x=>{const id=String(x.id);if(!seen.has(id)){seen.add(id);ids.push(id)}}));
@@ -169,7 +169,6 @@ function mergePendingSnapshots(base,local,remote){
     // A deletion on either device wins over a concurrent edit. Keep a durable
     // hidden tombstone so a later stale snapshot cannot resurrect this ID.
     chosen=undefined;
-    const deletedSide=!lv?local:remote;
     const already=mergedHistory.some(x=>x.action===tombstoneAction&&x.type===key&&String(x.recordId)===id);
     if(!already)mergedHistory.push({id:"tombstone:"+key+":"+id,action:tombstoneAction,type:key,recordId:id,at:new Date().toISOString(),before:bv,after:null});
    }else if(lc)chosen=rv;
@@ -182,7 +181,7 @@ function mergePendingSnapshots(base,local,remote){
  }
  for(const k of ["month","preparerName","settings"])out[k]=JSON.stringify(local[k])===JSON.stringify(base[k])?remote[k]:local[k];
  out.nextId=Math.max(Number(local.nextId)||1,Number(remote.nextId)||1);
- out.history=mergedHistory.filter(x=>x.action===tombstoneAction||!histories.some(y=>y.id===x.id&&y.action===x.action&&y.type===x.type)||histories.some(y=>y.id===x.id&&y.action===x.action&&y.type===x.type)).slice(-500);
+ out.history=mergedHistory.slice(-500);
  return out;
 }
 async function flushPendingState(currentState){
