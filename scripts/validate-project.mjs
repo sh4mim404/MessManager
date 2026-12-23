@@ -335,6 +335,12 @@ assert(sw.includes("if (!isAppNavigation && !isKnownStaticAsset) return;"), "Ser
 assert(!/caches\.put\(request,\s*response\.clone\(\)\)/.test(sw) || sw.includes("isKnownStaticAsset"), "Unexpected broad cache write");
 console.log("✓ Service worker cache boundaries");
 
+
+assert(pkg.engines?.node === ">=22.0.0", "Capacitor 8 toolchain must run on the declared Node 22+ CI baseline");
+assert(pkg.dependencies["@capacitor/core"] === "8.7.2" && pkg.dependencies["@capacitor/android"] === "8.7.2" && pkg.devDependencies["@capacitor/cli"] === "8.7.2", "Capacitor core, Android runtime and CLI must stay on the same patched 8.7.2 release");
+assert(pkg.dependencies["@capacitor/share"] === "8.0.3" && pkg.dependencies["@capacitor/filesystem"] === "8.1.7", "Native plugins must use Capacitor 8-compatible stable releases");
+assert(pkg.overrides?.["native-run"] === "2.1.0" && pkg.overrides?.plist === "5.1.2" && pkg.overrides?.tar === "8.0.2", "Transitive build-tool overrides must pin the patched native-run, plist and tar releases");
+
 assert(pkg.scripts && pkg.scripts["build:plugins"], "Missing build:plugins script");
 assert(pkg.scripts["build:android"], "Missing build:android script");
 console.log("✓ Package build scripts present");
