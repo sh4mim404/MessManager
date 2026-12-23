@@ -18,6 +18,7 @@ const permissionEnforcementSql = read("supabase/migrations/202612220004_mess_per
 const serverReadSql = read("supabase/migrations/202612220005_server_read_permissions.sql");
 
 assert(cloudSource === cloudBundle, "src/cloud-sync.js and www/cloud-sync.js differ; run npm run build:plugins.");
+assert(sw.includes('const CACHE = "mess-manager-shell-v6";'), "Cloud sync changes must invalidate the previously cached app shell and cloud bundle");
 console.log("✓ Browser cloud bundle matches source");
 
 assert(cloudSource.includes("async function getUserPermissions(userId)"), "Missing getUserPermissions API");
