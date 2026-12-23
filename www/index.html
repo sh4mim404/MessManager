@@ -865,7 +865,7 @@
           title: title, amount: amount, date: $("exp-date").value || defaultDate(),
           category: $("exp-cat").value,
           paidBy: $("exp-paid").value ? Number($("exp-paid").value) : null,
-          updatedAt:new Date().toISOString()
+          ownerUserId:S.cloudSession&&S.cloudSession.user?S.cloudSession.user.id:null, updatedAt:new Date().toISOString()
         };
         if (ui.editingExpenseId != null) {
           var e = S.expenses.find(function (x) { return x.id === ui.editingExpenseId; });
@@ -946,7 +946,7 @@
         if (!memberId) { ui.formError = "সদস্য বেছে নিন"; render(); return false; }
         if (!amount || amount <= 0) { ui.formError = "সঠিক টাকার পরিমাণ লিখুন"; render(); return false; }
         ui.formError = "";
-        var payload = { memberId: memberId, amount: amount, date: $("dep-date").value || defaultDate(), note: $("dep-note").value.trim(), updatedAt:new Date().toISOString() };
+        var payload = { memberId: memberId, amount: amount, date: $("dep-date").value || defaultDate(), note: $("dep-note").value.trim(), ownerUserId:S.cloudSession&&S.cloudSession.user?S.cloudSession.user.id:null, updatedAt:new Date().toISOString() };
         if (ui.editingDepositId != null) {
           var dep = S.deposits.find(function(d){return d.id===ui.editingDepositId;});
           if (dep) { var before = cloneData(dep); Object.assign(dep,payload); logHistory("সম্পাদনা","জমা",before,dep,(memberById(memberId)||{}).name || "জমা"); }
