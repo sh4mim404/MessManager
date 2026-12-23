@@ -1157,6 +1157,9 @@
         try{localStorage.setItem(cloudBaselineKey(userId),JSON.stringify({revision:Number(remoteRevision),hash:cloudSnapshotHash(snapshot)}));localStorage.setItem(CLOUD_OWNER_KEY,String(userId));}catch(error){console.warn("Cloud baseline persistence failed",error);}
       }
       function cloudPayload(){return {month:S.month,members:S.members,deposits:S.deposits,expenses:S.expenses,meals:S.meals,preparerName:S.preparerName,nextId:S.nextId,history:S.history||[],settings:S.settings};}
+      function cloudPayloadFromRemote(d){
+        return {month:d.month||S.month,members:d.members,deposits:d.deposits,expenses:d.expenses,meals:d.meals,preparerName:d.preparerName||"",nextId:Number(d.nextId)||1,history:Array.isArray(d.history)?d.history:[],settings:Object.assign({},S.settings,d.settings||{})};
+      }
       function applyCloudPayload(d,remoteRevision){
         if(!d||!Array.isArray(d.members)||!Array.isArray(d.meals)||!Array.isArray(d.expenses)||!Array.isArray(d.deposits))throw new Error("অনলাইন হিসাবের ডেটা সঠিক নয়");
         cloudApplyingRemote=true;
@@ -1367,9 +1370,15 @@
                   showToast("⚠️ স্থানীয় পরিবর্তন রাখা হয়েছে; সার্ভারের Revision বদলেছে—Admin review দরকার");
                 }
               }else{
-                S.cloudReady=false;
-                try{await window.MessCloud.enqueuePendingState(cloudPayload(),true);}catch(queueError){console.error("Refresh conflict snapshot save failed",queueError);}
-                showToast("⚠️ Refresh-এর আগে স্থানীয় পরিবর্তন ছিল; সার্ভারেও পরিবর্তন হয়েছে—ডেটা ওভাররাইট না করে review-তে রাখা হয়েছে");
+                var remoteSnapshot=JSON.stringify(cloudPayloadFromRemote(remote.data));
+                if(cloudSnapshotHash(localSnapshot)===cloudSnapshotHash(remoteSnapshot)){
+                  applyCloudPayload(remote.data,remote.revision);S.cloudReady=true;
+                  showToast("📶 আগের Sync সফল হয়েছিল—সার্ভারের সর্বশেষ হিসাব মিলিয়ে নেওয়া হয়েছে ✓");
+                }else{
+                  S.cloudReady=false;
+                  try{await window.MessCloud.enqueuePendingState(cloudPayload(),true);}catch(queueError){console.error("Refresh conflict snapshot save failed",queueError);}
+                  showToast("⚠️ Refresh-এর আগে স্থানীয় পরিবর্তন ছিল; সার্ভারেও আলাদা পরিবর্তন হয়েছে—ডেটা ওভাররাইট না করে review-তে রাখা হয়েছে");
+                }
               }
             }else{applyCloudPayload(remote.data,remote.revision);S.cloudReady=true;}
           }
