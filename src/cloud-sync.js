@@ -247,7 +247,7 @@ async function rejectPendingSync(){
 const PERMISSION_KEYS = Object.freeze([
  "dashboard_view","members_view","members_manage","meals_view","meals_add","meals_edit","meals_delete",
  "deposits_view","deposits_add","deposits_edit","deposits_delete","expenses_view","expenses_add","expenses_edit","expenses_delete",
- "reports_view","backup_export","backup_restore","settings_manage","user_management","approval_manage"
+ "reports_view","backup_export","settings_manage"
 ]);
 async function getMyPermissions(){
  const c=requireClient(),{data:{user},error:userError}=await c.auth.getUser();if(userError)throw userError;if(!user)throw new Error("আবার Login করুন");
