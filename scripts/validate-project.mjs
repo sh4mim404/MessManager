@@ -10,6 +10,22 @@ const assert = (condition, message) => {
 };
 const pkg = JSON.parse(read("package.json"));
 const html = read("www/index.html");
+const cspMatch = html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)"\s*\/>/i);
+assert(cspMatch, "GitHub Pages document must declare a meta Content-Security-Policy.");
+const csp = cspMatch[1];
+for (const directive of [
+  "default-src 'self'", "base-uri 'self'", "object-src 'none'", "form-action 'self'",
+  "frame-src 'none'", "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com data:",
+  "img-src 'self' data: blob: https://matldhmoytjsoyydgiqn.supabase.co",
+  "connect-src 'self' https://matldhmoytjsoyydgiqn.supabase.co wss://matldhmoytjsoyydgiqn.supabase.co https://cdn.jsdelivr.net",
+  "worker-src 'self'", "manifest-src 'self'", "upgrade-insecure-requests"
+]) assert(csp.includes(directive), "CSP is missing required compatible directive: " + directive);
+assert(html.includes('<meta name="referrer" content="strict-origin-when-cross-origin" />'), "A strict cross-origin referrer policy must be declared.");
+assert(!/http-equiv="(?:X-Frame-Options|X-Content-Type-Options|Permissions-Policy)"/i.test(html), "Unsupported response headers must not be represented as ineffective meta tags.");
+assert(!/frame-ancestors/i.test(csp), "frame-ancestors cannot be enforced from a meta CSP; do not claim frame protection.");
+console.log("✓ Browser security policy: CSP allowlist, referrer policy and GitHub Pages meta limitations");
 const cloudSource = read("src/cloud-sync.js");
 const cloudBundle = read("www/cloud-sync.js");
 const nativeShareBundle = read("www/native-share.js");
