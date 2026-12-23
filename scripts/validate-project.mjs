@@ -30,8 +30,9 @@ const externalScriptTags = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/scri
 assert(externalScriptTags.length >= 6 && externalScriptTags.every(match => /\bsrc\s*=/.test(match[1]) && !match[2].trim()), "Every script element must load an external asset; inline script blocks are not allowed.");
 const serviceWorker = read("www/service-worker.js");
 const appJs = read("www/app.js");
-const app = html + appJs + read("www/cloud-retry.js") + read("www/register-service-worker.js");
-for (const asset of ["./app.js", "./cloud-retry.js", "./register-service-worker.js"]) {
+const coreUtils = read("www/core-utils.js");
+const app = html + coreUtils + appJs + read("www/cloud-retry.js") + read("www/register-service-worker.js");
+for (const asset of ["./core-utils.js", "./app.js", "./cloud-retry.js", "./register-service-worker.js"]) {
   assert(html.includes('src="' + asset + '"'), "index.html must load " + asset);
   assert(serviceWorker.includes(asset), "The offline app shell must cache " + asset);
   const assetPath = "www/" + asset.slice(2);
@@ -54,7 +55,10 @@ const cssBraceDelta = (stylesheet.match(/{/g) || []).length - (stylesheet.match(
 assert(cssBraceDelta === 0, "External stylesheet must have balanced CSS rule braces.");
 assert(stylesheet.length > 20000, "External stylesheet must contain the complete migrated visual system.");
 assert(serviceWorker.includes('"./styles.css"'), "The offline shell must precache styles.css.");
-assert(serviceWorker.includes('mess-manager-shell-v16'), "The service-worker shell cache must be bumped for the stylesheet migration.");
+assert(serviceWorker.includes('mess-manager-shell-v17'), "The service-worker shell cache must be bumped when a runtime module is introduced.");
+assert(html.indexOf('src="./core-utils.js"') < html.indexOf('src="./app.js"'), "Core utilities must load before the app entry point.");
+assert(serviceWorker.includes('"./core-utils.js"'), "Core utilities must be precached for offline startup.");
+assert(coreUtils.includes("function todayStr()") && coreUtils.includes("function memberById(id)"), "Extracted shared utility API is incomplete.");
 assert(/style-src-attr 'none'/.test(csp) && !/style-src[^;]*'unsafe-inline'/i.test(csp), "CSP must block inline styles without unsafe-inline.");
 assert(stylesheet.includes(".brand-logo{width:2.25rem;height:2.25rem;vertical-align:middle;border-radius:.65rem;margin-right:.25rem}"), "Brand mark styling must be preserved in CSS.");
 for (const selector of [".mm-member-summary{padding:.75rem}",".mm-member-inactive{opacity:.6}",".mm-expense-row{gap:.5rem}",".mm-expense-row-editing{border:2px solid var(--accent)}",".mm-form-stack{gap:.75rem}"]) assert(stylesheet.includes(selector), "Dynamic class styling is missing: " + selector);
@@ -369,7 +373,7 @@ for (const match of html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/gi
 }
 console.log("✓ All local script assets exist");
 
-for (const file of ["www/app.js", "src/cloud-sync.js", "src/native-share.js", "www/service-worker.js"]) {
+for (const file of ["www/core-utils.js", "www/app.js", "src/cloud-sync.js", "src/native-share.js", "www/service-worker.js"]) {
   const result = spawnSync(process.execPath, ["--check", file], { cwd: root, encoding: "utf8" });
   assert(result.status === 0, file + " syntax check failed: " + (result.stderr || result.stdout));
 }
