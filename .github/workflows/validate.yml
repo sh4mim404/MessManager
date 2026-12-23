@@ -93,6 +93,6 @@ jobs:
           curl -fsSL -L -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact_id/zip" -o lockfile.zip
           unzip -p lockfile.zip package-lock.json > package-lock.json
           node -e 'const p=require("./package.json"),l=require("./package-lock.json");if(l.lockfileVersion!==3||l.packages[""].engines.node!==p.engines.node)process.exit(1);for(const [n,v] of Object.entries({...p.dependencies,...p.devDependencies}))if(l.packages["node_modules/"+n]?.version!==v)process.exit(1)'
-          LOCK_B64="$(base64 -w0 package-lock.json)"
+          export LOCK_B64="$(base64 -w0 package-lock.json)"
           node -e 'const fs=require("fs");fs.writeFileSync("lockfile-payload.json",JSON.stringify({message:"deps: commit CI-generated npm lockfile",content:process.env.LOCK_B64,branch:process.env.GITHUB_REF_NAME}))' 
           curl -fsSL -X PUT -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" -H "Content-Type: application/json" "https://api.github.com/repos/$GITHUB_REPOSITORY/contents/package-lock.json" --data-binary @lockfile-payload.json
