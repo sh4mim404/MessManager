@@ -28,8 +28,8 @@ jobs:
           node-version: 24
       - name: Audit workflow supply-chain policy
         run: node scripts/check-workflow-security.mjs
-      - name: Install dependencies
-        run: npm install
+      - name: Install locked dependencies
+        run: npm ci
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
       - name: Verify resolved Capacitor and patched toolchain versions
@@ -64,3 +64,4 @@ jobs:
         run: npm run build:plugins
       - name: Run project checks
         run: npm test
+
