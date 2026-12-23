@@ -1382,7 +1382,7 @@
           cloudPanelHtml()+
         '</div>';
       }
-      function applyTheme(){var mode=(S.settings&&S.settings.theme)||"system";document.documentElement.setAttribute("data-theme",mode);document.documentElement.style.colorScheme=mode==="system"?"light dark":mode;}
+      function applyTheme(){var mode=(S.settings&&S.settings.theme)||"system";document.documentElement.setAttribute("data-theme",mode);}
       function updateSetting(key,value){if(!cloudRequirePermission("settings_manage"))return;S.settings[key]=value;saveState();applyTheme();if(key==="theme")render();else showToast("সেটিংস সংরক্ষণ হয়েছে ✓");}
       function saveMessName(){if(!cloudRequirePermission("settings_manage"))return;var value=$("pref-mess-name").value.trim();if(!value){showToast("মেসের নাম লিখুন");return;}S.settings.messName=value;saveState();render();showToast("মেসের নাম সংরক্ষণ হয়েছে ✓");}
             function saveBackupToDevice() {
@@ -1680,7 +1680,7 @@ function loadAuditLog(append) {
           try {
             var ta = document.createElement("textarea");
             ta.value = text;
-            ta.style.position = "fixed"; ta.style.opacity = "0";
+            ta.className = "mm-clipboard-helper";
             document.body.appendChild(ta);
             ta.select();
             document.execCommand("copy");
