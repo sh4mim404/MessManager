@@ -10,6 +10,7 @@ as $$
   select case
     when not public.mess_is_active() then false
     when public.mess_is_admin() then true
+    when permission_key = 'backup_restore' then false
     when permission_key in (
       'dashboard_view','members_view','members_manage',
       'meals_view','meals_add','meals_edit','meals_delete',
