@@ -1993,8 +1993,8 @@ function historyHtml() {
 
     <script>
       window.addEventListener("online",async function(){
-        if(!S.cloudReady||!S.cloudProfile||S.cloudProfile.role!=="admin"||S.cloudProfile.status!=="active"||!window.MessCloud)return;
-        try{var result=await window.MessCloud.flushPendingState(cloudPayload());if(result.synced){lastCloudSnapshot=JSON.stringify(cloudPayload());recordCloudSuccess();var el=document.getElementById("cloud-sync-status");if(el)el.textContent="☁️ অফলাইন পরিবর্তন Sync হয়েছে";showToast("ইন্টারনেট ফিরেছে—অপেক্ষমাণ পরিবর্তন Sync হয়েছে ✓");}}
+        if(!S.cloudReady||!S.cloudProfile||S.cloudProfile.status!=="active"||!window.MessCloud)return;
+        try{var result=await window.MessCloud.flushPendingState(cloudPayload());if(result.synced){lastCloudSnapshot=JSON.stringify(cloudPayload());if(S.cloudSession&&S.cloudSession.user&&result.result)writeCloudBaseline(S.cloudSession.user.id,result.result.revision,lastCloudSnapshot);recordCloudSuccess();var el=document.getElementById("cloud-sync-status");if(el)el.textContent="☁️ অফলাইন পরিবর্তন Sync হয়েছে";showToast("ইন্টারনেট ফিরেছে—অপেক্ষমাণ পরিবর্তন Sync হয়েছে ✓");}}
         catch(e){console.warn("Offline queue retry failed",e);var el=document.getElementById("cloud-sync-status");if(el)el.textContent=e.code==="SYNC_CONFLICT"?"⚠️ Sync Conflict—Admin review দরকার":"⚠️ Sync অপেক্ষমাণ";}
       });
     </script>
