@@ -156,7 +156,7 @@ assert(permissionMatrixAuditSql.includes("p.permissions -> permission_key = 'tru
 assert(permissionMatrixAuditSql.includes("mess_authorized_owned_array_change_allowed"), "Database trigger must enforce per-operation permission and record ownership");
 assert(permissionMatrixAuditSql.includes("'meals_add','meals_edit','meals_delete'") && permissionMatrixAuditSql.includes("'deposits_add','deposits_edit','deposits_delete'") && permissionMatrixAuditSql.includes("'expenses_add','expenses_edit','expenses_delete'"), "Database trigger must enforce separate add/edit/delete permissions");
 assert(permissionMatrixAuditSql.includes("সদস্য মুছে ফেলার অনুমতি শুধু Admin-এর আছে"), "Only Admin may delete members");
-assert(html.includes('(শুধু Admin)') && html.includes('data-cloud-permission="'+ 'backup_restore' +'"') && html.includes("adminOnly?' disabled':''"), "Backup restore must be visibly Admin-only in the permission editor");
+assert(html.includes('(শুধু Admin)') && html.includes('["backup_restore","ব্যাকআপ Restore"]') && html.includes('var adminOnly=item[0]==="backup_restore"') && html.includes("adminOnly?' disabled':''"), "Backup restore must be visibly Admin-only in the permission editor");
 assert(html.includes('if(!cloudRequirePermission("members_manage"))return;var m=memberById(id)'), "Member edit entry point must check permission");
 assert(html.includes('if(!cloudRequirePermission("expenses_edit"))return;'), "Expense edit entry point must check permission");
 console.log("✓ Permission Matrix frontend and database enforcement regression invariants");
