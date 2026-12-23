@@ -1186,6 +1186,7 @@
         if(!S.cloudSession)return true;
         if(!S.cloudProfile||S.cloudProfile.status!=="active")return false;
         if(S.cloudProfile.role==="admin")return true;
+        if(key==="backup_restore")return false;
         return cloudPermissionCache[key]===true;
       }
       function cloudRequirePermission(key){
