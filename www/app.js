@@ -344,7 +344,7 @@
         }
         if(cloudSessionRestoring){
           $("tabs").innerHTML="";
-          $("app").innerHTML = '<section class="card stack-sm" role="status" aria-live="polite" style="max-width:420px;margin:12vh auto;text-align:center;padding:2rem"><div style="font-size:2rem">☁️</div><h2 class="sec">অ্যাকাউন্ট যাচাই হচ্ছে</h2><p class="small dim">আপনার আগের সেশন পুনরুদ্ধার করা হচ্ছে। একটু অপেক্ষা করুন…</p></section>';
+          $("app").innerHTML = '<section class="card stack-sm mm-style-h5diyu" role="status" aria-live="polite"><div class="mm-style-1okfqvy">☁️</div><h2 class="sec">অ্যাকাউন্ট যাচাই হচ্ছে</h2><p class="small dim">আপনার আগের সেশন পুনরুদ্ধার করা হচ্ছে। একটু অপেক্ষা করুন…</p></section>';
           return;
         }
         if(document.body.dataset.cloudGate==="auth"){ $("tabs").innerHTML=""; $("app").innerHTML=cloudGateHtml(); return; }
@@ -387,22 +387,22 @@
       function homeHtml(data) {
         if (data.members.length === 0) {
           return '<section class="card welcome"><p class="emo">🏠</p>' +
-            '<h2 style="font-size:1.25rem;margin:.5rem 0">স্বাগতম!</h2>' +
-            '<p class="dim" style="margin-bottom:1.25rem">শুরু করতে প্রথমে মেসের সদস্যদের যোগ করুন। তারপর জমা, বাজার খরচ আর প্রতিদিনের মিল তুললেই মিল রেট ও ব্যালেন্স নিজে নিজে হিসাব হয়ে যাবে।</p>' +
+            '<h2 class="mm-style-1b4ki4c">স্বাগতম!</h2>' +
+            '<p class="dim mm-style-1dffxzd">শুরু করতে প্রথমে মেসের সদস্যদের যোগ করুন। তারপর জমা, বাজার খরচ আর প্রতিদিনের মিল তুললেই মিল রেট ও ব্যালেন্স নিজে নিজে হিসাব হয়ে যাবে।</p>' +
             '<button class="btn" data-mm-action="goTab" data-mm-tab="members">সদস্য যোগ করুন</button></section>';
         }
         var html = '<div class="stack"><section class="hero">' +
-          '<p style="opacity:.8;font-weight:500;margin:0">মিল রেট (প্রতি মিল)</p>' +
+          '<p class="mm-style-1aaa409">মিল রেট (প্রতি মিল)</p>' +
           '<p class="big">' + (data.totalMeals > 0 ? taka(data.mealRate) : "—") + "</p>" +
-          '<p class="small" style="opacity:.8;margin:0">' +
+          '<p class="small mm-style-1oiclhb">' +
             (data.totalMeals > 0
               ? "মিলের খরচ " + taka(data.mealExpenseTotal) + " ÷ মোট মিল " + num(data.totalMeals)
               : "মিল ও খরচ তুললেই মিল রেট বের হবে") + "</p>";
         if (data.fixedTotal > 0) {
-          html += '<p class="small" style="opacity:.9;margin:.25rem 0 0">🏠 ভাড়া-বিল মোট ' + taka(data.fixedTotal) +
+          html += '<p class="small mm-style-5jwv1j">🏠 ভাড়া-বিল মোট ' + taka(data.fixedTotal) +
             " · জনপ্রতি " + taka(data.fixedSharePerMember) + " (" + bn(data.splitCount) + " জনে সমান ভাগ)</p>";
         }
-        html += '<div class="grid3" style="margin-top:.75rem">' +
+        html += '<div class="grid3 mm-style-12mlj7z">' +
           [["মোট জমা", taka(data.totalDeposit)], ["মোট খরচ", taka(data.totalExpense)], ["হাতে আছে", taka(data.cashInHand)]]
             .map(function (x) { return '<div class="cell"><div class="l">' + x[0] + '</div><div class="v">' + x[1] + "</div></div>"; }).join("") +
           "</div></section>";
@@ -415,16 +415,16 @@
         html += '<h2 class="sec">সদস্যদের ব্যালেন্স</h2><ul class="plain stack-sm">';
         var canOpenMemberProfiles=cloudCanViewTab("members");
         data.members.forEach(function (m) {
-          html += '<li class="card" style="padding:.75rem' + (m.active ? "" : ";opacity:.6") + '">' +
+          html += '<li class="card mm-member-summary' + (m.active ? "" : " mm-member-inactive") + '">' +
             (canOpenMemberProfiles ? '<button class="member-btn" aria-label="' + esc(m.name) + '-এর প্রোফাইল ও বিবরণী দেখুন" data-mm-action="openProfile" data-mm-id="' + Number(m.id) + '">' : '<div class="member-btn" aria-label="' + esc(m.name) + '-এর ব্যালেন্সের সারাংশ">') +
             avatarHtml(m) +
-            '<span class="grow"><span class="bold truncate" style="display:block">' + esc(m.name) + (m.active ? "" : " (নিষ্ক্রিয়)") + "</span>" +
-            '<span class="small dim" style="display:block">জমা ' + taka(m.deposit) +
+            '<span class="grow"><span class="bold truncate mm-style-16x7aca">' + esc(m.name) + (m.active ? "" : " (নিষ্ক্রিয়)") + "</span>" +
+            '<span class="small dim mm-style-16x7aca">জমা ' + taka(m.deposit) +
               (m.expensePaid > 0 ? " (নিজের খরচ " + taka(m.expensePaid) + ")" : "") +
               " · মিল " + num(m.meals) + " · মিল খরচ " + taka(m.mealCost) +
               (m.fixedShare > 0 ? " · ভাড়া-বিল " + taka(m.fixedShare) : "") + "</span></span>" +
-            '<span style="text-align:right;flex-shrink:0"><span class="bold ' + (m.balance < 0 ? "neg" : "pos") + '" style="display:block;font-size:1.125rem">' + taka(m.balance) + "</span>" +
-            '<span class="dim" style="display:block;font-size:.75rem">' +
+            '<span class="mm-style-1ndon24"><span class="bold ' + (m.balance < 0 ? "neg" : "pos") + ' mm-style-10m9b1r">' + taka(m.balance) + "</span>" +
+            '<span class="dim mm-style-1x6m5rc">' +
               (m.balance < 0 ? "দিতে হবে" : m.balance > 0 ? "ফেরত পাবেন" : "হিসাব মিলেছে") + (canOpenMemberProfiles ? " ›" : "") + "</span></span>" +
             (canOpenMemberProfiles ? "</button></li>" : "</div></li>");
         });
@@ -446,7 +446,7 @@
         var html = '<div class="stack"><div class="card">' +
           '<label class="f bold" for="meal-date">কোন দিনের মিল?</label>' +
           '<input id="meal-date" type="date" class="input" value="' + date + '" min="' + S.month + '-01" max="' + S.month + '-31" data-mm-action="setMealDate" />' +
-          '<p class="dim" style="margin:.5rem 0 0">' + dateLabel(date) + ' — মোট মিল: <strong style="color:var(--text)">' + num(dayTotal) + "</strong></p></div>";
+          '<p class="dim mm-style-w26i1e">' + dateLabel(date) + ' — মোট মিল: <strong class="mm-style-16uma0v">' + num(dayTotal) + "</strong></p></div>";
         html += '<ul class="plain stack-sm">';
         active.forEach(function (m) {
           var c = mealCountFor(data, m.id, date);
@@ -455,9 +455,9 @@
           var canIncreaseMeal=canMutateMeal&&cloudHasPermission(mealRow?"meals_edit":"meals_add");
           var canDecreaseMeal=canMutateMeal&&cloudHasPermission(c<=0.5?"meals_delete":"meals_edit");
           var canClearMeal=canMutateMeal&&cloudHasPermission("meals_delete");
-          html += '<li class="card row" style="gap:.5rem"><div class="grow">' +
-            '<p class="bold truncate" style="margin:0">' + esc(m.name) + '</p>' +
-            '<p class="small dim" style="margin:0">এ মাসে মোট ' + num(m.meals) + " মিল</p></div>" +
+          html += '<li class="card row mm-style-bwh60m"><div class="grow">' +
+            '<p class="bold truncate mm-style-1097461">' + esc(m.name) + '</p>' +
+            '<p class="small dim mm-style-1097461">এ মাসে মোট ' + num(m.meals) + " মিল</p></div>" +
             '<button class="stepbtn minus" aria-label="' + esc(m.name) + '-এর মিল কমান"' + (c <= 0 || !canDecreaseMeal ? " disabled" : "") +
               ' data-mm-action="stepMeal" data-mm-id="' + Number(m.id) + '" data-mm-step="-0.5">−</button>' +
             '<input class="meal-input" aria-label="' + esc(m.name) + '-এর মিল ম্যানুয়ালি লিখুন" type="number" inputmode="decimal" step="0.5" placeholder="০" value="' + (c || "") +
@@ -466,27 +466,27 @@
               ' data-mm-action="stepMeal" data-mm-id="' + Number(m.id) + '" data-mm-step="0.5">+</button></li>';
         });
         html += "</ul>";
-        html += '<p class="small dim center" style="margin:0">+ / − চাপলে আধা মিল করে বাড়বে-কমবে, অথবা মাঝের বাক্সে নিজে সংখ্যা লিখে বাইরে ট্যাপ করুন।</p>';
-        if(cloudHasPermission("meals_add"))html += '<button class="btn" style="width:100%" data-mm-action="fillDayMeals">যাদের মিল ওঠেনি, সবার ৩ মিল বসান</button>';
+        html += '<p class="small dim center mm-style-1097461">+ / − চাপলে আধা মিল করে বাড়বে-কমবে, অথবা মাঝের বাক্সে নিজে সংখ্যা লিখে বাইরে ট্যাপ করুন।</p>';
+        if(cloudHasPermission("meals_add"))html += '<button class="btn mm-style-akjizx" data-mm-action="fillDayMeals">যাদের মিল ওঠেনি, সবার ৩ মিল বসান</button>';
         var memberOptions = active.map(function (m) { return '<option value="' + m.id + '">' + esc(m.name) + "</option>"; }).join("");
         var totalOptions = active.map(function (m) {
           return '<option value="' + m.id + '">' + esc(m.name) + " (এখন " + num(m.meals) + " মিল)</option>";
         }).join("");
-        html += '<section class="card stack" style="gap:.75rem"><h2 class="sec">📅 পুরো মাসের মিল একবারে</h2>' +
+        html += '<section class="card stack mm-style-1web8hx"><h2 class="sec">📅 পুরো মাসের মিল একবারে</h2>' +
           '<div><label class="f" for="bulk-member">কার জন্য</label>' +
           '<select id="bulk-member" class="input"><option value="">সব সক্রিয় সদস্য</option>' + memberOptions + "</select></div>" +
           '<div><label class="f" for="bulk-perday">প্রতিদিন কয় মিল</label>' +
           '<input id="bulk-perday" type="number" inputmode="decimal" step="0.5" class="input" value="3" placeholder="৩" /></div>' +
           '<label class="check"><input type="checkbox" id="bulk-overwrite" /> আগের বসানো মিলও বদলে দিন</label>' +
-          (cloudHasPermission("meals_add") ? '<button class="btn" style="width:100%" data-mm-action="bulkMonthMeals">পুরো মাসে বসান</button>' : "") +
-          '<p class="small dim" style="margin:0">টিক না দিলে শুধু যেদিনগুলোতে মিল ওঠেনি সেদিনগুলোতেই বসবে।</p></section>';
-        html += '<section class="card stack" style="gap:.75rem"><h2 class="sec">🧮 মাসের মোট মিল একবারে</h2>' +
+          (cloudHasPermission("meals_add") ? '<button class="btn mm-style-akjizx" data-mm-action="bulkMonthMeals">পুরো মাসে বসান</button>' : "") +
+          '<p class="small dim mm-style-1097461">টিক না দিলে শুধু যেদিনগুলোতে মিল ওঠেনি সেদিনগুলোতেই বসবে।</p></section>';
+        html += '<section class="card stack mm-style-1web8hx"><h2 class="sec">🧮 মাসের মোট মিল একবারে</h2>' +
           '<div><label class="f" for="total-member">সদস্য</label>' +
           '<select id="total-member" class="input">' + totalOptions + "</select></div>" +
           '<div><label class="f" for="total-meals">এ মাসে মোট কয় মিল</label>' +
           '<input id="total-meals" type="number" inputmode="decimal" step="0.5" class="input" placeholder="যেমন: ৭৫" /></div>' +
-          (cloudHasPermission("meals_add")&&cloudHasPermission("meals_edit")&&cloudHasPermission("meals_delete") ? '<button class="btn" style="width:100%" data-mm-action="monthMealTotal">মোট মিল বসান</button>' : "") +
-          '<p class="small dim" style="margin:0">মাস শেষে হিসাব মেলাতে কাজে লাগবে — ওই সদস্যের আগের মিল বদলে এই মোটটাই বসবে।</p>';
+          (cloudHasPermission("meals_add")&&cloudHasPermission("meals_edit")&&cloudHasPermission("meals_delete") ? '<button class="btn mm-style-akjizx" data-mm-action="monthMealTotal">মোট মিল বসান</button>' : "") +
+          '<p class="small dim mm-style-1097461">মাস শেষে হিসাব মেলাতে কাজে লাগবে — ওই সদস্যের আগের মিল বদলে এই মোটটাই বসবে।</p>';
         if (ui.bulkError) html += '<p class="err" role="alert">' + esc(ui.bulkError) + "</p>";
         html += "</section></div>";
         return html;
@@ -594,8 +594,7 @@
         var f = editing || { title: "", amount: "", date: defaultDate(), category: "বাজার", paidBy: null };
         var canSubmitExpense=cloudHasPermission(editing?"expenses_edit":"expenses_add");
         var html = '<div class="stack">';
-        if(canSubmitExpense){ html += '<form class="card stack' + (editing ? " editing" : "") +
-          '" style="gap:.75rem" data-mm-action="submitExpense">' +
+        if(canSubmitExpense){ html += '<form class="card stack mm-form-stack' + (editing ? " editing" : "") + '" data-mm-action="submitExpense">' +
           '<h2 class="sec">' + (editing ? "✏️ খরচ বদলান" : "🛒 নতুন খরচ") + "</h2>" +
           '<div><label class="f" for="exp-title">বিবরণ</label>' +
           '<input id="exp-title" class="input" value="' + esc(f.title) + '" placeholder="যেমন: চাল ২৫ কেজি, মাছ-সবজি" /></div>' +
@@ -613,7 +612,7 @@
           S.members.map(function (m) {
             return '<option value="' + m.id + '"' + (f.paidBy === m.id ? " selected" : "") + ">" + esc(m.name) + "</option>";
           }).join("") + "</select></div></div>" +
-          '<p class="small dim" style="margin:0">বুয়ার বেতন, বাসা ভাড়া, গ্যাস বিল, বিদ্যুৎ বিল ও পানি বিল সক্রিয় সদস্যদের মধ্যে সমান ভাগ হবে; বাজার ও অন্যান্য খরচ মিল রেটে যাবে। কোনো সদস্য নিজের পকেট থেকে খরচ করলে তাকে বেছে নিন — সেই টাকা অটোমেটিক তার নামে জমা হয়ে জমার তালিকায় দেখাবে।</p>';
+          '<p class="small dim mm-style-1097461">বুয়ার বেতন, বাসা ভাড়া, গ্যাস বিল, বিদ্যুৎ বিল ও পানি বিল সক্রিয় সদস্যদের মধ্যে সমান ভাগ হবে; বাজার ও অন্যান্য খরচ মিল রেটে যাবে। কোনো সদস্য নিজের পকেট থেকে খরচ করলে তাকে বেছে নিন — সেই টাকা অটোমেটিক তার নামে জমা হয়ে জমার তালিকায় দেখাবে।</p>';
         if (ui.formError) html += '<p class="err" role="alert">' + esc(ui.formError) + "</p>";
         html += '<div class="row"><button type="submit" class="btn grow">' +
           (editing ? "বদল সংরক্ষণ করুন" : "খরচ যোগ করুন") + "</button>" +
@@ -627,7 +626,7 @@
         if (byCat.length > 0) {
           var icons = { "বুয়ার বেতন": "🧹", "বাসা ভাড়া": "🏠", "গ্যাস বিল": "🔥", "বিদ্যুৎ বিল": "💡", "পানি বিল": "🚰", "বাজার": "🛒", "অন্যান্য": "📌" };
           html += '<ul class="plain grid2" aria-label="ধরন অনুযায়ী খরচ">' + byCat.map(function (c) {
-            return '<li class="card row" style="justify-content:space-between;padding:.75rem 1rem"><span>' +
+            return '<li class="card row mm-style-84j5kh"><span>' +
               icons[c.category] + " " + c.category + "</span><strong>" + taka(c.total) + "</strong></li>";
           }).join("") + "</ul>";
         }
@@ -635,13 +634,13 @@
         else {
           html += '<ul class="plain stack-sm">' + data.expenses.map(function (e) {
             var payer = e.paidBy != null ? memberById(e.paidBy) : null;
-            return '<li class="card row" style="gap:.5rem' + (ui.editingExpenseId === e.id ? ";border:2px solid var(--accent)" : "") + '">' +
-              '<div class="grow"><p class="bold truncate" style="margin:0">' + esc(e.title) + "</p>" +
-              '<p class="small dim" style="margin:0">' + dateLabel(e.date) + " · " + esc(e.category) +
+            return '<li class="card row mm-expense-row' + (ui.editingExpenseId === e.id ? " mm-expense-row-editing" : "") + '">' +
+              '<div class="grow"><p class="bold truncate mm-style-1097461">' + esc(e.title) + "</p>" +
+              '<p class="small dim mm-style-1097461">' + dateLabel(e.date) + " · " + esc(e.category) +
               (payer ? " · " + esc(payer.name) : "") + "</p></div>" +
-              '<p class="bold" style="margin:0">' + taka(e.amount) + "</p>" +
+              '<p class="bold mm-style-1097461">' + taka(e.amount) + "</p>" +
               (cloudHasPermission("expenses_edit")&&cloudCanMutateRecord(e) ? '<button class="iconbtn" aria-label="' + esc(e.title) + ' খরচ বদলান" data-mm-action="startEditExpense" data-mm-id="' + Number(e.id) + '">✏️</button>' : "") +
-              (cloudHasPermission("expenses_delete")&&cloudCanMutateRecord(e) ? '<button class="iconbtn" style="color:var(--red)" aria-label="' + esc(e.title) + ' খরচ মুছুন" data-mm-action="deleteExpense" data-mm-id="' + Number(e.id) + '">🗑</button>' : "") + '</li>';
+              (cloudHasPermission("expenses_delete")&&cloudCanMutateRecord(e) ? '<button class="iconbtn mm-style-7t892x" aria-label="' + esc(e.title) + ' খরচ মুছুন" data-mm-action="deleteExpense" data-mm-id="' + Number(e.id) + '">🗑</button>' : "") + '</li>';
           }).join("") + "</ul>";
         }
         html += "</div>";
@@ -699,7 +698,7 @@
         var editing = ui.editingDepositId != null ? S.deposits.find(function(d){return d.id===ui.editingDepositId;}) : null;
         var canSubmitDeposit=cloudHasPermission(editing?"deposits_edit":"deposits_add");
         var html = '<div class="stack">';
-        if(canSubmitDeposit){ html += '<form class="card stack' + (editing ? " editing" : "") + '" style="gap:.75rem" data-mm-action="submitDeposit">' +
+        if(canSubmitDeposit){ html += '<form class="card stack mm-form-stack' + (editing ? " editing" : "") + '" data-mm-action="submitDeposit">' +
           '<h2 class="sec">' + (editing ? "✏️ জমার তথ্য বদলান" : "💰 নতুন জমা") + '</h2>' +
           '<div><label class="f" for="dep-member">সদস্য</label><select id="dep-member" class="input">' +
           S.members.map(function (m) { return '<option value="' + m.id + '"' + (editing && editing.memberId===m.id ? " selected" : "") + '>' + esc(m.name) + "</option>"; }).join("") +
@@ -725,17 +724,17 @@
         if (rows.length === 0) html += emptyHtml("এ মাসে এখনো কোনো জমা ওঠেনি।");
         else {
           html += '<ul class="plain stack-sm">' + rows.map(function (d) {
-            return '<li class="card row"><div class="grow"><p class="bold truncate" style="margin:0">' + esc(d.name) + "</p>" +
-              '<p class="small dim" style="margin:0">' + dateLabel(d.date) + (d.sub ? " · " + esc(d.sub) : "") + "</p></div>" +
-              '<p class="bold pos" style="margin:0">' + taka(d.amount) + "</p>" +
+            return '<li class="card row"><div class="grow"><p class="bold truncate mm-style-1097461">' + esc(d.name) + "</p>" +
+              '<p class="small dim mm-style-1097461">' + dateLabel(d.date) + (d.sub ? " · " + esc(d.sub) : "") + "</p></div>" +
+              '<p class="bold pos mm-style-1097461">' + taka(d.amount) + "</p>" +
               (d.depositId != null
                 ? (cloudHasPermission("deposits_edit")&&cloudCanMutateRecord(S.deposits.find(function(x){return x.id===d.depositId;})) ? '<button class="iconbtn" aria-label="' + esc(d.name) + '-এর জমা সম্পাদনা" data-mm-action="startEditDeposit" data-mm-id="' + Number(d.depositId) + '">✏️</button>' : "") +
-                  (cloudHasPermission("deposits_delete")&&cloudCanMutateRecord(S.deposits.find(function(x){return x.id===d.depositId;})) ? '<button class="iconbtn" style="color:var(--red)" aria-label="' + esc(d.name) + '-এর জমা মুছুন" data-mm-action="deleteDeposit" data-mm-id="' + Number(d.depositId) + '">🗑</button>' : "")
+                  (cloudHasPermission("deposits_delete")&&cloudCanMutateRecord(S.deposits.find(function(x){return x.id===d.depositId;})) ? '<button class="iconbtn mm-style-7t892x" aria-label="' + esc(d.name) + '-এর জমা মুছুন" data-mm-action="deleteDeposit" data-mm-id="' + Number(d.depositId) + '">🗑</button>' : "")
                 : '<span class="iconbtn dim" title="খরচের পেজ থেকে মুছতে হবে">🛒</span>') +
               "</li>";
           }).join("") + "</ul>";
         }
-        html += '<p class="small dim center" style="margin:0">🛒 চিহ্নিত জমাগুলো সদস্যের নিজের খরচ থেকে এসেছে — মুছতে বা সম্পাদনা করতে খরচের পেজে যান।</p></div>';
+        html += '<p class="small dim center mm-style-1097461">🛒 চিহ্নিত জমাগুলো সদস্যের নিজের খরচ থেকে এসেছে — মুছতে বা সম্পাদনা করতে খরচের পেজে যান।</p></div>';
         return html;
       }
       function submitDeposit(ev) {
@@ -774,7 +773,7 @@
       function membersHtml(data) {
         var canManageMembers=cloudHasPermission("members_manage");
         var html = '<div class="stack">';
-        if(canManageMembers){ html += '<form class="card stack" style="gap:.75rem" data-mm-action="submitMember">' +
+        if(canManageMembers){ html += '<form class="card stack mm-style-1web8hx" data-mm-action="submitMember">' +
           '<h2 class="sec">👥 নতুন সদস্য</h2>' +
           '<div><label class="f" for="mem-name">নাম</label>' +
           '<input id="mem-name" class="input" placeholder="যেমন: রাহিম" /></div>' +
@@ -783,17 +782,17 @@
           '<div class="row">' +
           (ui.newMemberPhoto
             ? '<img class="avatar md" src="' + ui.newMemberPhoto + '" alt="বেছে নেওয়া ছবি" />'
-            : '<span class="avatar md" style="background:var(--bg);border:1px solid var(--border)" aria-hidden="true">📷</span>') +
+            : '<span class="avatar md mm-style-ow9qc5" aria-hidden="true">📷</span>') +
           '<label class="filebtn">' + (ui.newMemberPhoto ? "ছবি বদলান" : "ছবি যোগ করুন (ঐচ্ছিক)") +
           '<input aria-label="নতুন সদস্যের ছবি বেছে নিন" type="file" accept="image/*" class="hidden-file" data-mm-action="pickNewPhoto" /></label>' +
-          (ui.newMemberPhoto ? '<button type="button" class="iconbtn" style="color:var(--red);font-size:1rem;font-weight:600" data-mm-action="clearNewPhoto">ছবি বাদ দিন</button>' : "") +
+          (ui.newMemberPhoto ? '<button type="button" class="iconbtn mm-style-fba6d5" data-mm-action="clearNewPhoto">ছবি বাদ দিন</button>' : "") +
           "</div>";
         if (ui.formError) html += '<p class="err" role="alert">' + esc(ui.formError) + "</p>";
-        html += '<button type="submit" class="btn" style="width:100%">সদস্য যোগ করুন</button></form>'; }
+        html += '<button type="submit" class="btn mm-style-akjizx">সদস্য যোগ করুন</button></form>'; }
 
         var editing = ui.editingMemberId != null ? memberById(ui.editingMemberId) : null;
         if (editing && canManageMembers) {
-          html += '<form class="card stack editing" style="gap:.75rem" data-mm-action="submitEditMember">' +
+          html += '<form class="card stack editing mm-style-1web8hx" data-mm-action="submitEditMember">' +
             '<h2 class="sec">তথ্য বদলান</h2>' +
             '<div><label class="f" for="edit-name">নাম</label>' +
             '<input id="edit-name" class="input" value="' + esc(editing.name) + '" /></div>' +
@@ -802,7 +801,7 @@
             '<div class="row">' + avatarHtml(editing, "md") +
             '<label class="filebtn">' + (editing.photo ? "📷 ছবি বদলান" : "📷 ছবি যোগ করুন") +
             '<input aria-label="' + esc(editing.name) + '-এর ছবি বেছে নিন" type="file" accept="image/*" class="hidden-file" data-mm-action="pickEditPhoto" /></label>' +
-            (editing.photo ? '<button type="button" class="iconbtn" style="color:var(--red);font-size:1rem;font-weight:600" data-mm-action="removeEditPhoto">ছবি মুছুন</button>' : "") +
+            (editing.photo ? '<button type="button" class="iconbtn mm-style-fba6d5" data-mm-action="removeEditPhoto">ছবি মুছুন</button>' : "") +
             "</div>" +
             '<label class="check"><input type="checkbox" id="edit-active"' + (editing.active ? " checked" : "") +
             ' /> সক্রিয় সদস্য (মিলের তালিকায় থাকবেন, ভাড়া-বিলের ভাগ পাবেন)</label>' +
@@ -814,16 +813,16 @@
         if (data.members.length === 0) html += emptyHtml("এখনো কোনো সদস্য নেই। উপরে নাম লিখে প্রথম সদস্য যোগ করুন।");
         else {
           html += '<ul class="plain stack-sm">' + data.members.map(function (m) {
-            var row = '<li class="card"' + (m.active ? "" : ' style="opacity:.6"') + '><div class="row">' +
+            var row = '<li class="card' + (m.active ? "" : " mm-member-inactive") + '"><div class="row">' +
               avatarHtml(m) +
               '<button class="member-btn grow" aria-label="' + esc(m.name) + '-এর প্রোফাইল ও বিবরণী দেখুন" data-mm-action="openProfile" data-mm-id="' + Number(m.id) + '">' +
-              '<span class="grow"><span class="bold truncate" style="display:block">' + esc(m.name) + (m.active ? "" : " (নিষ্ক্রিয়)") + "</span>" +
-              '<span class="small dim" style="display:block">' + esc(m.phone || "নম্বর নেই") +
+              '<span class="grow"><span class="bold truncate mm-style-16x7aca">' + esc(m.name) + (m.active ? "" : " (নিষ্ক্রিয়)") + "</span>" +
+              '<span class="small dim mm-style-16x7aca">' + esc(m.phone || "নম্বর নেই") +
               " · জমা " + taka(m.deposit) + " · মিল " + num(m.meals) + " · ব্যক্তিগত তথ্য ›</span></span></button>" +
               (cloudHasPermission("members_manage")&&cloudCanMutateRecord(m) ? '<button class="iconbtn" aria-label="' + esc(m.name) + '-এর তথ্য বদলান" data-mm-action="startEditMember" data-mm-id="' + Number(m.id) + '">✏️</button>' : "") +
               (S.cloudSession && (!S.cloudProfile || S.cloudProfile.role !== "admin") ? "" : '<button class="iconbtn" aria-label="' + esc(m.name) + '-কে মুছুন" data-mm-action="askDeleteMember" data-mm-id="' + Number(m.id) + '">🗑</button>') + '</div>';
             if (ui.confirmDeleteId === m.id) {
-              row += '<div class="confirm"><p style="font-weight:500;margin:0 0 .5rem">' + esc(m.name) +
+              row += '<div class="confirm"><p class="mm-style-1w1t4d4">' + esc(m.name) +
                 "-কে মুছলে তার সব জমা ও মিলের হিসাবও মুছে যাবে। নিশ্চিত?</p>" +
                 '<div class="row"><button class="danger-btn" data-mm-action="deleteMember" data-mm-id="' + Number(m.id) + '">হ্যাঁ, মুছুন</button>' +
                 '<button class="btn-ghost" data-mm-action="askDeleteMember">না, থাক</button></div></div>';
@@ -1337,7 +1336,7 @@
         var u=cloudUsersCache.find(function(x){return x.user_id===cloudPermissionTarget;});if(!u)return "";
         return '<section class="card stack-sm"><h3 class="sec">🔐 '+esc(u.name||u.email)+' — অনুমতি</h3>'+
           '<p class="small dim">প্রতিটি অনুমতি UI ও Database—দুই জায়গাতেই যাচাই হয়। সদস্য মুছে ফেলা ও Backup Restore শুধু Admin করতে পারবেন। দেখা ও পরিবর্তনের অনুমতি আলাদাভাবে নিয়ন্ত্রণ করা যায়।</p>'+
-          '<div class="stack-sm">'+cloudPermissionCatalog.map(function(item){var adminOnly=item[0]==="backup_restore";return '<label class="row" style="justify-content:space-between;gap:.7rem"><span>'+item[1]+(adminOnly?' <small class="dim">(শুধু Admin)</small>':'')+'</span><input type="checkbox" data-cloud-permission="'+item[0]+'" '+(!adminOnly&&cloudPermissionValues[item[0]]===true?'checked':'')+(adminOnly?' disabled':'')+'></label>';}).join("")+'</div>'+
+          '<div class="stack-sm">'+cloudPermissionCatalog.map(function(item){var adminOnly=item[0]==="backup_restore";return '<label class="row mm-style-eyd8w6"><span>'+item[1]+(adminOnly?' <small class="dim">(শুধু Admin)</small>':'')+'</span><input type="checkbox" data-cloud-permission="'+item[0]+'" '+(!adminOnly&&cloudPermissionValues[item[0]]===true?'checked':'')+(adminOnly?' disabled':'')+'></label>';}).join("")+'</div>'+
           '<div class="row"><button class="btn cloud-action" data-mm-action="cloudSavePermissions">অনুমতি সংরক্ষণ</button><button class="btn-ghost cloud-action" data-mm-action="cloudClosePermissions">বন্ধ করুন</button></div></section>';
       }
       async function cloudOpenPermissions(userId){
@@ -1434,7 +1433,7 @@ function loadAuditLog(append) {
             '</section>';
         }
         var html = '<div class="stack">'+auditHtml+'<section class="card stack-sm"><div class="row"><h2 class="sec grow">🕘 পুরোনো কার্যক্রমের ইতিহাস</h2>' +
-          (canClear && rows.length ? '<button type="button" class="btn-ghost" style="color:var(--red)" data-mm-action="clearHistory">ইতিহাস মুছুন</button>' : '') +
+          (canClear && rows.length ? '<button type="button" class="btn-ghost mm-style-7t892x" data-mm-action="clearHistory">ইতিহাস মুছুন</button>' : '') +
           '</div><p class="small dim">'+(S.cloudSession?'এটি আগের JSON Snapshot-এ থাকা Legacy History। নতুন পরিবর্তনের নির্ভরযোগ্য রেকর্ড উপরের Audit Log-এ সংরক্ষিত হয়।':'স্থানীয় ইতিহাসের সর্বশেষ ৫০০টি কার্যক্রম।')+'</p>' +
           (rows.length ? '<ul class="plain stack-sm">' + rows.map(function(x) {
             var d = new Date(x.at), stamp = isNaN(d.getTime()) ? "সময় অজানা" : d.toLocaleString("bn-BD");
@@ -1578,30 +1577,30 @@ function loadAuditLog(append) {
           ["মোট খরচ", taka(m.mealCost + m.fixedShare)], ["মোট জমা", taka(m.deposit)]
         ];
         var html = '<div class="stack"><div><button class="backbtn" data-mm-action="closeProfile">‹ ফিরে যান</button></div>' +
-          '<section class="hero" style="padding:1.25rem"><div class="row">' + avatarHtml(m, "lg") +
-          '<div class="grow"><h2 class="truncate" style="font-size:1.5rem;margin:0">' + esc(m.name) +
+          '<section class="hero mm-style-ei52k6"><div class="row">' + avatarHtml(m, "lg") +
+          '<div class="grow"><h2 class="truncate mm-style-10dqj5n">' + esc(m.name) +
           (m.active ? "" : " (নিষ্ক্রিয়)") + "</h2>" +
-          '<p style="opacity:.85;margin:0">' +
-          (m.phone ? '<a href="tel:' + esc(m.phone) + '" style="color:#fff">' + esc(m.phone) + "</a>" : "হোয়াটসঅ্যাপ নম্বর দেওয়া নেই") +
+          '<p class="mm-style-1i8r09i">' +
+          (m.phone ? '<a href="tel:' + esc(m.phone) + '" class="mm-style-tb5nw3">' + esc(m.phone) + "</a>" : "হোয়াটসঅ্যাপ নম্বর দেওয়া নেই") +
           " · " + monthLabel(S.month) + "</p></div></div>" +
-          '<div style="margin-top:1rem;border-radius:1rem;background:rgba(255,255,255,.1);padding:.75rem;text-align:center">' +
-          '<p class="small" style="opacity:.8;margin:0">' +
+          '<div class="mm-style-d46xqr">' +
+          '<p class="small mm-style-1oiclhb">' +
           (m.balance < 0 ? "দিতে হবে" : m.balance > 0 ? "ফেরত পাবেন" : "হিসাব মিলেছে") + "</p>" +
-          '<p class="big" style="margin:0">' + taka(Math.abs(m.balance)) + "</p></div>" +
-          '<div class="grid3" style="margin-top:.75rem">' + summary.map(function (x) {
+          '<p class="big mm-style-1097461">' + taka(Math.abs(m.balance)) + "</p></div>" +
+          '<div class="grid3 mm-style-12mlj7z">' + summary.map(function (x) {
             return '<div class="cell"><div class="l">' + x[0] + '</div><div class="v">' + x[1] + "</div></div>";
           }).join("") + "</div>";
         if (S.preparerName) {
-          html += '<p class="center" style="opacity:.9;margin:.75rem 0 0">হিসাব প্রস্তুতকারী: <strong>' +
+          html += '<p class="center mm-style-uwr2lk">হিসাব প্রস্তুতকারী: <strong>' +
             esc(S.preparerName) + "</strong></p>";
         }
-        html += '<div class="row" style="justify-content:center;margin-top:1rem">' +
+        html += '<div class="row mm-style-ph3q3u">' +
           '<label class="pillbtn">' + (m.photo ? "📷 ছবি বদলান" : "📷 ছবি যোগ করুন") +
           '<input aria-label="' + esc(m.name) + '-এর ছবি বেছে নিন" type="file" accept="image/*" class="hidden-file" data-mm-action="pickProfilePhoto" /></label>' +
           (m.photo ? '<button class="pillbtn" data-mm-action="removeProfilePhoto">ছবি মুছুন</button>' : "") +
           "</div></section>";
 
-        html += '<section class="card stack" style="gap:.75rem"><h3 class="sec">📤 বিবরণী পাঠান</h3>' +
+        html += '<section class="card stack mm-style-1web8hx"><h3 class="sec">📤 বিবরণী পাঠান</h3>' +
           '<div><label class="f" for="preparer-name">হিসাব প্রস্তুতকারীর নাম</label>' +
           '<div class="row"><input id="preparer-name" class="input grow" value="' + esc(S.preparerName) +
           '" placeholder="যেমন: শাহিদ" list="member-names" data-mm-action="setPreparer" />' +
@@ -1609,16 +1608,16 @@ function loadAuditLog(append) {
             return '<option value="' + esc(x.name) + '"></option>';
           }).join("") + "</datalist>" +
           '<button type="button" class="btn" data-mm-action="savePreparer">সংরক্ষণ</button></div>' +
-          '<p class="small dim" style="margin:.25rem 0 0">এই নাম বিবরণীর ছবি ও হোয়াটসঅ্যাপ বার্তায় উল্লেখ থাকবে।</p></div>' +
-          '<button class="btn" style="width:100%" data-mm-action="sendWhatsAppStatement">হোয়াটসঅ্যাপে হিসাব বিবরণী পাঠান</button>' +
+          '<p class="small dim mm-style-19c1miy">এই নাম বিবরণীর ছবি ও হোয়াটসঅ্যাপ বার্তায় উল্লেখ থাকবে।</p></div>' +
+          '<button class="btn mm-style-akjizx" data-mm-action="sendWhatsAppStatement">হোয়াটসঅ্যাপে হিসাব বিবরণী পাঠান</button>' +
           '<details class="box"><summary>📝 লিখিত বিবরণী দেখুন</summary><pre>' +
           esc(statementText(p).replace(/\*/g, "")) + "</pre>" +
           '<button type="button" class="btn-ghost" data-mm-action="copyWrittenStatement">লিখিত হিসাব কপি করুন</button></details>' +
           '<details class="box"><summary>🖼️ বিবরণীর ছবি দেখুন</summary>' +
           '<img id="statement-img" alt="' + esc(m.name) + "-এর " + monthLabel(S.month) + ' মাসের হিসাব বিবরণীর ছবি" />' +
           '<p class="small dim">নামানো ছবি খুঁজে না পেলে এই ছবিটার স্ক্রিনশট নিয়ে হোয়াটসঅ্যাপ কথোপকথনে অ্যাটাচ করে পাঠাতে পারবেন।</p></details>' +
-          '<button class="btn-ghost" style="width:100%" data-mm-action="downloadStatementImage">⬇️ ছবি নামান</button>' +
-          '<p class="small dim" style="margin:0">বাটনে চাপ দিলে বিবরণীর ছবি শেয়ার হবে এবং লিখিত হিসাব কপি হবে — শেয়ার মেনু থেকে হোয়াটসঅ্যাপ বেছে সদস্যের চ্যাটে ছবি পাঠিয়ে, কপি করা লিখিত হিসাবটা পেস্ট করে দিন।</p></section>';
+          '<button class="btn-ghost mm-style-akjizx" data-mm-action="downloadStatementImage">⬇️ ছবি নামান</button>' +
+          '<p class="small dim mm-style-1097461">বাটনে চাপ দিলে বিবরণীর ছবি শেয়ার হবে এবং লিখিত হিসাব কপি হবে — শেয়ার মেনু থেকে হোয়াটসঅ্যাপ বেছে সদস্যের চ্যাটে ছবি পাঠিয়ে, কপি করা লিখিত হিসাবটা পেস্ট করে দিন।</p></section>';
 
         html += '<section class="stack-sm"><h3 class="sec">📅 মাস অনুযায়ী বিবরণী</h3><ul class="plain stack-sm">' +
           p.months.map(function (x) {
@@ -1626,10 +1625,10 @@ function loadAuditLog(append) {
               '" aria-label="' + monthLabel(x.month) + ' মাসের বিবরণী দেখুন"' +
               (x.month === S.month ? ' aria-current="true"' : "") +
               ' data-mm-action="setProfileMonth" data-mm-month="' + esc(x.month) + '">' +
-              '<span class="row" style="justify-content:space-between"><strong>' + monthLabel(x.month) +
+              '<span class="row mm-style-1tc0076"><strong>' + monthLabel(x.month) +
               (x.month === S.month ? " (দেখছেন)" : "") + '</strong><strong class="' +
               (x.balance < 0 ? "neg" : "pos") + '">' + taka(x.balance) + "</strong></span>" +
-              '<span class="small dim" style="display:block;margin-top:.25rem">মিল ' + num(x.meals) +
+              '<span class="small dim mm-style-14761o2">মিল ' + num(x.meals) +
               "টি · জমা " + taka(x.deposit) + " · নিজের খরচ " + taka(x.expensePaid) +
               " · মিল খরচ " + taka(x.mealCost) +
               (x.fixedShare > 0 ? " · ভাড়া-বিলের ভাগ " + taka(x.fixedShare) : "") + "</span></button></li>";
@@ -1643,19 +1642,19 @@ function loadAuditLog(append) {
         html += '<section class="stack-sm"><h3 class="sec">💰 ' + monthLabel(S.month) + " — জমার বিবরণ</h3>" +
           (depositRows.length === 0 ? emptyHtml("এ মাসে কোনো জমা ওঠেনি।")
             : '<ul class="plain stack-sm">' + depositRows.map(function (d) {
-              return '<li class="card row" style="padding:.75rem 1rem"><div class="grow">' +
-                '<p class="truncate" style="font-weight:500;margin:0">' + esc(d.label) + "</p>" +
-                '<p class="small dim" style="margin:0">' + dateLabel(d.date) + "</p></div>" +
-                '<p class="bold pos" style="margin:0">' + taka(d.amount) + "</p></li>";
+              return '<li class="card row mm-style-10cj5h7"><div class="grow">' +
+                '<p class="truncate mm-style-1v5hl5j">' + esc(d.label) + "</p>" +
+                '<p class="small dim mm-style-1097461">' + dateLabel(d.date) + "</p></div>" +
+                '<p class="bold pos mm-style-1097461">' + taka(d.amount) + "</p></li>";
             }).join("") + "</ul>") + "</section>";
 
         html += '<section class="stack-sm"><h3 class="sec">🛒 ' + monthLabel(S.month) + " — নিজে করা খরচ</h3>" +
           (p.expensesPaid.length === 0 ? emptyHtml("এ মাসে নিজের পকেট থেকে কোনো খরচ করেননি।")
             : '<ul class="plain stack-sm">' + p.expensesPaid.map(function (e) {
-              return '<li class="card row" style="padding:.75rem 1rem"><div class="grow">' +
-                '<p class="truncate" style="font-weight:500;margin:0">' + esc(e.title) + "</p>" +
-                '<p class="small dim" style="margin:0">' + dateLabel(e.date) + " · " + esc(e.category) + "</p></div>" +
-                '<p class="bold" style="margin:0">' + taka(e.amount) + "</p></li>";
+              return '<li class="card row mm-style-10cj5h7"><div class="grow">' +
+                '<p class="truncate mm-style-1v5hl5j">' + esc(e.title) + "</p>" +
+                '<p class="small dim mm-style-1097461">' + dateLabel(e.date) + " · " + esc(e.category) + "</p></div>" +
+                '<p class="bold mm-style-1097461">' + taka(e.amount) + "</p></li>";
             }).join("") + "</ul>") + "</section>";
 
         if (p.dailyMeals.length > 0) {
