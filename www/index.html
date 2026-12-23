@@ -1411,11 +1411,13 @@
       async function cloudRefresh(){try{await syncLocalChangesNow();var remote=await window.MessCloud.pullState();if(remote.data&&Array.isArray(remote.data.members)){applyCloudPayload(remote.data,remote.revision);S.cloudReady=true;}render();showToast("সর্বশেষ অনলাইন হিসাব লোড হয়েছে");}catch(e){console.warn("Refresh preserved local changes",e);showToast(e.code==="SYNC_CONFLICT"?"⚠️ অন্য ডিভাইসেও পরিবর্তন হয়েছে—আপনার পরিবর্তন review-এর জন্য রাখা হয়েছে":e.message||"সিঙ্ক করা যায়নি");}}
       async function cloudImportLocal(){if(!confirm("এই ডিভাইসের সব সদস্য, মিল, জমা, খরচ ও ইতিহাস অনলাইন ডেটা দিয়ে প্রতিস্থাপন করবেন? আগে অন্য ডিভাইসের হিসাব থাকলে তা ওভাররাইট হতে পারে।"))return;try{var imported=JSON.parse(JSON.stringify(cloudPayload()));var importedResult=await window.MessCloud.pushState(imported);S.cloudNeedsImport=false;S.cloudReady=true;lastCloudSnapshot=JSON.stringify(imported);if(S.cloudSession&&S.cloudSession.user)writeCloudBaseline(S.cloudSession.user.id,importedResult.revision,lastCloudSnapshot);recordCloudSuccess();render();showToast("এই ডিভাইসের হিসাব Online-এ Import হয়েছে ✓");}catch(e){showToast(e.message||"Import হয়নি");}}
       function syncCloudProfilesToMembers(profiles){
+        // Signup creates an account, never a mess member. Only an explicit,
+        // pre-existing cloudUserId link may refresh a member's profile fields.
+        // Phone-number matching is intentionally forbidden: a deleted member
+        // must not be silently re-linked or appear again after a new signup.
         (profiles||[]).filter(function(p){return p.status==="active"&&p.name&&p.phone;}).forEach(function(p){
-          var m=S.members.find(function(x){return x.cloudUserId===p.user_id;})||S.members.find(function(x){return !x.cloudUserId&&String(x.phone||"").replace(/[^0-9]/g,"")===String(p.phone).replace(/[^0-9]/g,"");});
-          // Profile refresh only updates an existing mess member. It must not
-          // recreate a member that an Admin intentionally removed.
-          if(m){m.cloudUserId=p.user_id;m.name=p.name;m.phone=p.phone;if(p.profile_image)m.photo=p.profile_image;}
+          var m=S.members.find(function(x){return x.cloudUserId===p.user_id;});
+          if(m){m.name=p.name;m.phone=p.phone;if(p.profile_image)m.photo=p.profile_image;}
         });
         saveState();
       }
