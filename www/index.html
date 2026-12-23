@@ -703,6 +703,7 @@
       function setMealDate(v) { if (v) { ui.mealDate = v; render(); } }
       function setMeal(memberId, date, count) {
         var row = S.meals.find(function (m) { return m.memberId === memberId && m.date === date; });
+        if(row&&!cloudCanMutateRecord(row)){showToast("শুধু নিজের তৈরি মিলের তথ্য পরিবর্তন বা মুছতে পারবেন");return false;}
         var neededPermission=count<=0?(row?"meals_delete":null):(row?"meals_edit":"meals_add");
         if(neededPermission&&!cloudRequirePermission(neededPermission))return false;
         var before = cloneData(row || null);
