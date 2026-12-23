@@ -1577,7 +1577,7 @@
       }
 
 function historyHtml() {
-        var rows = S.history || [];
+        var rows = (S.history || []).filter(function(x) { return x.action !== "__SYNC_TOMBSTONE__"; });
         var canClear = !S.cloudSession || (S.cloudProfile && S.cloudProfile.role === "admin" && S.cloudProfile.status === "active" && cloudHasPermission("settings_manage"));
         var html = '<div class="stack"><section class="card stack-sm"><div class="row"><h2 class="sec grow">🕘 কার্যক্রমের ইতিহাস</h2>' +
           (canClear && rows.length ? '<button type="button" class="btn-ghost" style="color:var(--red)" onclick="clearHistory()">ইতিহাস মুছুন</button>' : '') +
@@ -1623,7 +1623,7 @@ function historyHtml() {
         if (!cloudRequirePermission("settings_manage")) return;
         if (!(S.history || []).length) { showToast("মুছার মতো কোনো ইতিহাস নেই"); return; }
         if (!confirm("সব কার্যক্রমের ইতিহাস মুছে ফেলবেন? সদস্য, মিল, জমা ও খরচের মূল তথ্য অক্ষত থাকবে। এই কাজটি ফিরিয়ে আনা যাবে না।")) return;
-        S.history = []; saveState(); render(); showToast("কার্যক্রমের ইতিহাস মুছে ফেলা হয়েছে");
+        S.history = (S.history || []).filter(function(x) { return x.action === "__SYNC_TOMBSTONE__"; }); saveState(); render(); showToast("কার্যক্রমের ইতিহাস মুছে ফেলা হয়েছে");
       }
 
       /* ---------- ছবি ---------- */
