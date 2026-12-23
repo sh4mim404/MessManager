@@ -19,7 +19,7 @@ const serverReadSql = read("supabase/migrations/202612220005_server_read_permiss
 const auditLogSql = read("supabase/migrations/20261223113540_append_only_audit_log.sql");
 const auditIndexSql = read("supabase/migrations/20261223113656_audit_log_index_tuning.sql");
 const auditRedactionSql = read("supabase/migrations/20261223113730_audit_log_payload_redaction.sql");
-const profilePermissionAuditSql = read("supabase/migrations/20261223114500_profile_permission_audit.sql");
+const profilePermissionAuditSql = read("supabase/migrations/20261223114802_profile_permission_audit.sql");
 
 assert(cloudSource === cloudBundle, "src/cloud-sync.js and www/cloud-sync.js differ; run npm run build:plugins.");
 assert(auditRedactionSql.includes("old_item - 'photo'") && auditRedactionSql.includes("new_item - 'photo'"), "Audit snapshots must omit potentially large member photo payloads");
