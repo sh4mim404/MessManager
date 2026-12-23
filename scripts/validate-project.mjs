@@ -25,21 +25,23 @@ for (const directive of [
 assert(html.includes('<meta name="referrer" content="strict-origin-when-cross-origin" />'), "A strict cross-origin referrer policy must be declared.");
 assert(!/http-equiv="(?:X-Frame-Options|X-Content-Type-Options|Permissions-Policy)"/i.test(html), "Unsupported response headers must not be represented as ineffective meta tags.");
 assert(!/frame-ancestors/i.test(csp), "frame-ancestors cannot be enforced from a meta CSP; do not claim frame protection.");
-assert(!/(?:^|;)\\s*script-src\\s+[^;]*'unsafe-inline'/i.test(csp), "Inline script execution must not be allowed by script-src.");
-const scriptTags = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script\\s*>/gi)];
-assert(scriptTags.length >= 6 && scriptTags.every(match => /\\bsrc\\s*=/.test(match[1]) && !match[2].trim()), "Every script element must load an external asset; inline script blocks are not allowed.");
+assert(!/(?:^|;)\s*script-src\s+[^;]*'unsafe-inline'/i.test(csp), "Inline script execution must not be allowed by script-src.");
+const scriptTags = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
+assert(scriptTags.length >= 6 && scriptTags.every(match => /\bsrc\s*=/.test(match[1]) && !match[2].trim()), "Every script element must load an external asset; inline script blocks are not allowed.");
+const serviceWorker = read("www/service-worker.js");
+const appJs = read("www/app.js");
 for (const asset of ["./app.js", "./cloud-retry.js", "./register-service-worker.js"]) {
   assert(html.includes('src="' + asset + '"'), "index.html must load " + asset);
-  assert(sw.includes(asset), "The offline app shell must cache " + asset);
+  assert(serviceWorker.includes(asset), "The offline app shell must cache " + asset);
   const assetPath = "www/" + asset.slice(2);
   assert(fs.statSync(path.join(root, assetPath)).size > 0, assetPath + " must be present and non-empty.");
   const syntax = spawnSync(process.execPath, ["--check", path.join(root, assetPath)], { encoding: "utf8" });
   assert(syntax.status === 0, assetPath + " must pass Node syntax validation: " + syntax.stderr);
 }
-const inlineHandlerCount = (html.match(/\\s(?:onclick|onchange|onsubmit)\\s*=/gi) || []).length;
+const inlineHandlerCount = ((html + appJs).match(/\s(?:onclick|onchange|onsubmit)\s*=/gi) || []).length;
 assert(inlineHandlerCount > 0, "The transitional event-handler allowance must be backed by known inline handlers.");
 assert(csp.includes("script-src-attr 'unsafe-inline'"), "Inline event handlers must remain explicitly isolated to script-src-attr until delegated-handler migration is complete.");
-assert(sw.includes('mess-manager-shell-v14'), "The service-worker cache version must be bumped when external app scripts are added.");
+assert(serviceWorker.includes('mess-manager-shell-v14'), "The service-worker cache version must be bumped when external app scripts are added.");
 console.log("✓ Browser CSP: external scripts only; inline handlers isolated to script-src-attr; offline assets and syntax validated");
 const cloudSource = read("src/cloud-sync.js");
 const cloudBundle = read("www/cloud-sync.js");
