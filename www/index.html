@@ -874,7 +874,9 @@
         var editing = ui.editingExpenseId != null
           ? S.expenses.find(function (e) { return e.id === ui.editingExpenseId; }) : null;
         var f = editing || { title: "", amount: "", date: defaultDate(), category: "বাজার", paidBy: null };
-        var html = '<div class="stack"><form class="card stack' + (editing ? " editing" : "") +
+        var canSubmitExpense=cloudHasPermission(editing?"expenses_edit":"expenses_add");
+        var html = '<div class="stack">';
+        if(canSubmitExpense){ html += '<form class="card stack' + (editing ? " editing" : "") +
           '" style="gap:.75rem" onsubmit="return submitExpense(event)">' +
           '<h2 class="sec">' + (editing ? "✏️ খরচ বদলান" : "🛒 নতুন খরচ") + "</h2>" +
           '<div><label class="f" for="exp-title">বিবরণ</label>' +
@@ -898,7 +900,7 @@
         html += '<div class="row"><button type="submit" class="btn grow">' +
           (editing ? "বদল সংরক্ষণ করুন" : "খরচ যোগ করুন") + "</button>" +
           (editing ? '<button type="button" class="btn-ghost" onclick="cancelEditExpense()">বাতিল</button>' : "") +
-          "</div></form>";
+          "</div></form>"; }
         html += '<h2 class="sec">এ মাসের খরচ — মোট ' + taka(data.totalExpense) + "</h2>";
         var byCat = CATEGORIES.map(function (c) {
           return { category: c, total: data.expenses.filter(function (e) { return e.category === c; })
@@ -977,7 +979,9 @@
       function depositsHtml(data) {
         if (data.members.length === 0) return emptyHtml("আগে সদস্য যোগ করুন, তারপর জমা তোলা যাবে।");
         var editing = ui.editingDepositId != null ? S.deposits.find(function(d){return d.id===ui.editingDepositId;}) : null;
-        var html = '<div class="stack"><form class="card stack' + (editing ? " editing" : "") + '" style="gap:.75rem" onsubmit="return submitDeposit(event)">' +
+        var canSubmitDeposit=cloudHasPermission(editing?"deposits_edit":"deposits_add");
+        var html = '<div class="stack">';
+        if(canSubmitDeposit){ html += '<form class="card stack' + (editing ? " editing" : "") + '" style="gap:.75rem" onsubmit="return submitDeposit(event)">' +
           '<h2 class="sec">' + (editing ? "✏️ জমার তথ্য বদলান" : "💰 নতুন জমা") + '</h2>' +
           '<div><label class="f" for="dep-member">সদস্য</label><select id="dep-member" class="input">' +
           S.members.map(function (m) { return '<option value="' + m.id + '"' + (editing && editing.memberId===m.id ? " selected" : "") + '>' + esc(m.name) + "</option>"; }).join("") +
@@ -990,7 +994,7 @@
           '<input id="dep-note" class="input" value="' + (editing ? esc(editing.note || "") : "") + '" placeholder="যেমন: বিকাশে পাঠিয়েছেন" /></div>';
         if (ui.formError) html += '<p class="err" role="alert">' + esc(ui.formError) + "</p>";
         html += '<div class="row"><button type="submit" class="btn grow">' + (editing ? "বদল সংরক্ষণ করুন" : "জমা যোগ করুন") + '</button>' +
-          (editing ? '<button type="button" class="btn-ghost" onclick="cancelEditDeposit()">বাতিল</button>' : "") + '</div></form>';
+          (editing ? '<button type="button" class="btn-ghost" onclick="cancelEditDeposit()">বাতিল</button>' : "") + '</div></form>'; }
         html += '<h2 class="sec">এ মাসের জমা — মোট ' + taka(data.totalDeposit) + "</h2>";
         var rows = data.deposits.map(function (d) {
           var m = memberById(d.memberId);
@@ -1050,7 +1054,9 @@
 
       /* ---------- সদস্য ---------- */
       function membersHtml(data) {
-        var html = '<div class="stack"><form class="card stack" style="gap:.75rem" onsubmit="return submitMember(event)">' +
+        var canManageMembers=cloudHasPermission("members_manage");
+        var html = '<div class="stack">';
+        if(canManageMembers){ html += '<form class="card stack" style="gap:.75rem" onsubmit="return submitMember(event)">' +
           '<h2 class="sec">👥 নতুন সদস্য</h2>' +
           '<div><label class="f" for="mem-name">নাম</label>' +
           '<input id="mem-name" class="input" placeholder="যেমন: রাহিম" /></div>' +
@@ -1065,10 +1071,10 @@
           (ui.newMemberPhoto ? '<button type="button" class="iconbtn" style="color:var(--red);font-size:1rem;font-weight:600" onclick="clearNewPhoto()">ছবি বাদ দিন</button>' : "") +
           "</div>";
         if (ui.formError) html += '<p class="err" role="alert">' + esc(ui.formError) + "</p>";
-        html += '<button type="submit" class="btn" style="width:100%">সদস্য যোগ করুন</button></form>';
+        html += '<button type="submit" class="btn" style="width:100%">সদস্য যোগ করুন</button></form>'; }
 
         var editing = ui.editingMemberId != null ? memberById(ui.editingMemberId) : null;
-        if (editing) {
+        if (editing && canManageMembers) {
           html += '<form class="card stack editing" style="gap:.75rem" onsubmit="return submitEditMember(event)">' +
             '<h2 class="sec">তথ্য বদলান</h2>' +
             '<div><label class="f" for="edit-name">নাম</label>' +
@@ -1647,10 +1653,12 @@
       }
       function settingsHtml() {
         var st=S.settings;
+        var canRestore=!S.cloudSession||(S.cloudProfile&&S.cloudProfile.role==="admin"&&S.cloudProfile.status==="active");
         return '<div class="stack">'+
-          '<section class="card stack-sm"><h2 class="sec">⚙️ সাধারণ সেটিংস</h2><label class="f" for="pref-mess-name">মেসের নাম</label><input id="pref-mess-name" class="input" maxlength="50" value="'+esc(st.messName)+'" placeholder="মেসের নাম"><button class="btn" onclick="saveMessName()">নাম সংরক্ষণ করুন</button><label class="f" for="pref-theme">অ্যাপের থিম</label><select id="pref-theme" class="input" onchange="updateSetting(\'theme\',this.value)"><option value="system"'+(st.theme==="system"?" selected":"")+'>ফোনের থিম অনুযায়ী</option><option value="light"'+(st.theme==="light"?" selected":"")+'>লাইট থিম</option><option value="dark"'+(st.theme==="dark"?" selected":"")+'>ডার্ক থিম</option></select></section>'+
-          '<details class="card stack-sm"><summary class="sec">💾 ব্যাকআপ ও পুনরুদ্ধার</summary><p class="small dim">নিয়মিত ফোনে ব্যাকআপ রাখুন। Restore করলে বর্তমান হিসাব বদলে যাবে।</p><button class="btn" onclick="saveBackupToDevice()">📥 ফোনে ব্যাকআপ সংরক্ষণ</button><button class="btn-ghost" onclick="backupData()">↗️ ব্যাকআপ শেয়ার করুন</button><label class="filebtn">⬆️ ব্যাকআপ ফাইল থেকে Restore<input type="file" accept="application/json,.json" class="hidden-file" onchange="restoreData(this)"></label><button class="btn-ghost" onclick="restoreSafetySnapshot()">↩️ সর্বশেষ Restore-এর আগের তথ্য ফেরত</button></details>'+
-          '<section class="card stack-sm"><h2 class="sec">📚 ইতিহাস ও রিপোর্ট</h2><button class="btn-ghost" onclick="goTab(&quot;history&quot;)">🕘 সম্পাদনা ও মুছে ফেলার ইতিহাস</button><button class="btn-ghost" onclick="exportCSV()">📊 Excel/CSV রিপোর্ট তৈরি</button><button class="btn-ghost" onclick="printReport()">🖨️ প্রিন্ট / PDF</button></section>'+
+          (cloudHasPermission("settings_manage") ? '<section class="card stack-sm"><h2 class="sec">⚙️ সাধারণ সেটিংস</h2><label class="f" for="pref-mess-name">মেসের নাম</label><input id="pref-mess-name" class="input" maxlength="50" value="'+esc(st.messName)+'" placeholder="মেসের নাম"><button class="btn" onclick="saveMessName()">নাম সংরক্ষণ করুন</button><label class="f" for="pref-theme">অ্যাপের থিম</label><select id="pref-theme" class="input" onchange="updateSetting(\\'theme\\',this.value)"><option value="system"'+(st.theme==="system"?" selected":"")+'>ফোনের থিম অনুযায়ী</option><option value="light"'+(st.theme==="light"?" selected":"")+'>লাইট থিম</option><option value="dark"'+(st.theme==="dark"?" selected":"")+'>ডার্ক থিম</option></select></section>' : '')+
+          (cloudHasPermission("backup_export") ? '<details class="card stack-sm"><summary class="sec">💾 ব্যাকআপ</summary><p class="small dim">নিজের ডিভাইসে নিয়মিত ব্যাকআপ রাখুন।</p><button class="btn" onclick="saveBackupToDevice()">📥 ফোনে ব্যাকআপ সংরক্ষণ</button><button class="btn-ghost" onclick="backupData()">↗️ ব্যাকআপ শেয়ার করুন</button></details>' : '')+
+          (canRestore ? '<details class="card stack-sm"><summary class="sec">↩️ পুনরুদ্ধার (শুধু Admin)</summary><p class="small dim">Restore করলে বর্তমান হিসাব বদলে যাবে।</p><label class="filebtn">⬆️ ব্যাকআপ ফাইল থেকে Restore<input type="file" accept="application/json,.json" class="hidden-file" onchange="restoreData(this)"></label><button class="btn-ghost" onclick="restoreSafetySnapshot()">সর্বশেষ Restore-এর আগের তথ্য ফেরত</button></details>' : '')+
+          (cloudHasPermission("reports_view") ? '<section class="card stack-sm"><h2 class="sec">📚 ইতিহাস ও রিপোর্ট</h2><button class="btn-ghost" onclick="goTab(&quot;history&quot;)">🕘 সম্পাদনা ও মুছে ফেলার ইতিহাস</button><button class="btn-ghost" onclick="exportCSV()">📊 Excel/CSV রিপোর্ট তৈরি</button><button class="btn-ghost" onclick="printReport()">🖨️ প্রিন্ট / PDF</button></section>' : '')+
           cloudPanelHtml()+
         '</div>';
       }
