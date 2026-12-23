@@ -262,6 +262,11 @@ for (const [payload, label] of invalidBackups) {
   assert(rejected, "Backup validator must reject " + label);
 }
 console.log("✓ Backup/restore payload validation regression tests (" + (invalidBackups.length + 1) + " cases)");
+assert(html.includes("function backupRestorePreviewText(d, payload, sourceLabel)"), "Restore must present a dry-run summary before replacing data");
+assert(html.includes('backupRestorePreviewText(d, payload, "ব্যাকআপ")') && html.includes('backupRestorePreviewText(d, payload, "নিরাপত্তা কপি")'), "Both imported backups and safety snapshots must use the same preview");
+assert(html.includes("বর্তমান → ব্যাকআপ") && html.includes("depositTotal") && html.includes("expenseTotal"), "Restore preview must compare current and incoming record counts and financial totals");
+assert(html.includes("ব্যাকআপের মেসের নাম বর্তমান মেসের নামের সঙ্গে মিলছে না"), "Restore preview must warn when the displayed mess names differ");
+
 
 assert(sw.includes("if (url.origin !== APP_ORIGIN) return;"), "Service worker must bypass third-party requests");
 assert(sw.includes("if (!isAppNavigation && !isKnownStaticAsset) return;"), "Service worker must bypass dynamic same-origin requests");
