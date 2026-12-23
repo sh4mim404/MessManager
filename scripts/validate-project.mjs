@@ -123,10 +123,10 @@ console.log("✓ Default-deny, active-admin, account and domain permission regre
 assert(cloudSource.includes('await c.auth.signOut({scope:"local"})'), "Logout must clear the current local auth session");
 assert(cloudSource.includes("clearPersistedAuth();revision=0;"), "Logout must clear persisted auth state and reset the revision");
 assert(cloudSource.includes('if(item.userId!==userId)throw new Error("অন্য অ্যাকাউন্টের অপেক্ষমাণ ডেটা সিঙ্ক করা যাবে না")'), "Pending data must never sync under a different account");
-assert(cloudSource.includes("if(item.blocked)return {synced:false,pending:true,blocked:true}"), "Blocked offline snapshots must remain blocked");
+assert(!cloudSource.includes("if(item.blocked)return {synced:false,pending:true,blocked:true}"), "Blocked offline snapshots must be re-evaluated when a baseline becomes available");
 assert(html.includes('async function cloudLoadUsers(){if(!S.cloudProfile||S.cloudProfile.role!=="admin"||S.cloudProfile.status!=="active")'), "User list refresh must require an active Admin");
 assert(html.includes('if(!S.cloudProfile||S.cloudProfile.role!=="admin"||S.cloudProfile.status!=="active"){showToast("শুধু সক্রিয় Admin অ্যাকাউন্ট পরিবর্তন করতে পারবেন")'), "Role/status changes must require an active Admin");
-assert(cloudSource.includes("if(Number(item.baseRevision)!==revision){item.blocked=true;await writePending(key,item);"), "Revision conflicts must preserve and block the pending snapshot");
+assert(cloudSource.includes("if(Number(item.baseRevision)!==revision){") && cloudSource.includes("if(!baseRecord||!baseRecord.snapshot){item.blocked=true;await writePending(key,item);") && cloudSource.includes("item.blocked=false;await writePending(key,item);"), "Revision conflicts must remain blocked without a baseline and auto-merge when one becomes available");
 assert(cloudSource.includes("async function flushPendingState(currentState)") && cloudSource.includes("item.state=JSON.parse(JSON.stringify(currentState))"), "Reconnect must flush the latest local snapshot, not an older queued copy");
 assert(cloudSource.includes("if(item.blocked)await writePending(key,item);"), "Blocked conflict snapshots must retain the newest local edits for review");
 assert(html.includes("flushPendingState(cloudPayload())"), "Login and reconnect must pass the latest persisted state to pending sync");
@@ -140,7 +140,7 @@ assert(cloudSource.includes("snapshot=JSON.parse(JSON.stringify(state))"), "Queu
 assert(cloudSource.includes("const pending=pushQueue.then(run,run);") && cloudSource.includes("pushQueue=pending.then(()=>undefined,()=>undefined);"), "A failed write must not poison the serialized write queue");
 assert(!cloudSource.includes("return pushState(state)"), "RPC fallback must not recursively enqueue and deadlock the write queue");
 assert(html.includes("CLOUD_BASELINE_PREFIX") && html.includes("writeCloudBaseline(userId,remoteRevision,snapshot)"), "Last synced state and revision must persist across app refreshes");
-assert(html.includes("function cloudSnapshotHash(snapshot)") && html.includes("hash:cloudSnapshotHash(snapshot)"), "Persist only a compact fingerprint, not a duplicate copy of user data");
+assert(html.includes("function cloudSnapshotHash(snapshot)") && html.includes("hash:cloudSnapshotHash(snapshot)") && html.includes("snapshot:snapshot"), "Persist the baseline fingerprint and snapshot required for safe three-way merge");
 assert(html.includes("localOwner===userId&&baseline&&cloudSnapshotHash(localSnapshot)!==baseline.hash"), "Login must detect local changes left unsynced before a refresh");
 assert(html.includes("function cloudPayloadFromRemote(d)") && html.includes("cloudSnapshotHash(localSnapshot)===cloudSnapshotHash(remoteSnapshot)"), "Login must recognize a write committed before its acknowledgement was interrupted");
 assert(html.includes("await syncLocalChangesNow();var remote=await window.MessCloud.pullState()"), "Manual refresh must upload local changes before pulling server state");
