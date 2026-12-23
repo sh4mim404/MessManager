@@ -1023,7 +1023,7 @@
               '<span class="small dim" style="display:block">' + esc(m.phone || "নম্বর নেই") +
               " · জমা " + taka(m.deposit) + " · মিল " + num(m.meals) + " · ব্যক্তিগত তথ্য ›</span></span></button>" +
               '<button class="iconbtn" aria-label="' + esc(m.name) + '-এর তথ্য বদলান" onclick="startEditMember(' + m.id + ')">✏️</button>' +
-              '<button class="iconbtn" aria-label="' + esc(m.name) + '-কে মুছুন" onclick="askDeleteMember(' + m.id + ')">🗑</button></div>';
+              (S.cloudSession && (!S.cloudProfile || S.cloudProfile.role !== "admin") ? "" : '<button class="iconbtn" aria-label="' + esc(m.name) + '-কে মুছুন" onclick="askDeleteMember(' + m.id + ')">🗑</button>') + '</div>';
             if (ui.confirmDeleteId === m.id) {
               row += '<div class="confirm"><p style="font-weight:500;margin:0 0 .5rem">' + esc(m.name) +
                 "-কে মুছলে তার সব জমা ও মিলের হিসাবও মুছে যাবে। নিশ্চিত?</p>" +
@@ -1073,6 +1073,7 @@
       }
       function askDeleteMember(id) { ui.confirmDeleteId = id; render(); }
       function deleteMember(id) {
+        if(S.cloudSession&&(!S.cloudProfile||S.cloudProfile.role!=="admin"||S.cloudProfile.status!=="active")){showToast("শুধু সক্রিয় Admin সদস্য মুছতে পারবেন");return;}
         if(!cloudRequirePermission("members_manage")||!cloudRequirePermission("meals_delete")||!cloudRequirePermission("deposits_delete")||!cloudRequirePermission("expenses_edit"))return;
         var oldMember = memberById(id);if(oldMember&&!cloudCanMutateRecord(oldMember)){showToast("শুধু নিজের তৈরি সদস্য মুছতে পারবেন");return;}
         if(!S.cloudProfile||S.cloudProfile.role!=="admin"){var linkedOtherData=S.deposits.some(function(d){return d.memberId===id&&!cloudCanMutateRecord(d);})||S.meals.some(function(m){return m.memberId===id&&!cloudCanMutateRecord(m);})||S.expenses.some(function(e){return e.paidBy===id&&!cloudCanMutateRecord(e);});if(linkedOtherData){showToast("এই সদস্যের সঙ্গে অন্য ব্যবহারকারীর তৈরি তথ্য যুক্ত আছে—Admin-এর সাহায্য নিন");return;}}
@@ -1559,13 +1560,36 @@ function historyHtml() {
           (rows.length ? '<ul class="plain stack-sm">' + rows.map(function(x) {
             var d = new Date(x.at), stamp = isNaN(d.getTime()) ? "সময় অজানা" : d.toLocaleString("bn-BD");
             var details = "আগের তথ্য: " + JSON.stringify(x.before) + "\nপরের তথ্য: " + JSON.stringify(x.after);
+            var restoreButton = x.action === "মুছুন" && S.cloudSession && S.cloudProfile && S.cloudProfile.role === "admin" && S.cloudProfile.status === "active"
+              ? '<button type="button" class="btn" onclick="restoreHistoryRecord(' + Number(x.id) + ')">↩️ এই তথ্য Restore করুন</button>' : '';
             return '<li class="card stack-sm"><div class="row"><strong class="grow">' + esc(x.label || x.type) +
               '</strong><span class="small dim">' + esc(stamp) + '</span></div><strong class="small">' +
               esc(x.type + " · " + x.action) + '</strong><details class="box"><summary>বিস্তারিত দেখুন</summary><pre>' +
-              esc(details) + '</pre></details></li>';
+              esc(details) + '</pre></details>' + restoreButton + '</li>';
           }).join("") + '</ul>' : emptyHtml("এখনো কোনো কার্যক্রমের ইতিহাস নেই।")) +
           '</section></div>';
         return html;
+      }
+      function restoreHistoryRecord(historyId) {
+        if(!S.cloudSession || !S.cloudProfile || S.cloudProfile.role!=="admin" || S.cloudProfile.status!=="active") { showToast("শুধু সক্রিয় Admin তথ্য Restore করতে পারবেন"); return; }
+        var entry=(S.history||[]).find(function(x){return Number(x.id)===Number(historyId);});
+        if(!entry || entry.action!=="মুছুন" || !entry.before) { showToast("Restore করার মতো মুছে ফেলা তথ্য পাওয়া যায়নি"); return; }
+        var restored=[];
+        function addIfMissing(list,item){ if(item && !list.some(function(x){return String(x.id)===String(item.id);})) { list.push(cloneData(item)); restored.push(item); } }
+        if(entry.type==="সদস্য") {
+          var snapshot=entry.before, member=snapshot.member||snapshot;
+          addIfMissing(S.members,member);
+          (snapshot.deposits||[]).forEach(function(x){addIfMissing(S.deposits,x);});
+          (snapshot.meals||[]).forEach(function(x){addIfMissing(S.meals,x);});
+          (snapshot.linkedExpenses||[]).forEach(function(x){var copy=cloneData(x);var current=S.expenses.find(function(e){return String(e.id)===String(copy.id);});if(current){if(current.paidBy==null)current.paidBy=member.id;}else addIfMissing(S.expenses,copy);});
+        } else if(entry.type==="জমা") addIfMissing(S.deposits,entry.before);
+        else if(entry.type==="খরচ") addIfMissing(S.expenses,entry.before);
+        else if(entry.type==="মিল") addIfMissing(S.meals,entry.before);
+        else { showToast("এই ধরনের তথ্য Restore সমর্থিত নয়"); return; }
+        if(!restored.length && entry.type!=="সদস্য"){showToast("তথ্যটি আগে থেকেই আছে");return;}
+        logHistory("পুনরুদ্ধার",entry.type,null,restored,entry.label||entry.type);
+        S.nextId=Math.max(Number(S.nextId)||1,...restored.map(function(x){return (Number(x.id)||0)+1;}));
+        saveState(); render(); showToast("নির্বাচিত তথ্য Restore হয়েছে ✓");
       }
       function clearHistory() {
         if (S.cloudSession && (!S.cloudProfile || S.cloudProfile.role !== "admin" || S.cloudProfile.status !== "active")) {
