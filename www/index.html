@@ -707,7 +707,7 @@
         if(neededPermission&&!cloudRequirePermission(neededPermission))return false;
         var before = cloneData(row || null);
         if (count <= 0) { if (row) S.meals = S.meals.filter(function (m) { return m !== row; }); }
-        else if (row) row.count = count;
+        else if (row) { row.count = count; row.updatedAt=new Date().toISOString(); }
         else { row = { id: S.nextId++, memberId: memberId, date: date, count: count, ownerUserId:S.cloudSession&&S.cloudSession.user?S.cloudSession.user.id:null, updatedAt:new Date().toISOString() }; S.meals.push(row); }
         var after = S.meals.find(function (m) { return m.memberId === memberId && m.date === date; }) || null;
         if (JSON.stringify(before) !== JSON.stringify(after)) {
@@ -1060,6 +1060,7 @@
           m.name = name;
           m.phone = $("edit-phone").value.trim();
           m.active = $("edit-active").checked;
+          m.updatedAt=new Date().toISOString();
           logHistory("সম্পাদনা","সদস্য",before,m,m.name);
         }
         ui.editingMemberId = null;
