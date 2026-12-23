@@ -16,7 +16,7 @@ const sw = read("www/service-worker.js");
 const permissionSql = read("supabase/migrations/202612220003_mess_user_permissions.sql");
 const permissionEnforcementSql = read("supabase/migrations/202612220004_mess_permission_enforcement.sql");
 const serverReadSql = read("supabase/migrations/202612220005_server_read_permissions.sql");
-const auditLogSql = read("supabase/migrations/20261223173300_append_only_audit_log.sql");
+const auditLogSql = read("supabase/migrations/20261223113540_append_only_audit_log.sql");
 
 assert(cloudSource === cloudBundle, "src/cloud-sync.js and www/cloud-sync.js differ; run npm run build:plugins.");
 assert(auditLogSql.includes("create table if not exists public.mess_audit_log") && auditLogSql.includes("enable row level security"), "Append-only audit log table must exist with RLS enabled");
