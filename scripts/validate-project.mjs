@@ -490,4 +490,46 @@ assert(pkg.scripts && pkg.scripts["build:plugins"], "Missing build:plugins scrip
 assert(pkg.scripts["build:plugins"].startsWith("node scripts/build-browser-assets.mjs && "), "Browser asset modules must be assembled before plugin bundling and deployment.");
 assert(pkg.scripts["build:android"], "Missing build:android script");
 console.log("✓ Package build scripts present");
+
+const accountingCore = read("www/app-modules/00-core.js");
+assert(accountingCore.includes("var data = compute(S.month);") && accountingCore.includes("data=S.dashboardSummary") && accountingCore.includes('!cloudCanViewTab("meals")') && accountingCore.includes('!cloudCanViewTab("expense")') && accountingCore.includes('!cloudCanViewTab("deposit")') && accountingCore.includes('!cloudCanViewTab("members")'), "Only dashboard-only users may use the redacted server aggregate; users with domain views must render fresh local accounting.");
+assert(accountingCore.includes("function goTab(tab)") && accountingCore.includes("render(); if(tab==="), "Tab navigation must immediately invoke the current-state renderer.");
+const accountingSandbox = { S: {
+  month:"2026-12", tab:"home", dashboardSummary:{month:"2026-12",totalDeposit:999999,totalExpense:999999,totalMeals:999999,mealRate:999999,members:[]},
+  members:[{id:1,name:"রহিম",active:true},{id:2,name:"করিম",active:true}],
+  deposits:[], expenses:[], meals:[]
+}, FIXED:{ "বাসা ভাড়া":1 }, r2:n=>Math.round(n*100)/100 };
+const computeStart = accountingCore.indexOf("function compute(month) {");
+const computeEnd = accountingCore.indexOf("\n      function profileData(",computeStart);
+assert(computeStart>=0 && computeEnd>computeStart,"Accounting compute function must remain available for regression tests.");
+const computeFn = vm.runInNewContext(accountingCore.slice(computeStart,computeEnd)+"; compute",{S:accountingSandbox.S,FIXED:accountingSandbox.FIXED,r2:accountingSandbox.r2});
+const liveAccounting = () => computeFn("2026-12");
+let live = liveAccounting();
+assert(live.totalDeposit===0 && live.totalExpense===0 && live.mealRate===0,"Initial empty accounting state must calculate without cached server values.");
+accountingSandbox.S.deposits.push({id:1,memberId:1,amount:1000,date:"2026-12-01"});
+live=liveAccounting();
+assert(live.totalDeposit===1000 && live.members[0].deposit===1000,"Deposit mutation must immediately update totals and member balance inputs.");
+accountingSandbox.S.expenses.push({id:2,title:"বাজার",amount:300,date:"2026-12-01",category:"বাজার",paidBy:2});
+live=liveAccounting();
+assert(live.totalExpense===300 && live.totalDeposit===1300 && live.mealExpenseTotal===300,"Expense mutation must immediately update expense, deposit-credit and meal-cost totals.");
+accountingSandbox.S.meals.push({id:3,memberId:1,count:2,date:"2026-12-01"},{id:4,memberId:2,count:1,date:"2026-12-01"});
+live=liveAccounting();
+assert(live.totalMeals===3 && live.mealRate===100 && live.members[0].mealCost===200 && live.members[1].mealCost===100,"Meal mutation must immediately recalculate meal rate and each member's meal cost.");
+accountingSandbox.S.members.push({id:3,name:"সালাম",active:true});
+live=liveAccounting();
+assert(live.splitCount===3 && live.members.length===3 && live.members[2].fixedShare===0,"Member mutation must immediately recalculate member rows and fixed-cost split.");
+accountingSandbox.S.expenses.push({id:5,title:"বাসা ভাড়া",amount:600,date:"2026-12-02",category:"বাসা ভাড়া",paidBy:null});
+live=liveAccounting();
+assert(live.fixedTotal===600 && live.fixedSharePerMember===200 && live.members[0].balance===600,"Fixed expense mutation must immediately recalculate shared fixed-cost balances.");
+accountingSandbox.S.deposits[0].amount=1500;
+live=liveAccounting();
+assert(live.totalDeposit===1800 && live.members[0].balance===1100,"Deposit edit mutation must immediately refresh totals and balances.");
+accountingSandbox.S.meals[0].count=4;
+live=liveAccounting();
+assert(live.totalMeals===5 && live.mealRate===60 && live.members[0].mealCost===240 && live.members[0].balance===1060,"Meal edit mutation must immediately recalculate the meal rate and member balances.");
+accountingSandbox.S.expenses=accountingSandbox.S.expenses.filter(x=>x.id!==2);
+live=liveAccounting();
+assert(live.totalExpense===600 && live.mealRate===0 && live.members[1].balance===-200,"Expense deletion must immediately recalculate totals and balances.");
+console.log("✓ Live accounting state-change regression tests: deposit add/edit, expense add/delete, meal add/edit, member add and fixed-share balances");
+
 console.log("All static project checks passed.");
