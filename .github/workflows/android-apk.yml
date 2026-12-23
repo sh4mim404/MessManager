@@ -1,4 +1,4 @@
-name: Build Mess Manager APK
+name: Validate Android platform setup (no package build)
 
 on:
   workflow_dispatch:
@@ -12,8 +12,6 @@ permissions:
 
 jobs:
   build:
-    # APK generation is intentionally disabled for all pull requests; PR code is untrusted.
-    if: github.event_name != 'pull_request'
     permissions:
       contents: read
     runs-on: ubuntu-latest
@@ -26,11 +24,6 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
-      - name: Set up Java
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
-        with:
-          distribution: temurin
-          java-version: '21'
       - name: Install Node dependencies
         run: npm ci
       - name: Bundle native share bridge
@@ -158,24 +151,12 @@ jobs:
             }
           }
           EOF
-          python3 - "$MAIN_ACTIVITY" <<'PY'
-          import pathlib, sys
-          p = pathlib.Path(sys.argv[1])
-          src = p.read_text()
-          needle = "public class MainActivity extends BridgeActivity {"
-          replacement = "\n".join(["public class MainActivity extends BridgeActivity {", "    @Override", "    public void onCreate(android.os.Bundle savedInstanceState) {", "        registerPlugin(BackupSaverPlugin.class);", "        super.onCreate(savedInstanceState);", "    }"])
-          if "BackupSaverPlugin.class" not in src:
-              if needle not in src:
-                  raise SystemExit("Unexpected MainActivity template")
-              src = src.replace(needle, replacement, 1)
-          p.write_text(src)
-          PY
-      - name: Build installable debug APK
-        run: |
-          echo "Building Advanced Mess Manager APK with Android Save As support"
-          cd android && ./gradlew assembleDebug
-      - name: Upload APK
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+          python3 scripts/patch-android-main-activity.py "$MAIN_ACTIVITY"
+          python3 scripts/test-android-main-activity.py
+      # Package compilation and artifact delivery are intentionally excluded.
+      - name: APK artifact upload (disabled)
+        if: false
+        uses: actions/upload-artifact@b7c566a772e6b6bfb93d22962f4752f3646cd9 # v6
         with:
           name: Mess-Manager-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
