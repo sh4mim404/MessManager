@@ -1,4 +1,4 @@
-const CACHE = "mess-manager-shell-v10";
+const CACHE = "mess-manager-shell-v11";
 const SUPABASE_SCRIPT = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js";
 const SUPABASE_ORIGIN = "https://cdn.jsdelivr.net";
 const ASSETS = [
