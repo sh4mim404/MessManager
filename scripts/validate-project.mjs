@@ -103,7 +103,7 @@ assert(html.includes('S.history = []; saveState(); render(); showToast("কা�
 console.log("✓ Deposit editing and history clearing regression invariants");
 assert(html.includes('function restoreHistoryRecord(historyId)'), "Admin per-record restore handler is missing");
 assert(html.includes('x.action === "মুছুন"') && html.includes('onclick="restoreHistoryRecord('), "Deleted history entries must expose a restore action");
-assert(html.includes('x.type==="সদস্য"') && html.includes('snapshot.linkedExpenses'), "Restoring a deleted member must restore linked ledger rows and payer links");
+assert(html.includes('entry.type==="সদস্য"') && html.includes('snapshot.linkedExpenses'), "Restoring a deleted member must restore linked ledger rows and payer links");
 assert(html.includes('S.cloudProfile.role!=="admin"||S.cloudProfile.status!=="active"'), "Member deletion must be Admin-only in the UI");
 assert(html.includes('S.cloudProfile.role !== "admin" ? "" :') || html.includes('S.cloudProfile.role !== "admin") ? "" :'), "User member list must hide the delete action");
 const memberRestoreSql = read("supabase/migrations/202612230002_admin_restore_and_member_delete_guard.sql");
