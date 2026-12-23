@@ -920,8 +920,8 @@
               '<p class="small dim" style="margin:0">' + dateLabel(e.date) + " · " + esc(e.category) +
               (payer ? " · " + esc(payer.name) : "") + "</p></div>" +
               '<p class="bold" style="margin:0">' + taka(e.amount) + "</p>" +
-              '<button class="iconbtn" aria-label="' + esc(e.title) + ' খরচ বদলান" onclick="startEditExpense(' + e.id + ')">✏️</button>' +
-              '<button class="iconbtn" style="color:var(--red)" aria-label="' + esc(e.title) + ' খরচ মুছুন" onclick="deleteExpense(' + e.id + ')">🗑</button></li>';
+              (cloudHasPermission("expenses_edit")&&cloudCanMutateRecord(e) ? '<button class="iconbtn" aria-label="' + esc(e.title) + ' খরচ বদলান" onclick="startEditExpense(' + e.id + ')">✏️</button>' : "") +
+              (cloudHasPermission("expenses_delete")&&cloudCanMutateRecord(e) ? '<button class="iconbtn" style="color:var(--red)" aria-label="' + esc(e.title) + ' খরচ মুছুন" onclick="deleteExpense(' + e.id + ')">🗑</button>' : "") + '</li>';
           }).join("") + "</ul>";
         }
         html += "</div>";
@@ -957,6 +957,7 @@
         return false;
       }
       function startEditExpense(id) {
+        if(!cloudRequirePermission("expenses_edit"))return;
         var row=S.expenses.find(function(x){return x.id===id;});if(!cloudCanMutateRecord(row)){showToast("শুধু নিজের তৈরি খরচ সম্পাদনা করতে পারবেন");return;}
         ui.editingExpenseId = id; ui.formError = "";
         render(); window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1007,7 +1008,7 @@
               '<p class="bold pos" style="margin:0">' + taka(d.amount) + "</p>" +
               (d.depositId != null
                 ? (cloudHasPermission("deposits_edit") ? '<button class="iconbtn" aria-label="' + esc(d.name) + '-এর জমা সম্পাদনা" onclick="startEditDeposit(' + d.depositId + ')">✏️</button>' : "") +
-                  '<button class="iconbtn" style="color:var(--red)" aria-label="' + esc(d.name) + '-এর জমা মুছুন" onclick="deleteDeposit(' + d.depositId + ')">🗑</button>'
+                  (cloudHasPermission("deposits_delete")&&cloudCanMutateRecord(S.deposits.find(function(x){return x.id===d.depositId;})) ? '<button class="iconbtn" style="color:var(--red)" aria-label="' + esc(d.name) + '-এর জমা মুছুন" onclick="deleteDeposit(' + d.depositId + ')">🗑</button>' : "")
                 : '<span class="iconbtn dim" title="খরচের পেজ থেকে মুছতে হবে">🛒</span>') +
               "</li>";
           }).join("") + "</ul>";
@@ -1095,7 +1096,7 @@
               '<span class="grow"><span class="bold truncate" style="display:block">' + esc(m.name) + (m.active ? "" : " (নিষ্ক্রিয়)") + "</span>" +
               '<span class="small dim" style="display:block">' + esc(m.phone || "নম্বর নেই") +
               " · জমা " + taka(m.deposit) + " · মিল " + num(m.meals) + " · ব্যক্তিগত তথ্য ›</span></span></button>" +
-              '<button class="iconbtn" aria-label="' + esc(m.name) + '-এর তথ্য বদলান" onclick="startEditMember(' + m.id + ')">✏️</button>' +
+              (cloudHasPermission("members_manage")&&cloudCanMutateRecord(m) ? '<button class="iconbtn" aria-label="' + esc(m.name) + '-এর তথ্য বদলান" onclick="startEditMember(' + m.id + ')">✏️</button>' : "") +
               (S.cloudSession && (!S.cloudProfile || S.cloudProfile.role !== "admin") ? "" : '<button class="iconbtn" aria-label="' + esc(m.name) + '-কে মুছুন" onclick="askDeleteMember(' + m.id + ')">🗑</button>') + '</div>';
             if (ui.confirmDeleteId === m.id) {
               row += '<div class="confirm"><p style="font-weight:500;margin:0 0 .5rem">' + esc(m.name) +
@@ -1124,7 +1125,7 @@
         render();
         return false;
       }
-      function startEditMember(id) { var m=memberById(id);if(!cloudCanMutateRecord(m)){showToast("শুধু নিজের তৈরি সদস্য সম্পাদনা করতে পারবেন");return;}ui.editingMemberId = id; render(); }
+      function startEditMember(id) { if(!cloudRequirePermission("members_manage"))return;var m=memberById(id);if(!cloudCanMutateRecord(m)){showToast("শুধু নিজের তৈরি সদস্য সম্পাদনা করতে পারবেন");return;}ui.editingMemberId = id; render(); }
       function cancelEditMember() { ui.editingMemberId = null; render(); }
       function submitEditMember(ev) {
         if(!cloudRequirePermission("members_manage"))return false;
@@ -1171,7 +1172,6 @@
       var lastCloudSnapshot = null;
       function cloudCanMutateRecord(record){if(!S.cloudSession)return true;if(!S.cloudProfile||S.cloudProfile.status!=="active")return false;if(S.cloudProfile.role==="admin")return true;return !!record&&!!S.cloudSession.user&&record.ownerUserId===S.cloudSession.user.id;}
       function cloudHasPermission(key){
-        if(S.cloudSession&&S.cloudProfile&&S.cloudProfile.status==="active"&&S.cloudProfile.role!=="admin"&&/^(members_manage|meals_(add|edit|delete)|deposits_(add|edit|delete)|expenses_(add|edit|delete))$/.test(key))return true;
         if(!S.cloudSession)return true;
         if(!S.cloudProfile||S.cloudProfile.status!=="active")return false;
         if(S.cloudProfile.role==="admin")return true;
@@ -1611,8 +1611,8 @@
         if(!cloudPermissionTarget)return "";
         var u=cloudUsersCache.find(function(x){return x.user_id===cloudPermissionTarget;});if(!u)return "";
         return '<section class="card stack-sm"><h3 class="sec">🔐 '+esc(u.name||u.email)+' — অনুমতি</h3>'+
-          '<p class="small dim">মিল, জমা, খরচ, সদস্য ও সেটিংসের পরিবর্তন সার্ভারে অনুমতি অনুযায়ী যাচাই হয়। তবে বর্তমানে মেসের হিসাবের তথ্য সব সক্রিয় সদস্য দেখতে পারেন; আলাদা Read restriction এখনো নেই।</p>'+
-          '<div class="stack-sm">'+cloudPermissionCatalog.map(function(item){return '<label class="row" style="justify-content:space-between;gap:.7rem"><span>'+item[1]+'</span><input type="checkbox" data-cloud-permission="'+item[0]+'" '+(cloudPermissionValues[item[0]]===true?'checked':'')+'></label>';}).join("")+'</div>'+
+          '<p class="small dim">প্রতিটি অনুমতি UI ও Database—দুই জায়গাতেই যাচাই হয়। সদস্য মুছে ফেলা ও Backup Restore শুধু Admin করতে পারবেন। দেখা ও পরিবর্তনের অনুমতি আলাদাভাবে নিয়ন্ত্রণ করা যায়।</p>'+
+          '<div class="stack-sm">'+cloudPermissionCatalog.map(function(item){var adminOnly=item[0]==="backup_restore";return '<label class="row" style="justify-content:space-between;gap:.7rem"><span>'+item[1]+(adminOnly?' <small class="dim">(শুধু Admin)</small>':'')+'</span><input type="checkbox" data-cloud-permission="'+item[0]+'" '+(!adminOnly&&cloudPermissionValues[item[0]]===true?'checked':'')+(adminOnly?' disabled':'')+'></label>';}).join("")+'</div>'+
           '<div class="row"><button class="btn cloud-action" onclick="cloudSavePermissions()">অনুমতি সংরক্ষণ</button><button class="btn-ghost cloud-action" onclick="cloudClosePermissions()">বন্ধ করুন</button></div></section>';
       }
       async function cloudOpenPermissions(userId){
@@ -1624,7 +1624,7 @@
       function cloudClosePermissions(){cloudPermissionTarget=null;cloudPermissionValues={};render();}
       async function cloudSavePermissions(){
         if(!cloudPermissionTarget)return;
-        var values={};document.querySelectorAll("[data-cloud-permission]").forEach(function(el){values[el.getAttribute("data-cloud-permission")]=!!el.checked;});
+        var values={};document.querySelectorAll("[data-cloud-permission]:not(:disabled)").forEach(function(el){values[el.getAttribute("data-cloud-permission")]=!!el.checked;});
         try{await window.MessCloud.setUserPermissions(cloudPermissionTarget,values);cloudPermissionValues=values;showToast("অনুমতি সংরক্ষিত হয়েছে ✓");render();}
         catch(e){showToast("অনুমতি সংরক্ষণ হয়নি: "+(e.message||"SQL migration পরীক্ষা করুন"));}
       }
