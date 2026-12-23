@@ -33,19 +33,11 @@ jobs:
           persist-credentials: false
       - name: Configure Pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
-      - name: Archive web app for Pages
-        shell: bash
-        run: |
-          tar --dereference --hard-dereference --directory './www' -cvf "$RUNNER_TEMP/artifact.tar" \
-            --exclude=.git --exclude=.github --exclude=".[^/]*" .
-      - name: Upload web app artifact
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0
         with:
-          name: github-pages-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/artifact.tar
-          if-no-files-found: error
+          path: ./www
           retention-days: 1
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
-        with:
