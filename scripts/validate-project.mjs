@@ -80,8 +80,13 @@ const cssBraceDelta = (stylesheet.match(/{/g) || []).length - (stylesheet.match(
 assert(cssBraceDelta === 0, "External stylesheet must have balanced CSS rule braces.");
 assert(stylesheet.length > 20000, "External stylesheet must contain the complete migrated visual system.");
 assert(serviceWorker.includes('"./styles.css"'), "The offline shell must precache styles.css.");
-assert(serviceWorker.includes('mess-manager-shell-v18'), "The service-worker shell cache must be bumped for the stylesheet migration.");
+assert(serviceWorker.includes('mess-manager-shell-v19'), "The service-worker shell cache must be bumped when runtime CSP-compatible styling changes.");
 assert(/style-src-attr 'none'/.test(csp) && !/style-src[^;]*'unsafe-inline'/i.test(csp), "CSP must block inline styles without unsafe-inline.");
+const runtimeStyleSources = appModuleSources.join("\\n");
+assert(!/\\.style\\s*(?:\\.|\\[|=)|\\.setAttribute\\(\\s*["']style["']|\\.cssText\\s*=/.test(runtimeStyleSources), "Runtime modules must not mutate inline style attributes or CSSOM declarations while style-src-attr is none.");
+assert(read("www/app-modules/40-statements.js").includes('ta.className = "mm-clipboard-helper"') && stylesheet.includes(".mm-clipboard-helper{position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;}"), "Clipboard fallback must use the external CSP-approved helper class.");
+assert(read("www/app-modules/30-settings.js").includes('document.documentElement.setAttribute("data-theme",mode)') && !read("www/app-modules/30-settings.js").includes("document.documentElement.style.colorScheme"), "Theme selection must use CSP-safe theme attributes and external color-scheme rules.");
+assert(cssModuleSources[0].includes('html[data-theme="light"]{color-scheme:light;}') && cssModuleSources[0].includes('html[data-theme="dark"]{color-scheme:dark;}'), "Explicit light/dark themes must retain native control color schemes without inline styles.");
 assert(stylesheet.includes(".brand-logo{width:2.25rem;height:2.25rem;vertical-align:middle;border-radius:.65rem;margin-right:.25rem}"), "Brand mark styling must be preserved in CSS.");
 
 const signupButtonCss = read("www/styles/10-components.css");
