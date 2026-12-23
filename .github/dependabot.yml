@@ -1,5 +1,5 @@
-# Keep GitHub Actions pinned to immutable commit SHAs.
-# Dependabot updates SHA references and their same-line version comments.
+# Dependabot keeps GitHub Actions pinned to immutable commit SHAs.
+# Same-line version comments are maintained by Dependabot when updating action digests.
 version: 2
 updates:
   - package-ecosystem: "github-actions"
@@ -12,4 +12,16 @@ updates:
     open-pull-requests-limit: 3
     commit-message:
       prefix: "ci"
+      include: "scope"
+
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "sunday"
+      time: "09:30"
+      timezone: "Asia/Dhaka"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "deps"
       include: "scope"
