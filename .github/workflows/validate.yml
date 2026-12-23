@@ -26,7 +26,9 @@ jobs:
         run: npm install
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
-      - name: Report development-tool advisories
+      - name: Verify resolved Capacitor and patched toolchain versions
+        run: npm ls @capacitor/cli @capacitor/core @capacitor/android @capacitor/share @capacitor/filesystem native-run plist tar
+      - name: Audit all dependencies and report summary
         shell: bash
         run: |
           set +e
@@ -38,13 +40,19 @@ jobs:
           const report = JSON.parse(fs.readFileSync('npm-audit-report.json', 'utf8'));
           const counts = report.metadata?.vulnerabilities || {};
           console.log('Full dependency audit:', JSON.stringify(counts));
-          const advisories = report.vulnerabilities || {};
-          for (const [name, item] of Object.entries(advisories)) {
-            console.log(`::warning title=Dependency advisory::${name}: ${item.severity}; direct=${item.isDirect}; fixAvailable=${JSON.stringify(item.fixAvailable)}`);
+          for (const [name, item] of Object.entries(report.vulnerabilities || {})) {
+            const via = (item.via || []).map((entry) => typeof entry === 'string'
+              ? entry
+              : `${entry.title} (${entry.url || 'no advisory URL'}; range ${entry.range || 'unspecified'})`).join(' | ');
+            console.log(`::warning title=Dependency advisory::${name}: severity=${item.severity}; direct=${item.isDirect}; range=${item.range}; via=${via}; paths=${(item.nodes || []).join(', ')}; fixAvailable=${JSON.stringify(item.fixAvailable)}`);
+          }
+          if ((counts.high || 0) > 0 || (counts.critical || 0) > 0) {
+            console.error('High/Critical dependency advisories must be resolved before merge.');
+            process.exit(1);
           }
           NODE
           if [ "$audit_status" -ne 0 ]; then
-            echo "::notice::Development/build-tool advisories are reported above. Do not force major upgrades without compatibility tests."
+            echo "::notice::npm audit reported non-High/ Critical advisories; see the full audit summary above."
           fi
       - name: Build browser plugins
         run: npm run build:plugins

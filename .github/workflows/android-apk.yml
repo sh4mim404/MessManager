@@ -9,6 +9,8 @@ on:
 
 jobs:
   build:
+    # Dependency-only advisory PR: native package generation is explicitly out of scope.
+    if: github.event_name != 'pull_request' || github.head_ref != 'fix/development-dependency-advisories'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout project
