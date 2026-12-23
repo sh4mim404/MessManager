@@ -18,9 +18,14 @@ const permissionEnforcementSql = read("supabase/migrations/202612220004_mess_per
 const serverReadSql = read("supabase/migrations/202612220005_server_read_permissions.sql");
 
 assert(cloudSource === cloudBundle, "src/cloud-sync.js and www/cloud-sync.js differ; run npm run build:plugins.");
-assert(sw.includes('const CACHE = "mess-manager-shell-v6";'), "Cloud sync changes must invalidate the previously cached app shell and cloud bundle");
+assert(sw.includes('const CACHE = "mess-manager-shell-v7";'), "Cloud sync changes must invalidate the previously cached app shell and cloud bundle");
 console.log("✓ Browser cloud bundle matches source");
 
+assert(cloudSource.includes("async function getPendingSyncReview()"), "Missing Admin pending review API");
+assert(cloudSource.includes("async function approvePendingSync()"), "Missing guarded pending approval API");
+assert(cloudSource.includes("async function rejectPendingSync()"), "Missing pending rejection API");
+assert(cloudSource.includes("Number(item.baseRevision)!==Number(remote.revision)"), "Pending approval must reject stale revisions");
+assert(html.includes("function pendingReviewHtml()") && html.includes("cloudApprovePending()") && html.includes("cloudRejectPending()"), "Admin pending review UI is missing");
 assert(cloudSource.includes("async function getUserPermissions(userId)"), "Missing getUserPermissions API");
 assert(cloudSource.includes("async function setUserPermissions(userId,permissions)"), "Missing setUserPermissions API");
 assert(cloudSource.includes("PERMISSION_KEYS.includes(key)"), "Permission API must reject unknown keys");
