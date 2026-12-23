@@ -30,15 +30,42 @@ const externalScriptTags = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/scri
 assert(externalScriptTags.length >= 6 && externalScriptTags.every(match => /\bsrc\s*=/.test(match[1]) && !match[2].trim()), "Every script element must load an external asset; inline script blocks are not allowed.");
 const serviceWorker = read("www/service-worker.js");
 const appJs = read("www/app.js");
-const app = html + appJs + read("www/cloud-retry.js") + read("www/register-service-worker.js");
-for (const asset of ["./app.js", "./cloud-retry.js", "./register-service-worker.js"]) {
-  assert(html.includes('src="' + asset + '"'), "index.html must load " + asset);
-  assert(serviceWorker.includes(asset), "The offline app shell must cache " + asset);
-  const assetPath = "www/" + asset.slice(2);
-  assert(fs.statSync(path.join(root, assetPath)).size > 0, assetPath + " must be present and non-empty.");
-  const syntax = spawnSync(process.execPath, ["--check", path.join(root, assetPath)], { encoding: "utf8" });
-  assert(syntax.status === 0, assetPath + " must pass Node syntax validation: " + syntax.stderr);
+const appModuleAssets = ["./app-modules/00-core.js","./app-modules/10-ledger.js","./app-modules/20-cloud.js","./app-modules/30-settings.js","./app-modules/40-statements.js","./app-modules/50-bootstrap.js"];
+const cssModuleAssets = ["./styles/00-foundation.css","./styles/10-components.css","./styles/20-utilities.css"];
+const appModuleFiles = appModuleAssets.map(asset => "www/" + asset.slice(2));
+const cssModuleFiles = cssModuleAssets.map(asset => "www/" + asset.slice(2));
+const appModuleSources = appModuleFiles.map(read);
+const cssModuleSources = cssModuleFiles.map(read);
+const strictDirective = '      "use strict";\n';
+assert(appModuleSources.every(source => source.startsWith(strictDirective)), "Every classic app script must retain strict mode.");
+assert(!appModuleSources.some(source => /^\\s*(?:import|export|const|let|class)\\s/m.test(source)), "Classic app modules must keep shared global var/function scope without module or lexical top-level declarations.");
+const appBundleFromModules = appModuleSources.map((source,index) => index === 0 ? source : source.slice(strictDirective.length)).join("");
+assert(appJs === appBundleFromModules, "Generated app.js must be byte-for-byte equivalent to the ordered classic script modules.");
+const stylesheet = read("www/styles.css");
+assert(stylesheet === cssModuleSources.join(""), "Generated styles.css must be byte-for-byte equivalent to the ordered CSS modules.");
+const scriptSources = [...html.matchAll(/<script\\b[^>]*\\bsrc=["']([^"']+)["'][^>]*>/gi)].map(match => match[1]);
+const expectedScriptSources = ["./native-share.js", "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js", "./cloud-sync.js", ...appModuleAssets, "./cloud-retry.js", "./register-service-worker.js"];
+assert(JSON.stringify(scriptSources) === JSON.stringify(expectedScriptSources), "Classic script load order must preserve native share, Supabase, cloud sync, ordered app modules, retry and service-worker registration.");
+for (const asset of appModuleAssets) {
+  assert(serviceWorker.includes('"' + asset + '"'), "The offline app shell must precache " + asset);
+  const file = "www/" + asset.slice(2);
+  assert(fs.statSync(path.join(root,file)).size > 0, file + " must be present and non-empty.");
+  const syntax = spawnSync(process.execPath, ["--check", path.join(root,file)], {encoding:"utf8"});
+  assert(syntax.status === 0, file + " syntax check failed: " + syntax.stderr);
 }
+for (const asset of cssModuleAssets) {
+  assert(serviceWorker.includes('"' + asset + '"'), "The offline app shell must precache " + asset);
+  assert(html.includes('href="' + asset + '"'), "index.html must load " + asset);
+  const file = "www/" + asset.slice(2);
+  assert(fs.statSync(path.join(root,file)).size > 0, file + " must be present and non-empty.");
+}
+for (const asset of ["./cloud-retry.js", "./register-service-worker.js"]) {
+  assert(scriptSources.includes(asset) && serviceWorker.includes('"' + asset + '"'), "Required browser script missing from load order or offline cache: " + asset);
+}
+assert(serviceWorker.includes('"./app.js"') && serviceWorker.includes('"./styles.css"'), "Legacy generated bundles must remain available in the offline cache as compatibility fallbacks.");
+const cssLinks = [...html.matchAll(/<link\\b[^>]*>/gi)].map(match => match[0]).filter(tag => /rel=["']stylesheet["']/.test(tag)).map(tag => (tag.match(/href=["']([^"']+)["']/)||[])[1]).filter(Boolean).filter(href => cssModuleAssets.includes(href));
+assert(JSON.stringify(cssLinks) === JSON.stringify(cssModuleAssets), "CSS modules must load in their original cascade order.");
+const app = html + appJs + read("www/cloud-retry.js") + read("www/register-service-worker.js");
 const inlineHandlerCount = ((html + appJs).match(/\s(?:onclick|onchange|onsubmit)\s*=/gi) || []).length;
 assert(inlineHandlerCount === 0, "All inline event-handler attributes must be removed.");
 const delegatedActionCount = ((html + appJs).match(/data-mm-action="/g) || []).length;
@@ -47,14 +74,13 @@ assert(!/script-src-attr/i.test(csp), "CSP must omit script-src-attr after all i
 assert(!/<style\b/i.test(html), "Inline style blocks must be removed.");
 const inlineStyleCount = ((html + appJs).match(/\sstyle\s*=/gi) || []).length;
 assert(inlineStyleCount === 0, "All inline style attributes must be removed.");
-assert(html.includes('<link rel="stylesheet" href="./styles.css" />'), "The app shell must load its external stylesheet.");
-const stylesheet = read("www/styles.css");
+assert(cssModuleAssets.every(asset => html.includes("href=\"" + asset + "\"")), "All ordered external CSS modules must be linked.");
 assert(fs.statSync(path.join(root, "www/styles.css")).size > 0, "External stylesheet must exist and be non-empty.");
 const cssBraceDelta = (stylesheet.match(/{/g) || []).length - (stylesheet.match(/}/g) || []).length;
 assert(cssBraceDelta === 0, "External stylesheet must have balanced CSS rule braces.");
 assert(stylesheet.length > 20000, "External stylesheet must contain the complete migrated visual system.");
 assert(serviceWorker.includes('"./styles.css"'), "The offline shell must precache styles.css.");
-assert(serviceWorker.includes('mess-manager-shell-v16'), "The service-worker shell cache must be bumped for the stylesheet migration.");
+assert(serviceWorker.includes('mess-manager-shell-v17'), "The service-worker shell cache must be bumped for the stylesheet migration.");
 assert(/style-src-attr 'none'/.test(csp) && !/style-src[^;]*'unsafe-inline'/i.test(csp), "CSP must block inline styles without unsafe-inline.");
 assert(stylesheet.includes(".brand-logo{width:2.25rem;height:2.25rem;vertical-align:middle;border-radius:.65rem;margin-right:.25rem}"), "Brand mark styling must be preserved in CSS.");
 for (const selector of [".mm-member-summary{padding:.75rem}",".mm-member-inactive{opacity:.6}",".mm-expense-row{gap:.5rem}",".mm-expense-row-editing{border:2px solid var(--accent)}",".mm-form-stack{gap:.75rem}"]) assert(stylesheet.includes(selector), "Dynamic class styling is missing: " + selector);
@@ -96,7 +122,7 @@ let submitPrevented = false;
 dispatchMmAction({dataset:{mmAction:"submitMember"}},{preventDefault(){submitPrevented=true;}}, "submit");
 assert(submitPrevented && actionCalls.some(call => call[0] === "submitMember"), "Delegated forms must prevent navigation and call the mapped submit handler.");
 assert(!dispatcherMatch[0].includes("eval(") && !dispatcherMatch[0].includes("Function("), "Delegated actions must never evaluate markup-provided code.");
-assert(serviceWorker.includes('mess-manager-shell-v16'), "The delegated-handler migration must invalidate the previous offline shell.");
+assert(serviceWorker.includes('mess-manager-shell-v17'), "The delegated-handler migration must invalidate the previous offline shell.");
 console.log("✓ Browser CSP: zero inline handlers; 84 delegated actions explicitly mapped and regression-tested; offline assets and syntax validated");
 const cloudSource = read("src/cloud-sync.js");
 const cloudBundle = read("www/cloud-sync.js");
@@ -141,7 +167,7 @@ assert(app.includes("🔒 নিরাপদ Audit Log") && app.includes("পু
 assert(app.includes("Cloud History মুছে ফেলা বন্ধ"), "Cloud legacy history clearing must be disabled to avoid destructive history actions");
 console.log("✓ Append-only Audit Log, Admin RLS, pagination and legacy-history regression checks");
 
-assert(sw.includes('const CACHE = "mess-manager-shell-v16";'), "Offline launch changes must invalidate the previously cached app shell and cloud bundle");
+assert(sw.includes('const CACHE = "mess-manager-shell-v17";'), "Offline launch changes must invalidate the previously cached app shell and cloud bundle");
 assert(sw.includes("await cache.add(SUPABASE_SCRIPT)"), "Supabase client must be cached for offline session restoration");
 assert(sw.includes("url.origin === SUPABASE_ORIGIN") && sw.includes("cache.match(SUPABASE_SCRIPT)"), "Cached Supabase client must be served offline");
 assert(app.includes('src="\' + esc(m.photo) + \'"'), "Member photo URLs must be HTML-attribute escaped to prevent stored markup injection");
@@ -369,11 +395,27 @@ for (const match of html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/gi
 }
 console.log("✓ All local script assets exist");
 
-for (const file of ["www/app.js", "src/cloud-sync.js", "src/native-share.js", "www/service-worker.js"]) {
+for (const file of [...appModuleFiles, "www/app.js", "src/cloud-sync.js", "src/native-share.js", "www/service-worker.js", "scripts/build-browser-assets.mjs"]) {
   const result = spawnSync(process.execPath, ["--check", file], { cwd: root, encoding: "utf8" });
   assert(result.status === 0, file + " syntax check failed: " + (result.stderr || result.stdout));
 }
 console.log("✓ JavaScript source syntax checks");
+
+const runtimeSandbox = {
+  document: { addEventListener() {} },
+  addEventListener() {},
+  localStorage: { getItem() { return null; }, setItem() {}, removeItem() {} },
+  navigator: { onLine: true },
+  console: { warn() {}, error() {}, log() {} }
+};
+runtimeSandbox.window = runtimeSandbox;
+vm.createContext(runtimeSandbox);
+for (const file of appModuleFiles.slice(0,-1)) new vm.Script(read(file), {filename:file}).runInContext(runtimeSandbox);
+runtimeSandbox.render = function() {};
+new vm.Script(read(appModuleFiles[appModuleFiles.length-1]), {filename:appModuleFiles[appModuleFiles.length-1]}).runInContext(runtimeSandbox);
+assert(runtimeSandbox.S && typeof runtimeSandbox.compute === "function" && typeof runtimeSandbox.dispatchMmAction === "function", "Ordered classic app modules must share state/functions and complete bootstrap initialization.");
+console.log("✓ Classic app module global-scope and bootstrap smoke test");
+
 
 const backupValidatorMatch = app.match(/function validateBackupPayload\(payload\) \{[\s\S]*?\n      \}/);
 assert(backupValidatorMatch, "Backup restore must use the shared payload validator");
@@ -445,6 +487,7 @@ for (const [name, version] of Object.entries({
 assert(pkg.overrides?.["native-run"] === "2.1.0" && pkg.overrides?.plist === "5.1.2" && pkg.overrides?.tar === "8.0.2", "Transitive build-tool overrides must pin the patched native-run, plist and tar releases");
 
 assert(pkg.scripts && pkg.scripts["build:plugins"], "Missing build:plugins script");
+assert(pkg.scripts["build:plugins"].startsWith("node scripts/build-browser-assets.mjs && "), "Browser asset modules must be assembled before plugin bundling and deployment.");
 assert(pkg.scripts["build:android"], "Missing build:android script");
 console.log("✓ Package build scripts present");
 console.log("All static project checks passed.");

@@ -14,7 +14,9 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./styles/00-foundation.css" />
+  <link rel="stylesheet" href="./styles/10-components.css" />
+  <link rel="stylesheet" href="./styles/20-utilities.css" />
   </head>
   <body>
     <main>
@@ -40,7 +42,12 @@
     <script src="./native-share.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
     <script src="./cloud-sync.js"></script>
-  <script src="./app.js"></script>
+  <script src="./app-modules/00-core.js"></script>
+    <script src="./app-modules/10-ledger.js"></script>
+    <script src="./app-modules/20-cloud.js"></script>
+    <script src="./app-modules/30-settings.js"></script>
+    <script src="./app-modules/40-statements.js"></script>
+    <script src="./app-modules/50-bootstrap.js"></script>
 
     <script src="./cloud-retry.js"></script>
   <script src="./register-service-worker.js"></script>
