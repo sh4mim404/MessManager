@@ -492,7 +492,7 @@ assert(pkg.scripts["build:android"], "Missing build:android script");
 console.log("✓ Package build scripts present");
 
 const accountingCore = read("www/app-modules/00-core.js");
-assert(accountingCore.includes("var data = compute(S.month);") && !accountingCore.includes("data=S.dashboardSummary"), "The live হিসাব page must always render totals from current local state, never a stale cached dashboard summary.");
+assert(accountingCore.includes("var data = compute(S.month);") && accountingCore.includes("data=S.dashboardSummary") && accountingCore.includes('!cloudCanViewTab("meals")') && accountingCore.includes('!cloudCanViewTab("expense")') && accountingCore.includes('!cloudCanViewTab("deposit")') && accountingCore.includes('!cloudCanViewTab("members")'), "Only dashboard-only users may use the redacted server aggregate; users with domain views must render fresh local accounting.");
 assert(accountingCore.includes("function goTab(tab)") && accountingCore.includes("render(); if(tab==="), "Tab navigation must immediately invoke the current-state renderer.");
 const accountingSandbox = { S: {
   month:"2026-12", tab:"home", dashboardSummary:{month:"2026-12",totalDeposit:999999,totalExpense:999999,totalMeals:999999,mealRate:999999,members:[]},
