@@ -35,7 +35,7 @@ assert(cloudSource.includes("async function getPendingSyncReview()"), "Missing A
 assert(cloudSource.includes("async function approvePendingSync()"), "Missing guarded pending approval API");
 assert(cloudSource.includes("async function rejectPendingSync()"), "Missing pending rejection API");
 assert(cloudSource.includes("Number(item.baseRevision)!==Number(remote.revision)"), "Pending approval must reject stale revisions");
-assert(html.includes("function pendingReviewHtml()") && html.includes("cloudApprovePending()") && html.includes("cloudRejectPending()"), "Admin pending review UI is missing");
+assert(!html.includes("function pendingReviewHtml()") && !html.includes("cloudApprovePending()") && !html.includes("cloudRejectPending()"), "Manual Admin review controls must be removed from the UI");
 assert(cloudSource.includes("async function getUserPermissions(userId)"), "Missing getUserPermissions API");
 assert(cloudSource.includes("async function setUserPermissions(userId,permissions)"), "Missing setUserPermissions API");
 assert(cloudSource.includes("PERMISSION_KEYS.includes(key)"), "Permission API must reject unknown keys");
