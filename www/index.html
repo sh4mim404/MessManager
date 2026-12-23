@@ -708,7 +708,7 @@
         var before = cloneData(row || null);
         if (count <= 0) { if (row) S.meals = S.meals.filter(function (m) { return m !== row; }); }
         else if (row) row.count = count;
-        else { row = { id: S.nextId++, memberId: memberId, date: date, count: count }; S.meals.push(row); }
+        else { row = { id: S.nextId++, memberId: memberId, date: date, count: count, ownerUserId:S.cloudSession&&S.cloudSession.user?S.cloudSession.user.id:null, updatedAt:new Date().toISOString() }; S.meals.push(row); }
         var after = S.meals.find(function (m) { return m.memberId === memberId && m.date === date; }) || null;
         if (JSON.stringify(before) !== JSON.stringify(after)) {
           var who = memberById(memberId);
@@ -864,7 +864,8 @@
         var payload = {
           title: title, amount: amount, date: $("exp-date").value || defaultDate(),
           category: $("exp-cat").value,
-          paidBy: $("exp-paid").value ? Number($("exp-paid").value) : null
+          paidBy: $("exp-paid").value ? Number($("exp-paid").value) : null,
+          updatedAt:new Date().toISOString()
         };
         if (ui.editingExpenseId != null) {
           var e = S.expenses.find(function (x) { return x.id === ui.editingExpenseId; });
@@ -945,7 +946,7 @@
         if (!memberId) { ui.formError = "সদস্য বেছে নিন"; render(); return false; }
         if (!amount || amount <= 0) { ui.formError = "সঠিক টাকার পরিমাণ লিখুন"; render(); return false; }
         ui.formError = "";
-        var payload = { memberId: memberId, amount: amount, date: $("dep-date").value || defaultDate(), note: $("dep-note").value.trim() };
+        var payload = { memberId: memberId, amount: amount, date: $("dep-date").value || defaultDate(), note: $("dep-note").value.trim(), updatedAt:new Date().toISOString() };
         if (ui.editingDepositId != null) {
           var dep = S.deposits.find(function(d){return d.id===ui.editingDepositId;});
           if (dep) { var before = cloneData(dep); Object.assign(dep,payload); logHistory("সম্পাদনা","জমা",before,dep,(memberById(memberId)||{}).name || "জমা"); }
@@ -1039,7 +1040,7 @@
         if (!name) { ui.formError = "সদস্যের নাম লিখুন"; render(); return false; }
         ui.formError = "";
         var member = { id: S.nextId++, name: name, phone: $("mem-phone").value.trim(),
-          photo: ui.newMemberPhoto, active: true };
+          photo: ui.newMemberPhoto, active: true, ownerUserId: S.cloudSession&&S.cloudSession.user?S.cloudSession.user.id:null, updatedAt:new Date().toISOString() };
         S.members.push(member);
         logHistory("যোগ","সদস্য",null,member,name);
         ui.newMemberPhoto = null;
@@ -1091,6 +1092,7 @@
       var cloudPermissionCache = {};
       var lastCloudSnapshot = null;
       function cloudHasPermission(key){
+        if(S.cloudSession&&S.cloudProfile&&S.cloudProfile.status==="active"&&S.cloudProfile.role!=="admin"&&/^(members_manage|meals_(add|edit|delete)|deposits_(add|edit|delete)|expenses_(add|edit|delete))$/.test(key))return true;
         if(!S.cloudSession)return true;
         if(!S.cloudProfile||S.cloudProfile.status!=="active")return false;
         if(S.cloudProfile.role==="admin")return true;
