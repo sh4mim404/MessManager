@@ -36,7 +36,7 @@ begin
           domain_changed := true;
         when 'settings' then
           if jsonb_typeof(new.data -> 'settings') is distinct from 'object' then raise exception 'সেটিংসের কাঠামো সঠিক নয়'; end if;
-          if ((old.data -> 'settings') - 'lastBackupAt'::text) is distinct from ((new.data -> 'settings) - 'lastBackupAt'::text) then
+          if ((old.data -> 'settings') - 'lastBackupAt'::text) is distinct from ((new.data -> 'settings') - 'lastBackupAt'::text) then
             if not public.mess_has_permission('settings_manage') then raise exception 'সেটিংস পরিচালনার অনুমতি নেই'; end if;
           elsif (old.data -> 'settings' -> 'lastBackupAt') is distinct from (new.data -> 'settings' -> 'lastBackupAt') then
             if not public.mess_has_permission('backup_export') then raise exception 'ব্যাকআপ নেওয়ার অনুমতি নেই'; end if;
