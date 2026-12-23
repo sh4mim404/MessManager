@@ -26,8 +26,8 @@ assert(html.includes('<meta name="referrer" content="strict-origin-when-cross-or
 assert(!/http-equiv="(?:X-Frame-Options|X-Content-Type-Options|Permissions-Policy)"/i.test(html), "Unsupported response headers must not be represented as ineffective meta tags.");
 assert(!/frame-ancestors/i.test(csp), "frame-ancestors cannot be enforced from a meta CSP; do not claim frame protection.");
 assert(!/(?:^|;)\s*script-src\s+[^;]*'unsafe-inline'/i.test(csp), "Inline script execution must not be allowed by script-src.");
-const scriptTags = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
-assert(scriptTags.length >= 6 && scriptTags.every(match => /\bsrc\s*=/.test(match[1]) && !match[2].trim()), "Every script element must load an external asset; inline script blocks are not allowed.");
+const externalScriptTags = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
+assert(externalScriptTags.length >= 6 && externalScriptTags.every(match => /\bsrc\s*=/.test(match[1]) && !match[2].trim()), "Every script element must load an external asset; inline script blocks are not allowed.");
 const serviceWorker = read("www/service-worker.js");
 const appJs = read("www/app.js");
 for (const asset of ["./app.js", "./cloud-retry.js", "./register-service-worker.js"]) {
