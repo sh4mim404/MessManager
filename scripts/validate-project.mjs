@@ -143,6 +143,24 @@ assert(permissionEnforcementSql.includes("if not public.mess_has_permission('mem
 assert(permissionEnforcementSql.includes("'meals_add','meals_edit','meals_delete'"), "Meal changes must be split by operation");
 assert(permissionEnforcementSql.includes("'deposits_add','deposits_edit','deposits_delete'"), "Deposit changes must be split by operation");
 assert(permissionEnforcementSql.includes("'expenses_add','expenses_edit','expenses_delete'"), "Expense changes must be split by operation");
+
+// Permission Matrix audit: client and database must honor explicit User grants.
+const permissionMatrixAuditSql = read("supabase/migrations/20261223120000_permission_matrix_enforcement.sql");
+const permissionGateStart = html.indexOf("function cloudHasPermission(key){");
+const permissionGateEnd = html.indexOf("function cloudRequirePermission", permissionGateStart);
+const permissionGate = html.slice(permissionGateStart, permissionGateEnd);
+assert(permissionGateStart >= 0 && permissionGateEnd > permissionGateStart, "Permission gate must exist");
+assert(!/members_manage|meals_\(add\|edit\|delete\)/.test(permissionGate), "Client must not auto-grant write permissions to Users");
+assert(permissionGate.includes("return cloudPermissionCache[key]===true"), "User permissions must require an explicit true grant");
+assert(permissionMatrixAuditSql.includes("p.permissions -> permission_key = 'true'::jsonb"), "Database permission lookup must default-deny missing/false grants");
+assert(permissionMatrixAuditSql.includes("mess_authorized_owned_array_change_allowed"), "Database trigger must enforce per-operation permission and record ownership");
+assert(permissionMatrixAuditSql.includes("'meals_add','meals_edit','meals_delete'") && permissionMatrixAuditSql.includes("'deposits_add','deposits_edit','deposits_delete'") && permissionMatrixAuditSql.includes("'expenses_add','expenses_edit','expenses_delete'"), "Database trigger must enforce separate add/edit/delete permissions");
+assert(permissionMatrixAuditSql.includes("সদস্য মুছে ফেলার অনুমতি শুধু Admin-এর আছে"), "Only Admin may delete members");
+assert(html.includes('(শুধু Admin)') && html.includes('data-cloud-permission="'+ 'backup_restore' +'"') && html.includes("adminOnly?' disabled':''"), "Backup restore must be visibly Admin-only in the permission editor");
+assert(html.includes('if(!cloudRequirePermission("members_manage"))return;var m=memberById(id)'), "Member edit entry point must check permission");
+assert(html.includes('if(!cloudRequirePermission("expenses_edit"))return;'), "Expense edit entry point must check permission");
+console.log("✓ Permission Matrix frontend and database enforcement regression invariants");
+
 console.log("✓ Permission API, UI guards and database enforcement invariants");
 console.log("✓ Default-deny, active-admin, account and domain permission regression invariants");
 
