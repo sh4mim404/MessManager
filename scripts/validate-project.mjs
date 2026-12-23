@@ -132,6 +132,7 @@ assert(!cloudSource.includes("return pushState(state)"), "RPC fallback must not 
 assert(html.includes("CLOUD_BASELINE_PREFIX") && html.includes("writeCloudBaseline(userId,remoteRevision,snapshot)"), "Last synced state and revision must persist across app refreshes");
 assert(html.includes("function cloudSnapshotHash(snapshot)") && html.includes("hash:cloudSnapshotHash(snapshot)"), "Persist only a compact fingerprint, not a duplicate copy of user data");
 assert(html.includes("localOwner===userId&&baseline&&cloudSnapshotHash(localSnapshot)!==baseline.hash"), "Login must detect local changes left unsynced before a refresh");
+assert(html.includes("function cloudPayloadFromRemote(d)") && html.includes("cloudSnapshotHash(localSnapshot)===cloudSnapshotHash(remoteSnapshot)"), "Login must recognize a write committed before its acknowledgement was interrupted");
 assert(html.includes("await syncLocalChangesNow();var remote=await window.MessCloud.pullState()"), "Manual refresh must upload local changes before pulling server state");
 assert(html.includes("if(JSON.stringify(cloudPayload())!==lastCloudSnapshot)"), "Realtime must not overwrite unsynced local changes");
 assert(html.includes("cloudSyncInFlight>0"), "Realtime must ignore notifications while a local write is in flight");
