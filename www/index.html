@@ -1308,13 +1308,44 @@
         if(p.status!=="active")return '<section class="card stack-sm"><h2 class="sec">অনুমোদনের অপেক্ষায়</h2><p>'+esc(p.name)+' · '+esc(p.phone)+'</p><p class="small dim">Admin আপনার অ্যাকাউন্ট Active করলে অ্যাপ ব্যবহার করতে পারবেন।</p><button class="btn cloud-action" onclick="cloudLogout()">Logout</button></section>';
         return '<section class="card stack-sm"><h2 class="sec">প্রোফাইল সম্পূর্ণ হয়েছে</h2><p>'+esc(p.name)+' · '+esc(p.phone)+'</p><p class="small dim">অ্যাকাউন্ট লোড হচ্ছে…</p></section>';
       }
+      var pendingProfilePhotoFile=null, pendingProfilePhotoPreview=null;
+      function profilePhotoPickerHtml(p){
+        var image=pendingProfilePhotoPreview||p.profile_image;
+        var initial=esc((p.name||p.email||"U").slice(0,1).toUpperCase());
+        return '<label class="profile-avatar-picker" title="প্রোফাইল ছবি পরিবর্তন করুন">'+(image?'<img class="profile-avatar" src="'+esc(image)+'" alt="প্রোফাইল ছবির Preview">':'<span class="profile-avatar profile-avatar-fallback">'+initial+'</span>')+'<input type="file" accept="image/jpeg,image/png,image/webp" onchange="previewMyProfilePhoto(this)"></label>'+
+          (pendingProfilePhotoFile?'<div class="profile-preview-actions"><button class="btn cloud-action" type="button" onclick="uploadMyProfilePhoto()">এই ছবি আপলোড করুন</button><button class="btn-ghost" type="button" onclick="cancelProfilePhotoPreview()">বাতিল</button></div>':'<p class="small dim">ছবি Preview বা পরিবর্তন করতে ছবিতে চাপ দিন</p>');
+      }
+      function previewMyProfilePhoto(input){
+        var file=input.files&&input.files[0];input.value="";
+        if(!file)return;
+        if(!/^image\/(jpeg|png|webp)$/.test(file.type)){showToast("JPG, PNG বা WebP ছবি নির্বাচন করুন");return;}
+        if(file.size>5*1024*1024){showToast("ছবির আকার ৫ MB-এর কম হতে হবে");return;}
+        pendingProfilePhotoFile=file;
+        var reader=new FileReader();
+        reader.onload=function(){pendingProfilePhotoPreview=String(reader.result||"");render();};
+        reader.onerror=function(){pendingProfilePhotoFile=null;pendingProfilePhotoPreview=null;showToast("ছবির Preview তৈরি করা যায়নি");};
+        reader.readAsDataURL(file);
+      }
+      function cancelProfilePhotoPreview(){pendingProfilePhotoFile=null;pendingProfilePhotoPreview=null;render();}
+      async function uploadMyProfilePhoto(){
+        if(!pendingProfilePhotoFile||!S.cloudProfile)return;
+        try{
+          var button=document.querySelector(".profile-preview-actions .btn");
+          if(button){button.disabled=true;button.textContent="আপলোড হচ্ছে…";}
+          var url=await window.MessCloud.uploadProfileImage(pendingProfilePhotoFile);
+          await window.MessCloud.updateProfile(S.cloudProfile.user_id,{profile_image:url});
+          S.cloudProfile=await window.MessCloud.getMyProfile();
+          pendingProfilePhotoFile=null;pendingProfilePhotoPreview=null;
+          render();showToast("প্রোফাইল ছবি আপলোড হয়েছে ✓");
+        }catch(error){console.error("Profile image upload failed",error);showToast(error.message||"ছবি আপলোড হয়নি");var button=document.querySelector(".profile-preview-actions .btn");if(button){button.disabled=false;button.textContent="এই ছবি আপলোড করুন";}}
+      }
       function profileEditFields(p,firstTime){
         p=p||S.cloudProfile||{};
-        return '<div class="profile-form"><label class="f" for="my-profile-name">সদস্যের পূর্ণ নাম</label><input id="my-profile-name" class="input profile-input" maxlength="80" value="'+esc(p.name||"")+'" placeholder="আপনার নাম"><label class="f" for="my-profile-phone">মোবাইল নম্বর</label><input id="my-profile-phone" class="input profile-input" type="tel" maxlength="20" value="'+esc(p.phone||"")+'" placeholder="01XXXXXXXXX"><label class="f" for="my-profile-photo">প্রোফাইল ছবি</label><input id="my-profile-photo" class="input profile-input" type="file" accept="image/jpeg,image/png,image/webp" style="padding:.55rem"><p class="small dim">JPG, PNG বা WebP · সর্বোচ্চ ৫ MB</p><button class="btn profile-action" onclick="cloudSaveMyProfile('+!!firstTime+')">'+(firstTime?'প্রোফাইল সংরক্ষণ':'পরিবর্তন সংরক্ষণ')+'</button>'+(firstTime?'<button class="btn-ghost cloud-action" onclick="cloudLogout()">Logout</button>':'')+'</div>';
+        return '<div class="profile-form"><label class="f" for="my-profile-name">সদস্যের পূর্ণ নাম</label><input id="my-profile-name" class="input profile-input" maxlength="80" value="'+esc(p.name||"")+'" placeholder="আপনার নাম"><label class="f" for="my-profile-phone">মোবাইল নম্বর</label><input id="my-profile-phone" class="input profile-input" type="tel" maxlength="20" value="'+esc(p.phone||"")+'" placeholder="01XXXXXXXXX"><button class="btn profile-action" onclick="cloudSaveMyProfile('+!!firstTime+')">'+(firstTime?'প্রোফাইল সংরক্ষণ':'পরিবর্তন সংরক্ষণ')+'</button>'+(firstTime?'<button class="btn-ghost cloud-action" onclick="cloudLogout()">Logout</button>':'')+'</div>';
       }
       function myProfileHtml(){
         var p=S.cloudProfile;if(!p)return '<section class="card"><p>প্রোফাইল লোড হচ্ছে…</p></section>';
-        return '<div class="stack"><section class="card my-profile-card">'+(p.profile_image?'<img class="profile-avatar" src="'+esc(p.profile_image)+'" alt="প্রোফাইল ছবি">':'<div class="profile-avatar profile-avatar-fallback">'+esc((p.name||p.email||'U').slice(0,1).toUpperCase())+'</div>')+'<h2 class="sec">'+esc(p.name||'নাম যোগ করুন')+'</h2><p class="small dim profile-email">'+esc(p.email)+'</p><p class="small dim">'+(p.role==='admin'?'Admin':'User')+' · '+(p.status==='active'?'সক্রিয়':'অনুমোদনের অপেক্ষায়')+'</p></section><section class="card stack-sm"><h2 class="sec">👤 আমার পরিচিতি</h2><p class="small dim">এখান থেকে নিজের নাম, মোবাইল নম্বর ও প্রোফাইল ছবি পরিবর্তন করতে পারবেন।</p>'+profileEditFields(p,false)+'</section><section class="card stack-sm"><button class="btn-ghost cloud-action" onclick="cloudLogout()">এই অ্যাকাউন্ট থেকে Logout</button></section></div>';
+        return '<div class="stack"><section class="card my-profile-card">'+profilePhotoPickerHtml(p)+'<h2 class="sec">'+esc(p.name||'নাম যোগ করুন')+'</h2><p class="small dim profile-email">'+esc(p.email)+'</p><p class="small dim">'+(p.role==='admin'?'Admin':'User')+' · '+(p.status==='active'?'সক্রিয়':'অনুমোদনের অপেক্ষায়')+'</p></section><section class="card stack-sm"><h2 class="sec">👤 আমার পরিচিতি</h2>'+profileEditFields(p,false)+'</section><section class="card stack-sm"><button class="btn-ghost cloud-action" onclick="cloudLogout()">এই অ্যাকাউন্ট থেকে Logout</button></section></div>';
       }
       async function cloudSaveMyProfile(firstTime){
         var button=document.querySelector("#app .profile-action");
@@ -1545,18 +1576,13 @@
         }
       }
       function settingsHtml() {
-        var st=S.settings,bytes=0;try{bytes=new Blob([localStorage.getItem(STORAGE_KEY)||""]).size;}catch(e){}
-        var last=st.lastBackupAt?new Date(st.lastBackupAt).toLocaleString("bn-BD"):"এখনো ব্যাকআপ নেওয়া হয়নি";
-        var due=st.lastBackupAt&&(Date.now()-new Date(st.lastBackupAt).getTime())>st.backupReminderDays*86400000;
-        return '<div class="stack"><section class="settings-hero"><div class="row"><img src="./icons/mess-logo.svg" style="width:3.5rem;height:3.5rem;border-radius:1rem"><div class="grow"><h2 style="margin:0;font-size:1.25rem">'+esc(st.messName)+'</h2><p class="small" style="opacity:.8;margin:0">আপনার মেসের হিসাব, এক জায়গায়</p></div></div></section>'+
-        '<section class="card stack-sm"><h2 class="sec">🎨 চেহারা ও থিম</h2><label class="f" for="pref-theme">অ্যাপের থিম</label><select id="pref-theme" class="input" onchange="updateSetting(\'theme\',this.value)"><option value="system"'+(st.theme==="system"?" selected":"")+'>ফোনের থিম অনুযায়ী</option><option value="light"'+(st.theme==="light"?" selected":"")+'>লাইট থিম</option><option value="dark"'+(st.theme==="dark"?" selected":"")+'>ডার্ক থিম</option></select></section>'+
-        '<section class="card stack-sm"><h2 class="sec">🏠 মেসের পরিচিতি</h2><label class="f" for="pref-mess-name">মেসের নাম</label><input id="pref-mess-name" class="input" maxlength="50" value="'+esc(st.messName)+'" placeholder="যেমন: বন্ধন মেস"><button class="btn" onclick="saveMessName()">নাম সংরক্ষণ করুন</button><label class="f" for="pref-month-start">হিসাবের মাস শুরুর দিন</label><select id="pref-month-start" class="input" onchange="updateSetting(\'monthStartDay\',Number(this.value))">'+[1,5,10,15,20,25].map(n=>'<option value="'+n+'"'+(Number(st.monthStartDay)===n?' selected':'')+'>প্রতি মাসের '+bn(n)+' তারিখ</option>').join("")+'</select><p class="small dim">সেটিংটি সংরক্ষিত থাকবে; পুরোনো মাসের হিসাব অপরিবর্তিত থাকবে।</p></section>'+
-        '<section class="card stack-sm"><h2 class="sec">🔔 ব্যাকআপ রিমাইন্ডার</h2><label class="f" for="pref-reminder">কত দিন পর মনে করিয়ে দেবে?</label><select id="pref-reminder" class="input" onchange="updateSetting(\'backupReminderDays\',Number(this.value))">'+[1,3,7,14,30].map(n=>'<option value="'+n+'"'+(Number(st.backupReminderDays)===n?' selected':'')+'>'+bn(n)+' দিন পর</option>').join("")+'</select><p class="small dim">শেষ ব্যাকআপ: '+esc(last)+'</p>'+(due?'<p class="reminder-alert">⚠️ ব্যাকআপ নেওয়ার সময় হয়েছে। এখনই ব্যাকআপ নিন।</p>':'')+'<button class="btn-ghost" onclick="saveBackupToDevice()">এখনই ব্যাকআপ নিন</button></section>'+
-        '<section class="card stack-sm"><h2 class="sec">💾 ব্যাকআপ ও পুনরুদ্ধার</h2><button class="btn" onclick="saveBackupToDevice()">📥 ফোনে ব্যাকআপ সংরক্ষণ</button><button class="btn-ghost" onclick="backupData()">↗️ ব্যাকআপ শেয়ার করুন</button><label class="filebtn">⬆️ ব্যাকআপ থেকে পুনরুদ্ধার<input type="file" accept="application/json,.json" class="hidden-file" onchange="restoreData(this)"></label><button class="btn-ghost" onclick="restoreSafetySnapshot()">↩️ রিস্টোরের আগের তথ্য ফেরত</button></section>'+
-        '<section class="card stack-sm"><h2 class="sec">📚 ইতিহাস ও তথ্য</h2><button class="btn-ghost" onclick="goTab(&quot;history&quot;)">🕘 সম্পাদনা ও মুছে ফেলার ইতিহাস</button><button class="btn-ghost" onclick="exportCSV()">📊 সারণি ফাইল তৈরি</button><button class="btn-ghost" onclick="printReport()">🖨️ পিডিএফ / প্রিন্ট</button></section>'+
-        '<section class="card stack-sm"><h2 class="sec">📱 ডেটা ও স্টোরেজ</h2><div class="settings-stat"><span>এই ডিভাইসে সংরক্ষিত ডেটা</span><strong>'+(bytes/1024).toFixed(1)+' KB</strong></div><div class="settings-stat"><span>সদস্য</span><strong>'+bn(S.members.length)+' জন</strong></div><div class="settings-stat"><span>ইতিহাস</span><strong>'+bn((S.history||[]).length)+'টি</strong></div><p class="small dim">ডেটা এই ডিভাইসের অ্যাপ স্টোরেজে থাকে। অ্যাপের ডেটা মুছে ফেললে ব্যাকআপ ছাড়া তথ্য ফেরত পাওয়া যাবে না।</p></section>'+
-        cloudPanelHtml()+
-        '<section class="card stack-sm"><h2 class="sec">ℹ️ অ্যাপ সম্পর্কে</h2><p class="small dim">অ্যাডভান্সড মেস ম্যানেজার · বাংলা সংস্করণ · সংস্করণ ২.০</p></section></div>';
+        var st=S.settings;
+        return '<div class="stack">'+
+          '<section class="card stack-sm"><h2 class="sec">⚙️ সাধারণ সেটিংস</h2><label class="f" for="pref-mess-name">মেসের নাম</label><input id="pref-mess-name" class="input" maxlength="50" value="'+esc(st.messName)+'" placeholder="মেসের নাম"><button class="btn" onclick="saveMessName()">নাম সংরক্ষণ করুন</button><label class="f" for="pref-theme">অ্যাপের থিম</label><select id="pref-theme" class="input" onchange="updateSetting(\'theme\',this.value)"><option value="system"'+(st.theme==="system"?" selected":"")+'>ফোনের থিম অনুযায়ী</option><option value="light"'+(st.theme==="light"?" selected":"")+'>লাইট থিম</option><option value="dark"'+(st.theme==="dark"?" selected":"")+'>ডার্ক থিম</option></select></section>'+
+          '<details class="card stack-sm"><summary class="sec">💾 ব্যাকআপ ও পুনরুদ্ধার</summary><p class="small dim">নিয়মিত ফোনে ব্যাকআপ রাখুন। Restore করলে বর্তমান হিসাব বদলে যাবে।</p><button class="btn" onclick="saveBackupToDevice()">📥 ফোনে ব্যাকআপ সংরক্ষণ</button><button class="btn-ghost" onclick="backupData()">↗️ ব্যাকআপ শেয়ার করুন</button><label class="filebtn">⬆️ ব্যাকআপ ফাইল থেকে Restore<input type="file" accept="application/json,.json" class="hidden-file" onchange="restoreData(this)"></label><button class="btn-ghost" onclick="restoreSafetySnapshot()">↩️ সর্বশেষ Restore-এর আগের তথ্য ফেরত</button></details>'+
+          '<section class="card stack-sm"><h2 class="sec">📚 ইতিহাস ও রিপোর্ট</h2><button class="btn-ghost" onclick="goTab(&quot;history&quot;)">🕘 সম্পাদনা ও মুছে ফেলার ইতিহাস</button><button class="btn-ghost" onclick="exportCSV()">📊 Excel/CSV রিপোর্ট তৈরি</button><button class="btn-ghost" onclick="printReport()">🖨️ প্রিন্ট / PDF</button></section>'+
+          cloudPanelHtml()+
+        '</div>';
       }
       function applyTheme(){var mode=(S.settings&&S.settings.theme)||"system";document.documentElement.setAttribute("data-theme",mode);document.documentElement.style.colorScheme=mode==="system"?"light dark":mode;}
       function updateSetting(key,value){if(!cloudRequirePermission("settings_manage"))return;S.settings[key]=value;saveState();applyTheme();if(key==="theme")render();else showToast("সেটিংস সংরক্ষণ হয়েছে ✓");}
