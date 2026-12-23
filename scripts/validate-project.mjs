@@ -57,7 +57,7 @@ assert(serviceWorker.includes('"./styles.css"'), "The offline shell must precach
 assert(serviceWorker.includes('mess-manager-shell-v16'), "The service-worker shell cache must be bumped for the stylesheet migration.");
 assert(/style-src-attr 'none'/.test(csp) && !/style-src[^;]*'unsafe-inline'/i.test(csp), "CSP must block inline styles without unsafe-inline.");
 assert(stylesheet.includes(".brand-logo{width:2.25rem;height:2.25rem;vertical-align:middle;border-radius:.65rem;margin-right:.25rem}"), "Brand mark styling must be preserved in CSS.");
-for (const selector of [".mm-member-summary{padding:.75rem}",".mm-member-inactive{opacity:.6}",".mm-expense-row{gap:.5rem}",".mm-expense-row-editing{border:2px solid var(--accent)}"," .mm-form-stack{gap:.75rem}"]) assert(stylesheet.includes(selector), "Dynamic class styling is missing: " + selector);
+for (const selector of [".mm-member-summary{padding:.75rem}",".mm-member-inactive{opacity:.6}",".mm-expense-row{gap:.5rem}",".mm-expense-row-editing{border:2px solid var(--accent)}",.mm-form-stack{gap:.75rem}]) assert(stylesheet.includes(selector), "Dynamic class styling is missing: " + selector);
 for (const token of ["@media(max-width:520px)","@media(min-width:521px)","@media(prefers-color-scheme:dark)","@media(prefers-reduced-motion:reduce)","@media print","env(safe-area-inset-bottom",'body[data-cloud-gate="auth"]',".login-shell","nav.tabs","--bottom-padding"]) assert(stylesheet.includes(token), "Responsive/theme/login/offline visual rule missing: " + token);
 const cssSyntax = spawnSync(process.execPath, ["--check", path.join(root, "www/app.js")], { encoding: "utf8" });
 assert(cssSyntax.status === 0, "App JavaScript must remain syntactically valid after CSS class migration: " + cssSyntax.stderr);
