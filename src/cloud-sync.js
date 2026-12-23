@@ -190,7 +190,7 @@ async function flushPendingState(currentState){
    // Older queued data may not have a common ancestor. Never overwrite newer
    // server data blindly; keep the queue for a later automatic retry.
    const conflict=new Error("পুরোনো Offline পরিবর্তনের ভিত্তি অনুপস্থিত; ডেটা নিরাপদে রাখা হয়েছে");
-   conflict.code="SYNC_BASELINE_MISSING";throw conflict;
+   conflict.code="SYNC_CONFLICT";throw conflict;
   }
   const base=JSON.parse(baseSnapshot),remoteState=remote.data||remote,merged=mergePendingSnapshots(base,item.state,remoteState);
   item.state=merged;item.baseRevision=Number(remote.revision)||revision;item.baseSnapshot=JSON.stringify(remoteState);item.blocked=false;await writePending(key,item);
