@@ -267,6 +267,12 @@ assert(html.includes('backupRestorePreviewText(d, payload, "ব্যাকআ�
 assert(html.includes("বর্তমান → ব্যাকআপ") && html.includes("depositTotal") && html.includes("expenseTotal"), "Restore preview must compare current and incoming record counts and financial totals");
 assert(html.includes("ব্যাকআপের মেসের নাম বর্তমান মেসের নামের সঙ্গে মিলছে না"), "Restore preview must warn when the displayed mess names differ");
 
+assert(html.includes('id="global-sync-indicator"') && html.includes('id="global-sync-primary"'), "Signed-in users must see a global sync status indicator");
+assert(html.includes("async function refreshGlobalSyncIndicator()") && html.includes('window.MessCloud.getPendingSyncInfo()'), "Global sync status must show the current user's pending snapshot state");
+assert(html.includes('window.addEventListener("offline",refreshGlobalSyncIndicator)') && html.includes('window.addEventListener("online",function(){if(!cloudOfflineMode)scheduleCloudSync();refreshGlobalSyncIndicator();})'), "Global sync indicator must update when connectivity changes");
+assert(html.includes("সর্বশেষ Sync:") && html.includes("১টি পরিবর্তনের Snapshot অপেক্ষমাণ"), "Global sync indicator must show last successful sync and pending snapshot state");
+
+
 
 assert(sw.includes("if (url.origin !== APP_ORIGIN) return;"), "Service worker must bypass third-party requests");
 assert(sw.includes("if (!isAppNavigation && !isKnownStaticAsset) return;"), "Service worker must bypass dynamic same-origin requests");
