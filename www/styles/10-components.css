@@ -126,3 +126,32 @@
       @media(max-width:350px){nav.tabs button{flex-basis:3.85rem;min-width:3.85rem;font-size:.66rem}}
 \n
 
+/* Login signup action: explicit accessible contrast in every theme and interaction state. */
+.login-actions [data-mm-action="cloudSignup"]{
+  color:#075e50;background:#e5f5ed;border:1px solid #087e68;
+  font-weight:700;box-shadow:0 3px 9px rgba(7,94,80,.12);
+}
+.login-actions [data-mm-action="cloudSignup"]:hover{
+  color:#06483e;background:#d1eee2;border-color:#075e50;
+}
+.login-actions [data-mm-action="cloudSignup"]:focus-visible{
+  color:#075e50;outline:3px solid #075e50;outline-offset:3px;
+}
+.login-actions [data-mm-action="cloudSignup"]:disabled{
+  color:#425e53;background:#e9efeb;border-color:#a8b8ae;
+  opacity:1;cursor:not-allowed;box-shadow:none;
+}
+@media(prefers-color-scheme:dark){
+  .login-actions [data-mm-action="cloudSignup"]{color:#d1fae5;background:#173b2d;border-color:#6ee7b7}
+  .login-actions [data-mm-action="cloudSignup"]:hover{color:#ecfdf5;background:#20513d;border-color:#a7f3d0}
+  .login-actions [data-mm-action="cloudSignup"]:focus-visible{color:#d1fae5;outline-color:#a7f3d0}
+  .login-actions [data-mm-action="cloudSignup"]:disabled{color:#9aaba1;background:#24352d;border-color:#52665a}
+}
+html[data-theme="light"] .login-actions [data-mm-action="cloudSignup"]{color:#075e50;background:#e5f5ed;border-color:#087e68}
+html[data-theme="light"] .login-actions [data-mm-action="cloudSignup"]:hover{color:#06483e;background:#d1eee2;border-color:#075e50}
+html[data-theme="light"] .login-actions [data-mm-action="cloudSignup"]:focus-visible{color:#075e50;outline-color:#075e50}
+html[data-theme="light"] .login-actions [data-mm-action="cloudSignup"]:disabled{color:#425e53;background:#e9efeb;border-color:#a8b8ae}
+html[data-theme="dark"] .login-actions [data-mm-action="cloudSignup"]{color:#d1fae5;background:#173b2d;border-color:#6ee7b7}
+html[data-theme="dark"] .login-actions [data-mm-action="cloudSignup"]:hover{color:#ecfdf5;background:#20513d;border-color:#a7f3d0}
+html[data-theme="dark"] .login-actions [data-mm-action="cloudSignup"]:focus-visible{color:#d1fae5;outline-color:#a7f3d0}
+html[data-theme="dark"] .login-actions [data-mm-action="cloudSignup"]:disabled{color:#9aaba1;background:#24352d;border-color:#52665a}
