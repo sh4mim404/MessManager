@@ -292,3 +292,6 @@
 .mm-expense-row-editing{border:2px solid var(--accent)}
 /* Brand mark previously styled by an inline attribute. */
 .brand-logo{width:2.25rem;height:2.25rem;vertical-align:middle;border-radius:.65rem;margin-right:.25rem}
+
+/* Expense and deposit forms retain their original stack spacing. */
+.mm-form-stack{gap:.75rem}
