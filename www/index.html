@@ -737,19 +737,24 @@
         html += '<ul class="plain stack-sm">';
         active.forEach(function (m) {
           var c = mealCountFor(data, m.id, date);
+          var mealRow=S.meals.find(function(x){return x.memberId===m.id&&x.date===date;});
+          var canMutateMeal=!mealRow||cloudCanMutateRecord(mealRow);
+          var canIncreaseMeal=canMutateMeal&&cloudHasPermission(mealRow?"meals_edit":"meals_add");
+          var canDecreaseMeal=canMutateMeal&&cloudHasPermission(c<=0.5?"meals_delete":"meals_edit");
+          var canClearMeal=canMutateMeal&&cloudHasPermission("meals_delete");
           html += '<li class="card row" style="gap:.5rem"><div class="grow">' +
             '<p class="bold truncate" style="margin:0">' + esc(m.name) + '</p>' +
             '<p class="small dim" style="margin:0">এ মাসে মোট ' + num(m.meals) + " মিল</p></div>" +
-            '<button class="stepbtn minus" aria-label="' + esc(m.name) + '-এর মিল কমান"' + (c <= 0 ? " disabled" : "") +
+            '<button class="stepbtn minus" aria-label="' + esc(m.name) + '-এর মিল কমান"' + (c <= 0 || !canDecreaseMeal ? " disabled" : "") +
               ' onclick="stepMeal(' + m.id + ',-0.5)">−</button>' +
             '<input class="meal-input" aria-label="' + esc(m.name) + '-এর মিল ম্যানুয়ালি লিখুন" type="number" inputmode="decimal" step="0.5" placeholder="০" value="' + (c || "") +
-              '" onchange="manualMeal(' + m.id + ',this)" />' +
-            '<button class="stepbtn plus" aria-label="' + esc(m.name) + '-এর মিল বাড়ান"' + (c >= 10 ? " disabled" : "") +
+              '" onchange="manualMeal(' + m.id + ',this)"' + (canIncreaseMeal||canClearMeal ? "" : " disabled") + ' />' +
+            '<button class="stepbtn plus" aria-label="' + esc(m.name) + '-এর মিল বাড়ান"' + (c >= 10 || !canIncreaseMeal ? " disabled" : "") +
               ' onclick="stepMeal(' + m.id + ',0.5)">+</button></li>';
         });
         html += "</ul>";
         html += '<p class="small dim center" style="margin:0">+ / − চাপলে আধা মিল করে বাড়বে-কমবে, অথবা মাঝের বাক্সে নিজে সংখ্যা লিখে বাইরে ট্যাপ করুন।</p>';
-        html += '<button class="btn" style="width:100%" onclick="fillDayMeals()">যাদের মিল ওঠেনি, সবার ৩ মিল বসান</button>';
+        if(cloudHasPermission("meals_add"))html += '<button class="btn" style="width:100%" onclick="fillDayMeals()">যাদের মিল ওঠেনি, সবার ৩ মিল বসান</button>';
         var memberOptions = active.map(function (m) { return '<option value="' + m.id + '">' + esc(m.name) + "</option>"; }).join("");
         var totalOptions = active.map(function (m) {
           return '<option value="' + m.id + '">' + esc(m.name) + " (এখন " + num(m.meals) + " মিল)</option>";
@@ -760,14 +765,14 @@
           '<div><label class="f" for="bulk-perday">প্রতিদিন কয় মিল</label>' +
           '<input id="bulk-perday" type="number" inputmode="decimal" step="0.5" class="input" value="3" placeholder="৩" /></div>' +
           '<label class="check"><input type="checkbox" id="bulk-overwrite" /> আগের বসানো মিলও বদলে দিন</label>' +
-          '<button class="btn" style="width:100%" onclick="bulkMonthMeals()">পুরো মাসে বসান</button>' +
+          (cloudHasPermission("meals_add") ? '<button class="btn" style="width:100%" onclick="bulkMonthMeals()">পুরো মাসে বসান</button>' : "") +
           '<p class="small dim" style="margin:0">টিক না দিলে শুধু যেদিনগুলোতে মিল ওঠেনি সেদিনগুলোতেই বসবে।</p></section>';
         html += '<section class="card stack" style="gap:.75rem"><h2 class="sec">🧮 মাসের মোট মিল একবারে</h2>' +
           '<div><label class="f" for="total-member">সদস্য</label>' +
           '<select id="total-member" class="input">' + totalOptions + "</select></div>" +
           '<div><label class="f" for="total-meals">এ মাসে মোট কয় মিল</label>' +
           '<input id="total-meals" type="number" inputmode="decimal" step="0.5" class="input" placeholder="যেমন: ৭৫" /></div>' +
-          '<button class="btn" style="width:100%" onclick="monthMealTotal()">মোট মিল বসান</button>' +
+          (cloudHasPermission("meals_add")&&cloudHasPermission("meals_edit")&&cloudHasPermission("meals_delete") ? '<button class="btn" style="width:100%" onclick="monthMealTotal()">মোট মিল বসান</button>' : "") +
           '<p class="small dim" style="margin:0">মাস শেষে হিসাব মেলাতে কাজে লাগবে — ওই সদস্যের আগের মিল বদলে এই মোটটাই বসবে।</p>';
         if (ui.bulkError) html += '<p class="err" role="alert">' + esc(ui.bulkError) + "</p>";
         html += "</section></div>";
@@ -1011,7 +1016,7 @@
               '<p class="small dim" style="margin:0">' + dateLabel(d.date) + (d.sub ? " · " + esc(d.sub) : "") + "</p></div>" +
               '<p class="bold pos" style="margin:0">' + taka(d.amount) + "</p>" +
               (d.depositId != null
-                ? (cloudHasPermission("deposits_edit") ? '<button class="iconbtn" aria-label="' + esc(d.name) + '-এর জমা সম্পাদনা" onclick="startEditDeposit(' + d.depositId + ')">✏️</button>' : "") +
+                ? (cloudHasPermission("deposits_edit")&&cloudCanMutateRecord(S.deposits.find(function(x){return x.id===d.depositId;})) ? '<button class="iconbtn" aria-label="' + esc(d.name) + '-এর জমা সম্পাদনা" onclick="startEditDeposit(' + d.depositId + ')">✏️</button>' : "") +
                   (cloudHasPermission("deposits_delete")&&cloudCanMutateRecord(S.deposits.find(function(x){return x.id===d.depositId;})) ? '<button class="iconbtn" style="color:var(--red)" aria-label="' + esc(d.name) + '-এর জমা মুছুন" onclick="deleteDeposit(' + d.depositId + ')">🗑</button>' : "")
                 : '<span class="iconbtn dim" title="খরচের পেজ থেকে মুছতে হবে">🛒</span>') +
               "</li>";
