@@ -156,10 +156,13 @@ async function flushPendingState(currentState){
  try{item=await readPending(key)}catch(_){throw new Error("অপেক্ষমাণ অফলাইন ডেটা পড়া যাচ্ছে না; ব্যাকআপ নিয়ে সহায়তা নিন")}
  if(!item)return {synced:false,pending:false};
  if(item.userId!==userId)throw new Error("অন্য অ্যাকাউন্টের অপেক্ষমাণ ডেটা সিঙ্ক করা যাবে না");
- if(item.blocked)return {synced:false,pending:true,blocked:true};
  // On login the app's persisted state is newer than an older queued snapshot
  // if the user made another change just before closing the app.
- if(currentState&&typeof currentState==="object"&&!Array.isArray(currentState))item.state=JSON.parse(JSON.stringify(currentState));
+ if(currentState&&typeof currentState==="object"&&!Array.isArray(currentState)){
+  item.state=JSON.parse(JSON.stringify(currentState));
+  if(item.blocked)await writePending(key,item);
+ }
+ if(item.blocked)return {synced:false,pending:true,blocked:true};
  if(Number(item.baseRevision)!==revision){item.blocked=true;await writePending(key,item);const conflict=new Error("অফলাইন থাকার সময় সার্ভারের হিসাব বদলেছে। আপনার পরিবর্তন রাখা হয়েছে; Admin review দরকার।");conflict.code="SYNC_CONFLICT";throw conflict;}
  if(!item.state||!Array.isArray(item.state.members)||!Array.isArray(item.state.meals))throw new Error("অপেক্ষমাণ ডেটার কাঠামো সঠিক নয়");
  const result=await pushState(item.state);
