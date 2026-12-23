@@ -139,7 +139,8 @@ assert(html.includes("if(JSON.stringify(cloudPayload())!==lastCloudSnapshot)"), 
 assert(html.includes("cloudSyncInFlight>0"), "Realtime must ignore notifications while a local write is in flight");
 const profileSyncStart = html.indexOf("function syncCloudProfilesToMembers(profiles)");
 const profileSyncEnd = html.indexOf("var cloudPermissionTarget", profileSyncStart);
-assert(profileSyncStart >= 0 && profileSyncEnd > profileSyncStart && !html.slice(profileSyncStart, profileSyncEnd).includes("S.members.push("), "Refreshing account profiles must never recreate an Admin-deleted mess member");
+assert(profileSyncStart >= 0 && profileSyncEnd > profileSyncStart && html.slice(profileSyncStart, profileSyncEnd).includes("deletedIds.indexOf(p.user_id)===-1"), "Profile refresh must skip intentionally deleted linked members");
+assert(html.includes("S.settings.deletedCloudUserIds=deletedIds;") && html.includes("if(deletedIds.indexOf(linkedCloudUserId)===-1)deletedIds.push(linkedCloudUserId);"), "Deleting a linked member must persist a tombstone to prevent profile re-creation");
 assert(cloudSource.includes('rpc("mess_get_permitted_state")'), "Cloud reads must use the filtered server-side RPC");
 assert(cloudSource.includes('rpc("mess_push_permitted_state"'), "Cloud writes must use the permission-aware server-side RPC");
 assert(cloudSource.includes('table:"mess_state_events"'), "Realtime must subscribe only to revision metadata, not raw state");
