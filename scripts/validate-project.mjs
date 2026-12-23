@@ -19,6 +19,7 @@ const serverReadSql = read("supabase/migrations/202612220005_server_read_permiss
 
 assert(cloudSource === cloudBundle, "src/cloud-sync.js and www/cloud-sync.js differ; run npm run build:plugins.");
 assert(sw.includes('const CACHE = "mess-manager-shell-v8";'), "Cloud sync changes must invalidate the previously cached app shell and cloud bundle");
+assert(html.includes('src="\' + esc(m.photo) + \'"'), "Member photo URLs must be HTML-attribute escaped to prevent stored markup injection");
 console.log("✓ Browser cloud bundle matches source");
 assert(html.includes('id="header-profile"') && html.includes('onclick="goTab(\'my-profile\')"'), "Every authenticated page must expose the profile avatar shortcut");
 assert(!html.includes('{ id: "my-profile", label: "প্রোফাইল"'), "Profile must not occupy a separate bottom navigation tab");
