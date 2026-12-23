@@ -516,6 +516,30 @@
           throw new Error("মিল প্রস্তুতকারীর নাম সঠিক নয়");
         return d;
       }
+      function backupRestorePreviewText(d, payload, sourceLabel) {
+        var number = function(value) { return Number(value || 0).toLocaleString("bn-BD"); };
+        var current = { members:S.members.length, deposits:S.deposits.length, expenses:S.expenses.length, meals:S.meals.length,
+          depositTotal:S.deposits.reduce(function(sum,x){return sum+(Number(x.amount)||0);},0),
+          expenseTotal:S.expenses.reduce(function(sum,x){return sum+(Number(x.amount)||0);},0) };
+        var incoming = { members:d.members.length, deposits:d.deposits.length, expenses:d.expenses.length, meals:d.meals.length,
+          depositTotal:d.deposits.reduce(function(sum,x){return sum+(Number(x.amount)||0);},0),
+          expenseTotal:d.expenses.reduce(function(sum,x){return sum+(Number(x.amount)||0);},0) };
+        var dates=d.meals.concat(d.deposits,d.expenses).map(function(x){return x.date;}).filter(function(x){return typeof x==="string"&&/^\\d{4}-\\d{2}-\\d{2}$/.test(x);}).sort();
+        var backupMess=d.settings&&typeof d.settings.messName==="string"?d.settings.messName:"";
+        var currentMess=S.settings&&typeof S.settings.messName==="string"?S.settings.messName:"";
+        var identityWarning=backupMess&&currentMess&&backupMess.trim()!==currentMess.trim()
+          ? "\\n⚠️ সতর্কতা: ব্যাকআপের মেসের নাম বর্তমান মেসের নামের সঙ্গে মিলছে না। সঠিক মেসের ব্যাকআপ নিশ্চিত করুন।" : "";
+        return sourceLabel+" — পুনরুদ্ধারের আগে পর্যালোচনা\\n"+
+          "ব্যাকআপ: "+(payload.exportedAt?new Date(payload.exportedAt).toLocaleString("bn-BD"):"তারিখ উল্লেখ নেই")+" | সংস্করণ: "+(payload.version||"পুরোনো")+
+          "\\nমেস: "+(backupMess||"উল্লেখ নেই")+" | হিসাবের মাস: "+(d.month||"উল্লেখ নেই")+
+          "\\n\\nবর্তমান → ব্যাকআপ\\nসদস্য: "+number(current.members)+" → "+number(incoming.members)+
+          "\\nজমা: "+number(current.deposits)+" → "+number(incoming.deposits)+" (মোট "+number(current.depositTotal)+" → "+number(incoming.depositTotal)+")"+
+          "\\nখরচ: "+number(current.expenses)+" → "+number(incoming.expenses)+" (মোট "+number(current.expenseTotal)+" → "+number(incoming.expenseTotal)+")"+
+          "\\nমিল: "+number(current.meals)+" → "+number(incoming.meals)+
+          (dates.length?"\\nরেকর্ডের তারিখ: "+dates[0]+" থেকে "+dates[dates.length-1]:"\\nরেকর্ডের তারিখ: নেই")+
+          identityWarning+
+          "\\n\\nচালিয়ে গেলে বর্তমান হিসাব ব্যাকআপের তথ্য দিয়ে প্রতিস্থাপিত হবে। আগে বর্তমান তথ্যের নিরাপত্তা কপি রাখা হবে।\\nপুনরুদ্ধার করবেন?";
+      }
       function backupData() {
         if(!cloudRequirePermission("backup_export"))return;
         saveState();
@@ -541,9 +565,7 @@
           try {
             var payload = JSON.parse(reader.result);
             var d = validateBackupPayload(payload);
-            if (!confirm("ব্যাকআপে " + d.members.length + " জন সদস্য, " + d.deposits.length +
-                "টি জমা, " + d.expenses.length + "টি খরচ ও " + d.meals.length +
-                "টি মিল আছে। বর্তমান তথ্যের নিরাপত্তা কপি রেখে পুনরুদ্ধার করবেন?")) return;
+            if (!confirm(backupRestorePreviewText(d, payload, "ব্যাকআপ"))) return;
             var safety = { app:"Mess Manager", version:2, exportedAt:new Date().toISOString(),
               state:{ month:S.month, members:S.members, deposits:S.deposits, expenses:S.expenses,
                 meals:S.meals, preparerName:S.preparerName, nextId:S.nextId, history:S.history || [], settings:S.settings } };
@@ -563,7 +585,7 @@
           var raw = localStorage.getItem(STORAGE_KEY + "-before-restore");
           if (!raw) { showToast("রিস্টোরের আগের কোনো নিরাপত্তা কপি নেই"); return; }
           var payload = JSON.parse(raw), d = validateBackupPayload(payload);
-          if (!confirm("রিস্টোরের আগে রাখা নিরাপত্তা কপির তথ্য ফিরিয়ে আনবেন?")) return;
+          if (!confirm(backupRestorePreviewText(d, payload, "নিরাপত্তা কপি"))) return;
           S.month=d.month || S.month; S.members=d.members; S.deposits=d.deposits;
           S.expenses=d.expenses; S.meals=d.meals; S.preparerName=d.preparerName || "";
           S.nextId=Number(d.nextId)||1; S.history=Array.isArray(d.history)?d.history:[]; S.settings=Object.assign({},S.settings,d.settings||{});
