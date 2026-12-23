@@ -17,8 +17,10 @@ const permissionSql = read("supabase/migrations/202612220003_mess_user_permissio
 const permissionEnforcementSql = read("supabase/migrations/202612220004_mess_permission_enforcement.sql");
 const serverReadSql = read("supabase/migrations/202612220005_server_read_permissions.sql");
 const auditLogSql = read("supabase/migrations/20261223113540_append_only_audit_log.sql");
+const auditIndexSql = read("supabase/migrations/20261223113656_audit_log_index_tuning.sql");
 
 assert(cloudSource === cloudBundle, "src/cloud-sync.js and www/cloud-sync.js differ; run npm run build:plugins.");
+assert(auditIndexSql.includes("mess_audit_log_actor_user_id_idx") && auditIndexSql.includes("drop index if exists public.mess_audit_log_created_at_idx"), "Audit actor FK must be indexed without keeping the unused timestamp index");
 assert(auditLogSql.includes("create table if not exists public.mess_audit_log") && auditLogSql.includes("enable row level security"), "Append-only audit log table must exist with RLS enabled");
 assert(auditLogSql.includes('create policy "Active admins can read audit log"') && auditLogSql.includes("mess_is_admin()"), "Audit log reads must be Admin-only");
 assert(auditLogSql.includes("before update or delete on public.mess_audit_log") && auditLogSql.includes("raise exception"), "Audit log rows must reject UPDATE and DELETE");
