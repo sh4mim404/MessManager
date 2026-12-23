@@ -2050,7 +2050,7 @@ function historyHtml() {
         });
       }
 
-      window.addEventListener("online", scheduleCloudSync);
+      window.addEventListener("online",function(){if(!cloudOfflineMode)scheduleCloudSync();});
       window.addEventListener("online",function(){if(!cloudOfflineMode||cloudOnlineRestoreInFlight||!S.cloudSession)return;cloudOnlineRestoreInFlight=true;cloudAfterLogin().then(function(){render();retryPendingCloudSync();}).catch(function(error){console.warn("Online account refresh deferred",error)}).finally(function(){cloudOnlineRestoreInFlight=false;});});
       loadState();
       if(window.MessCloud&&window.MessCloud.init()){
