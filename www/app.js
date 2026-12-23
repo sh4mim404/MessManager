@@ -356,7 +356,6 @@
             ' data-mm-action="goTab" data-mm-tab="' + esc(t.id) + '"><span class="ic">' + t.icon + "</span>" + t.label + "</button>";
         }).join("");
         var data = compute(S.month);
-        if(S.tab==="home"&&S.dashboardSummary&&S.dashboardSummary.month===S.month)data=S.dashboardSummary;
         var html = "";
         if (S.profileId != null) html = profileHtml(data);
         else if (S.tab === "home") html = homeHtml(data);
