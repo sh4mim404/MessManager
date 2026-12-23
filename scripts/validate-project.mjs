@@ -20,6 +20,7 @@ const auditLogSql = read("supabase/migrations/20261223113540_append_only_audit_l
 const auditIndexSql = read("supabase/migrations/20261223113656_audit_log_index_tuning.sql");
 const auditRedactionSql = read("supabase/migrations/20261223113730_audit_log_payload_redaction.sql");
 const profilePermissionAuditSql = read("supabase/migrations/20261223114802_profile_permission_audit.sql");
+const authLifecycleAuditSql = read("supabase/migrations/20261223122307_auth_account_lifecycle_and_last_admin_audit.sql");
 
 assert(cloudSource === cloudBundle, "src/cloud-sync.js and www/cloud-sync.js differ; run npm run build:plugins.");
 assert(auditRedactionSql.includes("old_item - 'photo'") && auditRedactionSql.includes("new_item - 'photo'"), "Audit snapshots must omit potentially large member photo payloads");
@@ -33,6 +34,13 @@ assert(profilePermissionAuditSql.includes("mess_capture_profile_admin_audit") &&
 assert(profilePermissionAuditSql.includes("mess_capture_permission_admin_audit") && profilePermissionAuditSql.includes("after insert or update or delete on public.mess_user_permissions"), "Permission changes must be captured by database triggers");
 assert(profilePermissionAuditSql.includes("actor_id uuid := auth.uid()") && profilePermissionAuditSql.includes("target_before") && profilePermissionAuditSql.includes("target_after"), "Account audit events must capture authenticated actor and target before/after state");
 assert(profilePermissionAuditSql.includes("alter column revision drop not null"), "Non-state account audit events must not fabricate a state revision");
+assert(authLifecycleAuditSql.includes("'ACCOUNT_CREATE'") && authLifecycleAuditSql.includes("'ACCOUNT_DELETE'") && authLifecycleAuditSql.includes("'LAST_ADMIN_PROTECTION_BLOCK'"), "Auth lifecycle and last-admin protection events must be supported");
+assert(authLifecycleAuditSql.includes("after insert or delete on public.mess_profiles") && authLifecycleAuditSql.includes("before delete on auth.users"), "Signup and Auth account deletion must be captured at the database boundary");
+assert(authLifecycleAuditSql.includes("return null;") && authLifecycleAuditSql.includes("pg_advisory_xact_lock(hashtext('mess_manager_last_active_admin'))"), "Blocked last-admin attempts must be durably audited without transaction rollback and serialized against races");
+assert(authLifecycleAuditSql.includes("drop constraint if exists mess_audit_log_actor_user_id_fkey"), "Historical actor IDs must survive Auth account deletion without rewriting immutable audit rows");
+assert(authLifecycleAuditSql.includes("revoke all on function public.mess_auth_user_prevent_last_admin_delete() from public,anon,authenticated") && authLifecycleAuditSql.includes("revoke all on function public.mess_capture_profile_lifecycle_audit() from public,anon,authenticated"), "Auth lifecycle trigger functions must not be directly callable by clients");
+assert(html.includes('ACCOUNT_CREATE:"Account তৈরি"') && html.includes('ACCOUNT_DELETE:"Account মুছে ফেলা"') && html.includes('LAST_ADMIN_PROTECTION_BLOCK:"শেষ Admin সুরক্ষা — চেষ্টা বাতিল"'), "Admin Audit Log UI must label account lifecycle and blocked last-admin attempts");
+
 assert(profilePermissionAuditSql.includes("'ROLE_CHANGE'") && profilePermissionAuditSql.includes("'PERMISSION_CHANGE'") && profilePermissionAuditSql.includes("'ACCOUNT_DISABLE'") && profilePermissionAuditSql.includes("'ACCOUNT_ENABLE'"), "Audit migration must record role, permission and account status actions");
 assert(profilePermissionAuditSql.includes("revoke all on function public.mess_capture_profile_admin_audit() from public,anon,authenticated") && profilePermissionAuditSql.includes("revoke all on function public.mess_capture_permission_admin_audit() from public,anon,authenticated"), "Audit trigger functions must not be callable directly by clients");
 assert(html.includes('ROLE_CHANGE:"Role পরিবর্তন"') && html.includes('PERMISSION_CHANGE:"Permission পরিবর্তন"') && html.includes('ACCOUNT_DISABLE:"Account নিষ্ক্রিয়"') && html.includes('ACCOUNT_ENABLE:"Account সক্রিয়"'), "Admin Audit Log UI must label role, permission and account status events");
@@ -42,7 +50,7 @@ assert(html.includes("🔒 নিরাপদ Audit Log") && html.includes("প�
 assert(html.includes("Cloud History মুছে ফেলা বন্ধ"), "Cloud legacy history clearing must be disabled to avoid destructive history actions");
 console.log("✓ Append-only Audit Log, Admin RLS, pagination and legacy-history regression checks");
 
-assert(sw.includes('const CACHE = "mess-manager-shell-v11";'), "Offline launch changes must invalidate the previously cached app shell and cloud bundle");
+assert(sw.includes('const CACHE = "mess-manager-shell-v12";'), "Offline launch changes must invalidate the previously cached app shell and cloud bundle");
 assert(sw.includes("await cache.add(SUPABASE_SCRIPT)"), "Supabase client must be cached for offline session restoration");
 assert(sw.includes("url.origin === SUPABASE_ORIGIN") && sw.includes("cache.match(SUPABASE_SCRIPT)"), "Cached Supabase client must be served offline");
 assert(html.includes('src="\' + esc(m.photo) + \'"'), "Member photo URLs must be HTML-attribute escaped to prevent stored markup injection");
