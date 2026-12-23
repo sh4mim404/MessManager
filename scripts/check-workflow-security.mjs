@@ -14,7 +14,7 @@ for (const file of files) {
   if (!/^permissions:\s*$/m.test(source)) {
     throw new Error(`${file}: explicit workflow-level permissions are required.`);
   }
-  if (!/^  [a-zA-Z0-9_-]+:\n    permissions:/m.test(source)) {
+  if (!/^    permissions:\n      contents: read/m.test(source)) {
     throw new Error(`${file}: every job must declare its own permissions.`);
   }
 
