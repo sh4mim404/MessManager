@@ -1350,7 +1350,7 @@
           var localSnapshot=JSON.stringify(cloudPayload());
           if(pending.pending){
             try{
-              var queued=await window.MessCloud.flushPendingState(cloudPayload());
+              var queued=await window.MessCloud.flushPendingState(localOwner===userId?cloudPayload():null);
               if(queued.synced){
                 remote=await window.MessCloud.pullState();
                 if(remote.data&&Array.isArray(remote.data.members)){applyCloudPayload(remote.data,remote.revision);S.cloudReady=true;showToast("📶 অপেক্ষমাণ অফলাইন পরিবর্তন Sync হয়েছে ✓");}
