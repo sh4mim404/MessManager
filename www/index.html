@@ -1110,7 +1110,6 @@
       var cloudSyncTimer = null;
       var cloudApplyingRemote = false;
       var cloudUsersCache = [];
-      var pendingReviewData = null;
       var cloudPermissionCache = {};
       var lastCloudSnapshot = null;
       function cloudCanMutateRecord(record){if(!S.cloudSession)return true;if(!S.cloudProfile||S.cloudProfile.status!=="active")return false;if(S.cloudProfile.role==="admin")return true;return !!record&&!!S.cloudSession.user&&record.ownerUserId===S.cloudSession.user.id;}
@@ -1247,25 +1246,6 @@
           }catch(e){console.error("Cloud sync failed",e);var el=document.getElementById("cloud-sync-status");if(e.code==="SYNC_CONFLICT"){try{var userId=S.cloudSession&&S.cloudSession.user&&S.cloudSession.user.id,baseRecord=userId&&readCloudBaseline(userId),remote=e.latest||await window.MessCloud.pullState();if(baseRecord&&baseRecord.snapshot&&remote&&remote.data){var base=JSON.parse(baseRecord.snapshot),local=JSON.parse(snapshot),server=cloudPayloadFromRemote(remote.data),merged=mergeCloudSnapshots(base,local,server);applyCloudPayload(merged,remote.revision);var retry=await window.MessCloud.pushState(merged);lastCloudSnapshot=JSON.stringify(cloudPayload());writeCloudBaseline(userId,retry.revision,lastCloudSnapshot);recordCloudSuccess();if(el)el.textContent="☁️ পরিবর্তনগুলো স্বয়ংক্রিয়ভাবে Merge ও Sync হয়েছে";}else{await window.MessCloud.enqueuePendingState(cloudPayload(),true);if(el)el.textContent="⚠️ পুরোনো Sync ভিত্তি নেই—পরিবর্তন নিরাপদে অপেক্ষমাণ";}}catch(queueError){console.error("Automatic merge deferred",queueError);try{await window.MessCloud.enqueuePendingState(cloudPayload(),true);}catch(_){ }if(el)el.textContent="⚠️ পরিবর্তন অপেক্ষমাণ—Sync আবার চেষ্টা করুন";}}else{try{await window.MessCloud.enqueuePendingState(cloudPayload(),false);if(el)el.textContent="📴 অফলাইন পরিবর্তন ডিভাইসে সংরক্ষিত · Sync অপেক্ষমাণ";}catch(queueError){console.error("Offline queue failed",queueError);if(el)el.textContent="⚠️ সিঙ্ক হয়নি—ব্যাকআপ নিন";}}}
           finally{cloudSyncInFlight=Math.max(0,cloudSyncInFlight-1);}
         },900);
-      }
-      function pendingReviewHtml(){
-        if(!pendingReviewData||!pendingReviewData.pending)return '<section class="card stack-sm"><h3 class="sec">অপেক্ষমাণ পরিবর্তন</h3><p class="small dim">এই Admin অ্যাকাউন্টের জন্য কোনো অপেক্ষমাণ পরিবর্তন নেই। অন্য অ্যাকাউন্ট বা অন্য ডিভাইসের Local Pending এখানে দেখা যাবে না।</p></section>';
-        var r=pendingReviewData,st=r.state||{},cur=r.current||{},count=function(a){return Array.isArray(a)?a.length:0;};
-        return '<section class="card stack-sm"><h3 class="sec">🔎 পরিবর্তন যাচাই</h3><p class="small dim">তৈরির সময়: '+esc(r.createdAt||"অজানা")+'</p><div class="settings-stat"><span>ভিত্তি Revision</span><strong>'+r.baseRevision+'</strong></div><div class="settings-stat"><span>সার্ভারের বর্তমান Revision</span><strong>'+r.currentRevision+'</strong></div><div class="settings-stat"><span>সদস্য · জমা · খরচ · মিল (অপেক্ষমাণ)</span><strong>'+count(st.members)+' · '+count(st.deposits)+' · '+count(st.expenses)+' · '+count(st.meals)+'</strong></div><div class="settings-stat"><span>সদস্য · জমা · খরচ · মিল (সার্ভার)</span><strong>'+count(cur.members)+' · '+count(cur.deposits)+' · '+count(cur.expenses)+' · '+count(cur.meals)+'</strong></div>'+(r.canApprove?'<p class="small">Revision মিলে গেছে। যাচাই শেষে Approve করা যাবে।</p>':'<p class="err">সার্ভারে এর মধ্যে নতুন পরিবর্তন এসেছে। নিরাপত্তার জন্য Approve বন্ধ আছে। Reject করতে পারবেন; Approve করার আগে হিসাব ম্যানুয়ালি মিলিয়ে নতুন সমন্বয় প্রয়োজন।</p>')+'<div class="grid2"><button class="btn cloud-action" onclick="cloudApprovePending()" '+(!r.canApprove?'disabled':'')+'>Approve ও Sync</button><button class="btn-ghost cloud-action" onclick="cloudRejectPending()">Reject</button></div><button class="btn-ghost cloud-action" onclick="cloudLoadPendingReview()">আবার যাচাই</button></section>';
-      }
-      async function cloudLoadPendingReview(){
-        try{pendingReviewData=await window.MessCloud.getPendingSyncReview();render();if(!pendingReviewData.pending)showToast("কোনো অপেক্ষমাণ পরিবর্তন নেই");}
-        catch(e){showToast(e.message||"Review তথ্য আনা যায়নি");}
-      }
-      async function cloudApprovePending(){
-        if(!confirm("অপেক্ষমাণ সম্পূর্ণ হিসাবটি সার্ভারে Sync করবেন?"))return;
-        try{var result=await window.MessCloud.approvePendingSync();var remote=await window.MessCloud.pullState();if(remote.data&&Array.isArray(remote.data.members)){applyCloudPayload(remote.data,remote.revision);S.cloudReady=true;}pendingReviewData=null;render();showToast("পরিবর্তন Approve ও Sync হয়েছে ✓");}
-        catch(e){showToast(e.message||"Approve করা যায়নি");}
-      }
-      async function cloudRejectPending(){
-        if(!confirm("অপেক্ষমাণ পরিবর্তন বাতিল করবেন? সার্ভারের বর্তমান হিসাব অপরিবর্তিত থাকবে।"))return;
-        try{await window.MessCloud.rejectPendingSync();var remote=await window.MessCloud.pullState();if(remote.data&&Array.isArray(remote.data.members)){applyCloudPayload(remote.data,remote.revision);S.cloudReady=true;}pendingReviewData=null;render();showToast("অপেক্ষমাণ পরিবর্তন Reject হয়েছে; সার্ভারের হিসাব ফিরিয়ে আনা হয়েছে");}
-        catch(e){showToast(e.message||"Reject করা যায়নি");}
       }
       function cloudPanelHtml(){
         var cfg=window.MessCloud&&window.MessCloud.getConfig();
