@@ -87,7 +87,7 @@
       nav.tabs{ position:fixed; bottom:0; left:0; right:0; z-index:10; background:var(--surface);
         border-top:1px solid var(--border);
         padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)); }
-      nav.tabs .inner{ max-width:48rem; margin:0 auto; display:grid; grid-template-columns:repeat(7,1fr); }
+      nav.tabs .inner{ max-width:48rem; margin:0 auto; display:grid; grid-template-columns:repeat(6,1fr); }
       nav.tabs button{ display:flex; flex-direction:column; align-items:center; gap:0; padding:.5rem 0;
         background:none; border:0; font-size:.875rem; font-weight:600; color:var(--dim); }
       nav.tabs button[aria-current="page"]{ color:var(--accent); }
@@ -166,7 +166,7 @@
       .profile-avatar-fallback{display:flex;align-items:center;justify-content:center;font-size:2.5rem;font-weight:700;color:#087e68}
       .profile-form{display:flex;flex-direction:column;gap:.55rem}.profile-form .input{margin-bottom:.35rem}
       .profile-action{min-height:2.8rem}.profile-email{overflow-wrap:anywhere}
-      @media(max-width:390px){nav.tabs .inner{grid-template-columns:repeat(7,minmax(0,1fr))}nav.tabs button{font-size:.68rem}.profile-avatar{width:6rem;height:6rem}}
+      @media(max-width:390px){nav.tabs .inner{grid-template-columns:repeat(6,minmax(0,1fr))}nav.tabs button{font-size:.68rem}.profile-avatar{width:6rem;height:6rem}}
       @media print {
         nav.tabs, .monthbtn, .notice-bar, #toast-slot, .card button, .filebtn { display:none !important; }
         body { background:#fff !important; color:#000 !important; }
@@ -248,7 +248,7 @@
         nav.tabs button{flex:1 0 4.15rem;min-width:4.15rem;min-height:3.85rem;scroll-snap-align:center;font-size:.7rem;white-space:nowrap}
         nav.tabs button[aria-current="page"]:before{left:27%;right:27%}
       }
-      @media(min-width:521px){nav.tabs .inner{grid-template-columns:repeat(8,minmax(0,1fr))}}
+      @media(min-width:521px){nav.tabs .inner{grid-template-columns:repeat(6,minmax(0,1fr))}}
       @media(max-width:350px){nav.tabs button{flex-basis:3.85rem;min-width:3.85rem;font-size:.66rem}}
 \n    </style>
   </head>
