@@ -30,6 +30,7 @@ const externalScriptTags = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/scri
 assert(externalScriptTags.length >= 6 && externalScriptTags.every(match => /\bsrc\s*=/.test(match[1]) && !match[2].trim()), "Every script element must load an external asset; inline script blocks are not allowed.");
 const serviceWorker = read("www/service-worker.js");
 const appJs = read("www/app.js");
+const app = html + appJs + read("www/cloud-retry.js") + read("www/register-service-worker.js");
 for (const asset of ["./app.js", "./cloud-retry.js", "./register-service-worker.js"]) {
   assert(html.includes('src="' + asset + '"'), "index.html must load " + asset);
   assert(serviceWorker.includes(asset), "The offline app shell must cache " + asset);
@@ -75,30 +76,30 @@ assert(authLifecycleAuditSql.includes("after insert or delete on public.mess_pro
 assert(authLifecycleAuditSql.includes("return null;") && authLifecycleAuditSql.includes("pg_advisory_xact_lock(hashtext('mess_manager_last_active_admin'))"), "Blocked last-admin attempts must be durably audited without transaction rollback and serialized against races");
 assert(authLifecycleAuditSql.includes("drop constraint if exists mess_audit_log_actor_user_id_fkey"), "Historical actor IDs must survive Auth account deletion without rewriting immutable audit rows");
 assert(authLifecycleAuditSql.includes("revoke all on function public.mess_auth_user_prevent_last_admin_delete() from public,anon,authenticated") && authLifecycleAuditSql.includes("revoke all on function public.mess_capture_profile_lifecycle_audit() from public,anon,authenticated"), "Auth lifecycle trigger functions must not be directly callable by clients");
-assert(html.includes('ACCOUNT_CREATE:"Account তৈরি"') && html.includes('ACCOUNT_DELETE:"Account মুছে ফেলা"') && html.includes('LAST_ADMIN_PROTECTION_BLOCK:"শেষ Admin সুরক্ষা — চেষ্টা বাতিল"'), "Admin Audit Log UI must label account lifecycle and blocked last-admin attempts");
+assert(app.includes('ACCOUNT_CREATE:"Account তৈরি"') && app.includes('ACCOUNT_DELETE:"Account মুছে ফেলা"') && app.includes('LAST_ADMIN_PROTECTION_BLOCK:"শেষ Admin সুরক্ষা — চেষ্টা বাতিল"'), "Admin Audit Log UI must label account lifecycle and blocked last-admin attempts");
 
 assert(profilePermissionAuditSql.includes("'ROLE_CHANGE'") && profilePermissionAuditSql.includes("'PERMISSION_CHANGE'") && profilePermissionAuditSql.includes("'ACCOUNT_DISABLE'") && profilePermissionAuditSql.includes("'ACCOUNT_ENABLE'"), "Audit migration must record role, permission and account status actions");
 assert(profilePermissionAuditSql.includes("revoke all on function public.mess_capture_profile_admin_audit() from public,anon,authenticated") && profilePermissionAuditSql.includes("revoke all on function public.mess_capture_permission_admin_audit() from public,anon,authenticated"), "Audit trigger functions must not be callable directly by clients");
-assert(html.includes('ROLE_CHANGE:"Role পরিবর্তন"') && html.includes('PERMISSION_CHANGE:"Permission পরিবর্তন"') && html.includes('ACCOUNT_DISABLE:"Account নিষ্ক্রিয়"') && html.includes('ACCOUNT_ENABLE:"Account সক্রিয়"'), "Admin Audit Log UI must label role, permission and account status events");
-assert(html.includes("Actor ID:") && html.includes("আগের ও পরের অবস্থা দেখুন"), "Audit UI must show actor identity and before/after state");
+assert(app.includes('ROLE_CHANGE:"Role পরিবর্তন"') && app.includes('PERMISSION_CHANGE:"Permission পরিবর্তন"') && app.includes('ACCOUNT_DISABLE:"Account নিষ্ক্রিয়"') && app.includes('ACCOUNT_ENABLE:"Account সক্রিয়"'), "Admin Audit Log UI must label role, permission and account status events");
+assert(app.includes("Actor ID:") && app.includes("আগের ও পরের অবস্থা দেখুন"), "Audit UI must show actor identity and before/after state");
 assert(cloudSource.includes("async function getAuditLog") && cloudSource.includes('from("mess_audit_log")') && cloudSource.includes('role!=="admin"'), "Audit log client reads must be paginated and Admin-gated");
-assert(html.includes("🔒 নিরাপদ Audit Log") && html.includes("পুরোনো কার্যক্রমের ইতিহাস") && html.includes("loadAuditLog(true)"), "History UI must distinguish append-only audit records from legacy JSON history");
-assert(html.includes("Cloud History মুছে ফেলা বন্ধ"), "Cloud legacy history clearing must be disabled to avoid destructive history actions");
+assert(app.includes("🔒 নিরাপদ Audit Log") && app.includes("পুরোনো কার্যক্রমের ইতিহাস") && app.includes("loadAuditLog(true)"), "History UI must distinguish append-only audit records from legacy JSON history");
+assert(app.includes("Cloud History মুছে ফেলা বন্ধ"), "Cloud legacy history clearing must be disabled to avoid destructive history actions");
 console.log("✓ Append-only Audit Log, Admin RLS, pagination and legacy-history regression checks");
 
-assert(sw.includes('const CACHE = "mess-manager-shell-v13";'), "Offline launch changes must invalidate the previously cached app shell and cloud bundle");
+assert(sw.includes('const CACHE = "mess-manager-shell-v14";'), "Offline launch changes must invalidate the previously cached app shell and cloud bundle");
 assert(sw.includes("await cache.add(SUPABASE_SCRIPT)"), "Supabase client must be cached for offline session restoration");
 assert(sw.includes("url.origin === SUPABASE_ORIGIN") && sw.includes("cache.match(SUPABASE_SCRIPT)"), "Cached Supabase client must be served offline");
-assert(html.includes('src="\' + esc(m.photo) + \'"'), "Member photo URLs must be HTML-attribute escaped to prevent stored markup injection");
+assert(app.includes('src="\' + esc(m.photo) + \'"'), "Member photo URLs must be HTML-attribute escaped to prevent stored markup injection");
 console.log("✓ Browser cloud bundle matches source");
-assert(html.includes('id="header-profile"') && html.includes('onclick="goTab(\'my-profile\')"'), "Every authenticated page must expose the profile avatar shortcut");
-assert(!html.includes('{ id: "my-profile", label: "প্রোফাইল"'), "Profile must not occupy a separate bottom navigation tab");
-assert(html.includes('function previewMyProfilePhoto(input)') && html.includes('function uploadMyProfilePhoto()'), "Profile photo must support click-to-preview and upload");
-assert(html.includes('function settingsHtml()') && !html.includes('ডেটা ও স্টোরেজ'), "Settings must not show unnecessary local storage statistics");
-assert(html.includes('স্বয়ংক্রিয় Sync অপেক্ষমাণ') && !html.includes('Admin review দরকার'), "Offline status must not direct users to manual Admin review");
+assert(app.includes('id="header-profile"') && app.includes('onclick="goTab(\'my-profile\')"'), "Every authenticated page must expose the profile avatar shortcut");
+assert(!app.includes('{ id: "my-profile", label: "প্রোফাইল"'), "Profile must not occupy a separate bottom navigation tab");
+assert(app.includes('function previewMyProfilePhoto(input)') && app.includes('function uploadMyProfilePhoto()'), "Profile photo must support click-to-preview and upload");
+assert(app.includes('function settingsHtml()') && !app.includes('ডেটা ও স্টোরেজ'), "Settings must not show unnecessary local storage statistics");
+assert(app.includes('স্বয়ংক্রিয় Sync অপেক্ষমাণ') && !app.includes('Admin review দরকার'), "Offline status must not direct users to manual Admin review");
 assert(cloudSource.includes('baseSnapshot:baseline&&typeof baseline.snapshot==="string"?baseline.snapshot:null'), "Offline queue must retain its three-way merge baseline");
 assert(cloudSource.includes('item.baseSnapshot||(baseRecord&&baseRecord.snapshot)'), "Pending sync must automatically merge against its captured baseline");
-assert(html.includes('function retryPendingCloudSync()') && html.includes('window.addEventListener("focus",retryPendingCloudSync)'), "Pending sync must retry automatically on reconnect and focus");
+assert(app.includes('function retryPendingCloudSync()') && app.includes('window.addEventListener("focus",retryPendingCloudSync)'), "Pending sync must retry automatically on reconnect and focus");
 console.log("✓ Automatic offline sync, simplified settings, and profile avatar UX regression invariants");
 
 
@@ -106,7 +107,7 @@ assert(cloudSource.includes("async function getPendingSyncReview()"), "Missing A
 assert(cloudSource.includes("async function approvePendingSync()"), "Missing guarded pending approval API");
 assert(cloudSource.includes("async function rejectPendingSync()"), "Missing pending rejection API");
 assert(cloudSource.includes("Number(item.baseRevision)!==Number(remote.revision)"), "Pending approval must reject stale revisions");
-assert(!html.includes("function pendingReviewHtml()") && !html.includes("cloudApprovePending()") && !html.includes("cloudRejectPending()"), "Manual Admin review controls must be removed from the UI");
+assert(!app.includes("function pendingReviewHtml()") && !app.includes("cloudApprovePending()") && !app.includes("cloudRejectPending()"), "Manual Admin review controls must be removed from the UI");
 assert(cloudSource.includes("async function getUserPermissions(userId)"), "Missing getUserPermissions API");
 assert(cloudSource.includes("async function setUserPermissions(userId,permissions)"), "Missing setUserPermissions API");
 assert(cloudSource.includes("PERMISSION_KEYS.includes(key)"), "Permission API must reject unknown keys");
@@ -139,14 +140,14 @@ const pushRpcEnd = serverReadSql.indexOf("-- Remove direct row access.", pushRpc
 const pushRpcSql = serverReadSql.slice(pushRpcStart, pushRpcEnd);
 assert(!pushRpcSql.includes("can_backup"), "Write RPC must not reference an undeclared backup variable");
 assert(!pushRpcSql.includes("or public.mess_has_permission('dashboard_view') or can_export"), "Dashboard-only permission must not cause redacted domain arrays to be treated as edits");
-assert(html.includes("dashboardSummary=d.dashboard"), "Client must retain the aggregate dashboard separately from editable state arrays");
-assert(html.includes("S.tab===\"home\"&&S.dashboardSummary"), "Home screen must render the server aggregate for dashboard-only users");
-assert(html.includes("canOpenMemberProfiles=cloudCanViewTab(\"members\")"), "Dashboard-only users must not receive clickable member profile links");
-assert(html.includes("var quickActions=[];") && html.includes("if(cloudCanViewTab(\"meals\"))quickActions.push"), "Dashboard quick actions must be permission-filtered");
+assert(app.includes("dashboardSummary=d.dashboard"), "Client must retain the aggregate dashboard separately from editable state arrays");
+assert(app.includes("S.tab===\"home\"&&S.dashboardSummary"), "Home screen must render the server aggregate for dashboard-only users");
+assert(app.includes("canOpenMemberProfiles=cloudCanViewTab(\"members\")"), "Dashboard-only users must not receive clickable member profile links");
+assert(app.includes("var quickActions=[];") && app.includes("if(cloudCanViewTab(\"meals\"))quickActions.push"), "Dashboard quick actions must be permission-filtered");
 assert(serverReadSql.includes("before_value := before_value - 'deposits' - 'meals' - 'linkedExpenses'"), "Member history must not expose linked finance records without their permissions");
 assert(serverReadSql.includes("এই তালিকায় নতুন তথ্য যোগ করার অনুমতি নেই"), "Unauthorized array additions must be rejected");
-assert(html.includes("cloudRequirePermission"), "Client permission guards are missing");
-assert(html.includes("cloudCanViewTab"), "View permission navigation guards are missing");
+assert(app.includes("cloudRequirePermission"), "Client permission guards are missing");
+assert(app.includes("cloudCanViewTab"), "View permission navigation guards are missing");
 const permissionRefreshStart = html.indexOf("async function cloudRefreshPermissions()");
 const permissionRefreshEnd = html.indexOf("document.addEventListener(\"visibilitychange\"", permissionRefreshStart);
 const permissionRefreshSource = html.slice(permissionRefreshStart, permissionRefreshEnd);
@@ -157,40 +158,40 @@ assert(permissionRefreshSource.includes("cloudRefreshPermissions();"), "A newly 
 console.log("✓ Permission refresh account-switch race regression invariants");
  
 // Session restoration must finish before the login gate can render.
-assert(html.includes("var cloudSessionRestoring = true;"), "App startup must begin in session-restoration state");
-assert(html.includes("function restoreCachedCloudSession(session)") && html.includes("S.cloudReady=true;cloudOfflineMode=true"), "A previously authenticated account must open its cached app data offline");
-assert(html.includes("mess-manager-offline-profile-v1:") && html.includes("mess-manager-offline-permissions-v1:"), "Offline account profile and permissions must be cached per account");
+assert(app.includes("var cloudSessionRestoring = true;"), "App startup must begin in session-restoration state");
+assert(app.includes("function restoreCachedCloudSession(session)") && app.includes("S.cloudReady=true;cloudOfflineMode=true"), "A previously authenticated account must open its cached app data offline");
+assert(app.includes("mess-manager-offline-profile-v1:") && app.includes("mess-manager-offline-permissions-v1:"), "Offline account profile and permissions must be cached per account");
 assert(cloudSource.includes("async function getCurrentUserId(){const session=await getSession();return session&&session.user?session.user.id:null}"), "Pending offline writes must identify the persisted local session without requiring a network user lookup");
 assert(cloudSource.includes("function getStoredSession()") && cloudSource.includes("localStorage.getItem(\"sb-\"+ref+\"-auth-token\""), "Offline startup must recover the locally persisted Supabase session");
 const renderStart = html.indexOf("function render()");
 const restoreGuard = html.indexOf("if(cloudSessionRestoring)", renderStart);
 const authGate = html.indexOf('if(document.body.dataset.cloudGate==="auth")', renderStart);
 assert(renderStart >= 0 && restoreGuard > renderStart && authGate > restoreGuard, "Session-restoration screen must render before the login/signup gate");
-assert(html.includes('window.MessCloud.getSession().then(async function(session){'), "Startup must await the persisted cloud session");
-assert(html.includes("cloudSessionRestoring=false;\n          render();"), "Successful session restoration must release the loading screen before rendering");
-assert(html.includes("Session restoration failed"), "Session restoration failures must be handled and release the loading screen");
-assert(html.includes("cloudSessionRestoring=false;\n        render();"), "No-cloud-config startup must release the loading screen");
+assert(app.includes('window.MessCloud.getSession().then(async function(session){'), "Startup must await the persisted cloud session");
+assert(app.includes("cloudSessionRestoring=false;\n          render();"), "Successful session restoration must release the loading screen before rendering");
+assert(app.includes("Session restoration failed"), "Session restoration failures must be handled and release the loading screen");
+assert(app.includes("cloudSessionRestoring=false;\n        render();"), "No-cloud-config startup must release the loading screen");
 console.log("✓ Session restoration loading gate regression invariants");
  
 // Deposit edit and history-clear feature regression invariants.
-assert(html.includes('function depositsHtml(data)'), "Deposit screen renderer is missing");
-assert(html.includes('ui.editingDepositId != null ? S.deposits.find'), "Deposit edit mode must load the selected deposit");
-assert(html.includes('editing ? "✏️ জমার তথ্য বদলান" : "💰 নতুন জমা"'), "Deposit form must clearly distinguish edit and add modes");
-assert(html.includes('onclick="cancelEditDeposit()"'), "Deposit edit mode must provide a cancel action");
-assert(html.includes('cloudHasPermission("deposits_edit")&&cloudCanMutateRecord(S.deposits.find(function(x){return x.id===d.depositId;}))') && html.includes("startEditDeposit("), "Deposit edit action must be permission- and ownership-gated");
-assert(html.includes('cloudRequirePermission(ui.editingDepositId!=null ? "deposits_edit" : "deposits_add")'), "Deposit save must enforce add/edit permission separately");
-assert(html.includes('var before = cloneData(dep); Object.assign(dep,payload); logHistory("সম্পাদনা","জমা",before,dep'), "Deposit edits must preserve before/after history");
-assert(html.includes('function clearHistory()'), "History clear action is missing");
-assert(html.includes('if (!cloudRequirePermission("settings_manage")) return;'), "History clear must require settings permission");
-assert(html.includes('if (!(S.history || []).length)'), "History clear must safely handle empty history");
-assert(html.includes('if (!confirm("') && html.includes("সদস্য, মিল, জমা ও খরচের মূল তথ্য অক্ষত থাকবে") && html.includes("এই কাজটি ফিরিয়ে আনা যাবে না"), "History clear must warn that only activity history is removed and cannot be undone");
-assert(html.includes('S.history = (S.history || []).filter(function(x) { return x.action === "__SYNC_TOMBSTONE__"; }); saveState(); render(); showToast("কার্যক্রমের ইতিহাস মুছে ফেলা হয়েছে")'), "History clear must preserve hidden sync tombstones while clearing visible history");
+assert(app.includes('function depositsHtml(data)'), "Deposit screen renderer is missing");
+assert(app.includes('ui.editingDepositId != null ? S.deposits.find'), "Deposit edit mode must load the selected deposit");
+assert(app.includes('editing ? "✏️ জমার তথ্য বদলান" : "💰 নতুন জমা"'), "Deposit form must clearly distinguish edit and add modes");
+assert(app.includes('onclick="cancelEditDeposit()"'), "Deposit edit mode must provide a cancel action");
+assert(app.includes('cloudHasPermission("deposits_edit")&&cloudCanMutateRecord(S.deposits.find(function(x){return x.id===d.depositId;}))') && app.includes("startEditDeposit("), "Deposit edit action must be permission- and ownership-gated");
+assert(app.includes('cloudRequirePermission(ui.editingDepositId!=null ? "deposits_edit" : "deposits_add")'), "Deposit save must enforce add/edit permission separately");
+assert(app.includes('var before = cloneData(dep); Object.assign(dep,payload); logHistory("সম্পাদনা","জমা",before,dep'), "Deposit edits must preserve before/after history");
+assert(app.includes('function clearHistory()'), "History clear action is missing");
+assert(app.includes('if (!cloudRequirePermission("settings_manage")) return;'), "History clear must require settings permission");
+assert(app.includes('if (!(S.history || []).length)'), "History clear must safely handle empty history");
+assert(app.includes('if (!confirm("') && app.includes("সদস্য, মিল, জমা ও খরচের মূল তথ্য অক্ষত থাকবে") && app.includes("এই কাজটি ফিরিয়ে আনা যাবে না"), "History clear must warn that only activity history is removed and cannot be undone");
+assert(app.includes('S.history = (S.history || []).filter(function(x) { return x.action === "__SYNC_TOMBSTONE__"; }); saveState(); render(); showToast("কার্যক্রমের ইতিহাস মুছে ফেলা হয়েছে")'), "History clear must preserve hidden sync tombstones while clearing visible history");
 console.log("✓ Deposit editing and history clearing regression invariants");
-assert(html.includes('function restoreHistoryRecord(historyId)'), "Admin per-record restore handler is missing");
-assert(html.includes('x.action === "মুছুন"') && html.includes('onclick="restoreHistoryRecord('), "Deleted history entries must expose a restore action");
-assert(html.includes('entry.type==="সদস্য"') && html.includes('snapshot.linkedExpenses'), "Restoring a deleted member must restore linked ledger rows and payer links");
-assert(html.includes('S.cloudProfile.role!=="admin"||S.cloudProfile.status!=="active"'), "Member deletion must be Admin-only in the UI");
-assert(html.includes('S.cloudProfile.role !== "admin" ? "" :') || html.includes('S.cloudProfile.role !== "admin") ? "" :'), "User member list must hide the delete action");
+assert(app.includes('function restoreHistoryRecord(historyId)'), "Admin per-record restore handler is missing");
+assert(app.includes('x.action === "মুছুন"') && app.includes('onclick="restoreHistoryRecord('), "Deleted history entries must expose a restore action");
+assert(app.includes('entry.type==="সদস্য"') && app.includes('snapshot.linkedExpenses'), "Restoring a deleted member must restore linked ledger rows and payer links");
+assert(app.includes('S.cloudProfile.role!=="admin"||S.cloudProfile.status!=="active"'), "Member deletion must be Admin-only in the UI");
+assert(app.includes('S.cloudProfile.role !== "admin" ? "" :') || app.includes('S.cloudProfile.role !== "admin") ? "" :'), "User member list must hide the delete action");
 const memberRestoreSql = read("supabase/migrations/202612230002_admin_restore_and_member_delete_guard.sql");
 assert(memberRestoreSql.includes("সদস্য মুছে ফেলার অনুমতি শুধু Admin-এর আছে"), "Database must enforce Admin-only member deletion");
 assert(memberRestoreSql.includes("mess_owned_array_change_allowed"), "Member delete restriction must preserve existing record ownership enforcement");
@@ -224,14 +225,14 @@ assert(permissionMatrixAuditSql.includes("p.permissions -> permission_key = 'tru
 assert(permissionMatrixAuditSql.includes("mess_authorized_owned_array_change_allowed"), "Database trigger must enforce per-operation permission and record ownership");
 assert(permissionMatrixAuditSql.includes("'meals_add','meals_edit','meals_delete'") && permissionMatrixAuditSql.includes("'deposits_add','deposits_edit','deposits_delete'") && permissionMatrixAuditSql.includes("'expenses_add','expenses_edit','expenses_delete'"), "Database trigger must enforce separate add/edit/delete permissions");
 assert(permissionMatrixAuditSql.includes("সদস্য মুছে ফেলার অনুমতি শুধু Admin-এর আছে"), "Only Admin may delete members");
-assert(html.includes('(শুধু Admin)') && html.includes('["backup_restore","ব্যাকআপ Restore"]') && html.includes('var adminOnly=item[0]==="backup_restore"') && html.includes("adminOnly?' disabled':''"), "Backup restore must be visibly Admin-only in the permission editor");
-assert(html.includes('if(!cloudRequirePermission("members_manage"))return;var m=memberById(id)'), "Member edit entry point must check permission");
-assert(html.includes('if(!cloudRequirePermission("expenses_edit"))return;'), "Expense edit entry point must check permission");
-assert(html.includes('var canManageMembers=cloudHasPermission("members_manage")') && html.includes('if (editing && canManageMembers)'), "Member add/edit forms must be hidden without members_manage");
-assert(html.includes('var canSubmitExpense=cloudHasPermission(editing?"expenses_edit":"expenses_add")'), "Expense form must be hidden without the relevant add/edit permission");
-assert(html.includes('var canSubmitDeposit=cloudHasPermission(editing?"deposits_edit":"deposits_add")'), "Deposit form must be hidden without the relevant add/edit permission");
-assert(html.includes('if(key==="backup_restore")return false;') && html.includes('var canRestore=!S.cloudSession||(S.cloudProfile&&S.cloudProfile.role==="admin"'), "Backup restore must remain Admin-only in client permissions and settings");
-assert(html.includes('var mealRow=S.meals.find') && html.includes('var canDecreaseMeal=canMutateMeal&&cloudHasPermission(c<=0.5?"meals_delete":"meals_edit")'), "Meal controls must respect per-operation permissions and record ownership");
+assert(app.includes('(শুধু Admin)') && app.includes('["backup_restore","ব্যাকআপ Restore"]') && app.includes('var adminOnly=item[0]==="backup_restore"') && app.includes("adminOnly?' disabled':''"), "Backup restore must be visibly Admin-only in the permission editor");
+assert(app.includes('if(!cloudRequirePermission("members_manage"))return;var m=memberById(id)'), "Member edit entry point must check permission");
+assert(app.includes('if(!cloudRequirePermission("expenses_edit"))return;'), "Expense edit entry point must check permission");
+assert(app.includes('var canManageMembers=cloudHasPermission("members_manage")') && app.includes('if (editing && canManageMembers)'), "Member add/edit forms must be hidden without members_manage");
+assert(app.includes('var canSubmitExpense=cloudHasPermission(editing?"expenses_edit":"expenses_add")'), "Expense form must be hidden without the relevant add/edit permission");
+assert(app.includes('var canSubmitDeposit=cloudHasPermission(editing?"deposits_edit":"deposits_add")'), "Deposit form must be hidden without the relevant add/edit permission");
+assert(app.includes('if(key==="backup_restore")return false;') && app.includes('var canRestore=!S.cloudSession||(S.cloudProfile&&S.cloudProfile.role==="admin"'), "Backup restore must remain Admin-only in client permissions and settings");
+assert(app.includes('var mealRow=S.meals.find') && app.includes('var canDecreaseMeal=canMutateMeal&&cloudHasPermission(c<=0.5?"meals_delete":"meals_edit")'), "Meal controls must respect per-operation permissions and record ownership");
 assert(!cloudSource.includes('"backup_restore","settings_manage","user_management","approval_manage"'), "Unsupported or Admin-only permissions must not be grantable through the User permission API");
 console.log("✓ Permission Matrix frontend and database enforcement regression invariants");
 
@@ -243,8 +244,8 @@ assert(cloudSource.includes('await c.auth.signOut({scope:"local"})'), "Logout mu
 assert(cloudSource.includes("clearPersistedAuth();revision=0;"), "Logout must clear persisted auth state and reset the revision");
 assert(cloudSource.includes('if(item.userId!==userId)throw new Error("অন্য অ্যাকাউন্টের অপেক্ষমাণ ডেটা সিঙ্ক করা যাবে না")'), "Pending data must never sync under a different account");
 assert(!cloudSource.includes("if(item.blocked)return {synced:false,pending:true,blocked:true}"), "Blocked offline snapshots must be re-evaluated when a baseline becomes available");
-assert(html.includes('async function cloudLoadUsers(){if(!S.cloudProfile||S.cloudProfile.role!=="admin"||S.cloudProfile.status!=="active")'), "User list refresh must require an active Admin");
-assert(html.includes('if(!S.cloudProfile||S.cloudProfile.role!=="admin"||S.cloudProfile.status!=="active"){showToast("শুধু সক্রিয় Admin অ্যাকাউন্ট পরিবর্তন করতে পারবেন")'), "Role/status changes must require an active Admin");
+assert(app.includes('async function cloudLoadUsers(){if(!S.cloudProfile||S.cloudProfile.role!=="admin"||S.cloudProfile.status!=="active")'), "User list refresh must require an active Admin");
+assert(app.includes('if(!S.cloudProfile||S.cloudProfile.role!=="admin"||S.cloudProfile.status!=="active"){showToast("শুধু সক্রিয় Admin অ্যাকাউন্ট পরিবর্তন করতে পারবেন")'), "Role/status changes must require an active Admin");
 assert(cloudSource.includes("if(Number(item.baseRevision)!==revision){") && cloudSource.includes("const baseSnapshot=item.baseSnapshot||(baseRecord&&baseRecord.snapshot)") && cloudSource.includes("if(!baseSnapshot)"), "Pending sync must merge against its captured baseline and preserve older data when no baseline exists");
 const mergeStart = html.indexOf("function mergeCloudSnapshots(base,local,remote){");
 const mergeEnd = html.indexOf("function cloudPayloadFromRemote(d){", mergeStart);
@@ -259,11 +260,11 @@ assert(onlineMerged.history.some(x => x.action === "__SYNC_TOMBSTONE__" && x.typ
 assert(onlineMerged.deposits.some(x => x.id === 2) && onlineMerged.expenses.some(x => x.id === 3), "Online merge must preserve independent additions from both devices");
 console.log("✓ Online/offline delete conflict and independent-change merge regression tests");
 assert(cloudSource.includes('tombstoneAction="__SYNC_TOMBSTONE__"') && cloudSource.includes("A deletion on either device wins over a concurrent edit"), "Delete-versus-edit conflicts must create durable record tombstones");
-assert(html.includes('return x.action !== "__SYNC_TOMBSTONE__"') && html.includes('return x.action === "__SYNC_TOMBSTONE__"'), "Internal sync tombstones must stay hidden and survive clearing visible history");
+assert(app.includes('return x.action !== "__SYNC_TOMBSTONE__"') && app.includes('return x.action === "__SYNC_TOMBSTONE__"'), "Internal sync tombstones must stay hidden and survive clearing visible history");
 assert(cloudSource.includes("async function flushPendingState(currentState)") && cloudSource.includes("item.state=JSON.parse(JSON.stringify(currentState))"), "Reconnect must flush the latest local snapshot, not an older queued copy");
 assert(cloudSource.includes("await writePending(key,item);") && cloudSource.includes("Persist the freshest local state before attempting network writes"), "Pending sync must persist the latest local edits before every retry");
-assert(html.includes("flushPendingState(cloudPayload())"), "Login and reconnect must pass the latest persisted state to pending sync");
-assert(html.includes("flushPendingState(localOwner===userId?cloudPayload():null)"), "Pending sync must not substitute another account's local state into the current account queue");
+assert(app.includes("flushPendingState(cloudPayload())"), "Login and reconnect must pass the latest persisted state to pending sync");
+assert(app.includes("flushPendingState(localOwner===userId?cloudPayload():null)"), "Pending sync must not substitute another account's local state into the current account queue");
 assert(cloudSource.includes('conflict.code="SYNC_CONFLICT";throw conflict;'), "Revision conflicts must be surfaced to the caller");
 assert(cloudSource.includes('if(!item.state||!Array.isArray(item.state.members)||!Array.isArray(item.state.meals))throw new Error("অপেক্ষমাণ ডেটার কাঠামো সঠিক নয়")'), "Malformed pending snapshots must not be uploaded");
 assert(cloudSource.includes("expected=revision;") && cloudSource.includes("p_expected_revision:expected"), "Cloud writes must use optimistic revision matching");
@@ -272,13 +273,13 @@ assert(cloudSource.includes("const requestClient=requireClient(),snapshot=JSON.p
 assert(cloudSource.includes("snapshot=JSON.parse(JSON.stringify(state))"), "Queued cloud writes must capture immutable state snapshots");
 assert(cloudSource.includes("const pending=pushQueue.then(run,run);") && cloudSource.includes("pushQueue=pending.then(()=>undefined,()=>undefined);"), "A failed write must not poison the serialized write queue");
 assert(!cloudSource.includes("return pushState(state)"), "RPC fallback must not recursively enqueue and deadlock the write queue");
-assert(html.includes("CLOUD_BASELINE_PREFIX") && html.includes("writeCloudBaseline(userId,remoteRevision,snapshot)"), "Last synced state and revision must persist across app refreshes");
-assert(html.includes("function cloudSnapshotHash(snapshot)") && html.includes("hash:cloudSnapshotHash(snapshot)") && html.includes("snapshot:snapshot"), "Persist the baseline fingerprint and snapshot required for safe three-way merge");
-assert(html.includes("localOwner===userId&&baseline&&cloudSnapshotHash(localSnapshot)!==baseline.hash"), "Login must detect local changes left unsynced before a refresh");
-assert(html.includes("function cloudPayloadFromRemote(d)") && html.includes("cloudSnapshotHash(localSnapshot)===cloudSnapshotHash(remoteSnapshot)"), "Login must recognize a write committed before its acknowledgement was interrupted");
-assert(html.includes("await syncLocalChangesNow();var remote=await window.MessCloud.pullState()"), "Manual refresh must upload local changes before pulling server state");
-assert(html.includes("if(JSON.stringify(cloudPayload())!==lastCloudSnapshot)"), "Realtime must not overwrite unsynced local changes");
-assert(html.includes("cloudSyncInFlight>0"), "Realtime must ignore notifications while a local write is in flight");
+assert(app.includes("CLOUD_BASELINE_PREFIX") && app.includes("writeCloudBaseline(userId,remoteRevision,snapshot)"), "Last synced state and revision must persist across app refreshes");
+assert(app.includes("function cloudSnapshotHash(snapshot)") && app.includes("hash:cloudSnapshotHash(snapshot)") && app.includes("snapshot:snapshot"), "Persist the baseline fingerprint and snapshot required for safe three-way merge");
+assert(app.includes("localOwner===userId&&baseline&&cloudSnapshotHash(localSnapshot)!==baseline.hash"), "Login must detect local changes left unsynced before a refresh");
+assert(app.includes("function cloudPayloadFromRemote(d)") && app.includes("cloudSnapshotHash(localSnapshot)===cloudSnapshotHash(remoteSnapshot)"), "Login must recognize a write committed before its acknowledgement was interrupted");
+assert(app.includes("await syncLocalChangesNow();var remote=await window.MessCloud.pullState()"), "Manual refresh must upload local changes before pulling server state");
+assert(app.includes("if(JSON.stringify(cloudPayload())!==lastCloudSnapshot)"), "Realtime must not overwrite unsynced local changes");
+assert(app.includes("cloudSyncInFlight>0"), "Realtime must ignore notifications while a local write is in flight");
 const profileSyncStart = html.indexOf("function syncCloudProfilesToMembers(profiles)");
 const profileSyncEnd = html.indexOf("var cloudPermissionTarget", profileSyncStart);
 const profileSyncBlock = html.slice(profileSyncStart, profileSyncEnd);
@@ -320,7 +321,7 @@ for (const file of ["src/cloud-sync.js", "src/native-share.js", "www/service-wor
 }
 console.log("✓ JavaScript source syntax checks");
 
-const backupValidatorMatch = html.match(/function validateBackupPayload\(payload\) \{[\s\S]*?\n      \}/);
+const backupValidatorMatch = app.match(/function validateBackupPayload\(payload\) \{[\s\S]*?\n      \}/);
 assert(backupValidatorMatch, "Backup restore must use the shared payload validator");
 const validateBackupPayload = vm.runInNewContext(backupValidatorMatch[0] + "; validateBackupPayload", { Number, Array, Object, Error });
 const validBackup = { app:"Mess Manager", version:1, state:{
@@ -354,15 +355,15 @@ for (const [payload, label] of invalidBackups) {
   assert(rejected, "Backup validator must reject " + label);
 }
 console.log("✓ Backup/restore payload validation regression tests (" + (invalidBackups.length + 1) + " cases)");
-assert(html.includes("function backupRestorePreviewText(d, payload, sourceLabel)"), "Restore must present a dry-run summary before replacing data");
-assert(html.includes('backupRestorePreviewText(d, payload, "ব্যাকআপ")') && html.includes('backupRestorePreviewText(d, payload, "নিরাপত্তা কপি")'), "Both imported backups and safety snapshots must use the same preview");
-assert(html.includes("বর্তমান → ব্যাকআপ") && html.includes("depositTotal") && html.includes("expenseTotal"), "Restore preview must compare current and incoming record counts and financial totals");
-assert(html.includes("ব্যাকআপের মেসের নাম বর্তমান মেসের নামের সঙ্গে মিলছে না"), "Restore preview must warn when the displayed mess names differ");
+assert(app.includes("function backupRestorePreviewText(d, payload, sourceLabel)"), "Restore must present a dry-run summary before replacing data");
+assert(app.includes('backupRestorePreviewText(d, payload, "ব্যাকআপ")') && app.includes('backupRestorePreviewText(d, payload, "নিরাপত্তা কপি")'), "Both imported backups and safety snapshots must use the same preview");
+assert(app.includes("বর্তমান → ব্যাকআপ") && app.includes("depositTotal") && app.includes("expenseTotal"), "Restore preview must compare current and incoming record counts and financial totals");
+assert(app.includes("ব্যাকআপের মেসের নাম বর্তমান মেসের নামের সঙ্গে মিলছে না"), "Restore preview must warn when the displayed mess names differ");
 
-assert(html.includes('id="global-sync-indicator"') && html.includes('id="global-sync-primary"'), "Signed-in users must see a global sync status indicator");
-assert(html.includes("async function refreshGlobalSyncIndicator()") && html.includes('window.MessCloud.getPendingSyncInfo()'), "Global sync status must show the current user's pending snapshot state");
-assert(html.includes('window.addEventListener("offline",refreshGlobalSyncIndicator)') && html.includes('window.addEventListener("online",function(){if(!cloudOfflineMode)scheduleCloudSync();refreshGlobalSyncIndicator();})'), "Global sync indicator must update when connectivity changes");
-assert(html.includes("সর্বশেষ Sync:") && html.includes("১টি পরিবর্তনের Snapshot অপেক্ষমাণ"), "Global sync indicator must show last successful sync and pending snapshot state");
+assert(app.includes('id="global-sync-indicator"') && app.includes('id="global-sync-primary"'), "Signed-in users must see a global sync status indicator");
+assert(app.includes("async function refreshGlobalSyncIndicator()") && app.includes('window.MessCloud.getPendingSyncInfo()'), "Global sync status must show the current user's pending snapshot state");
+assert(app.includes('window.addEventListener("offline",refreshGlobalSyncIndicator)') && app.includes('window.addEventListener("online",function(){if(!cloudOfflineMode)scheduleCloudSync();refreshGlobalSyncIndicator();})'), "Global sync indicator must update when connectivity changes");
+assert(app.includes("সর্বশেষ Sync:") && app.includes("১টি পরিবর্তনের Snapshot অপেক্ষমাণ"), "Global sync indicator must show last successful sync and pending snapshot state");
 
 
 
