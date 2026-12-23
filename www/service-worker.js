@@ -1,4 +1,4 @@
-const CACHE = "mess-manager-shell-v7";
+const CACHE = "mess-manager-shell-v8";
 const ASSETS = [
   "./",
   "./index.html",

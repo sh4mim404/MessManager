@@ -141,7 +141,9 @@ function createPendingSnapshotId(){
 }
 async function enqueuePendingState(state,blocked){
  const userId=await getCurrentUserId();if(!userId)throw new Error("অফলাইন পরিবর্তন সংরক্ষণের জন্য আগে লগইন করুন");
- const key=pendingKey(userId),item={userId,snapshotId:createPendingSnapshotId(),createdAt:new Date().toISOString(),state,blocked:!!blocked,baseRevision:revision};
+ const baselineKey="mess-manager-cloud-baseline-v1:"+String(userId);let baseline=null;
+ try{baseline=JSON.parse(localStorage.getItem(baselineKey)||"null")}catch(_){}
+ const key=pendingKey(userId),item={userId,snapshotId:createPendingSnapshotId(),createdAt:new Date().toISOString(),state:JSON.parse(JSON.stringify(state)),blocked:false,baseRevision:Number(baseline&&baseline.revision)||revision,baseSnapshot:baseline&&typeof baseline.snapshot==="string"?baseline.snapshot:null};
  await writePending(key,item);
  return {pending:true,createdAt:item.createdAt};
 }
@@ -151,20 +153,35 @@ async function getPendingSyncInfo(){
  catch(_){return {pending:true,count:1,corrupt:true}}
 }
 function mergePendingSnapshots(base,local,remote){
- const out={};
+ const out={},tombstoneAction="__SYNC_TOMBSTONE__";
+ const remoteHistory=remote.history||[],localHistory=local.history||[];
+ const mergedHistory=remoteHistory.concat(localHistory.filter(x=>!remoteHistory.some(y=>JSON.stringify(y)===JSON.stringify(x))));
  for(const key of ["members","deposits","expenses","meals"]){
   const b=base[key]||[],l=local[key]||[],r=remote[key]||[],ids=[],seen=new Set(),bm=new Map(),lm=new Map(),rm=new Map();
   [b,l,r].forEach(rows=>rows.forEach(x=>{const id=String(x.id);if(!seen.has(id)){seen.add(id);ids.push(id)}}));
   b.forEach(x=>bm.set(String(x.id),x));l.forEach(x=>lm.set(String(x.id),x));r.forEach(x=>rm.set(String(x.id),x));
   out[key]=[];
-  ids.forEach(id=>{const bv=bm.get(id),lv=lm.get(id),rv=rm.get(id),lc=JSON.stringify(lv)===JSON.stringify(bv),rc=JSON.stringify(rv)===JSON.stringify(bv);let chosen;
-   if(lc)chosen=rv;else if(rc)chosen=lv;else if(!lv)chosen=rv;else if(!rv)chosen=lv;else chosen=(Date.parse(rv.updatedAt||"")||0)>(Date.parse(lv.updatedAt||"")||0)?rv:lv;
+  ids.forEach(id=>{
+   const bv=bm.get(id),lv=lm.get(id),rv=rm.get(id);
+   const lc=JSON.stringify(lv)===JSON.stringify(bv),rc=JSON.stringify(rv)===JSON.stringify(bv);
+   let chosen;
+   if(bv&&(!lv||!rv)){
+    // A deletion on either device wins over a concurrent edit. Keep a durable
+    // hidden tombstone so a later stale snapshot cannot resurrect this ID.
+    chosen=undefined;
+    const already=mergedHistory.some(x=>x.action===tombstoneAction&&x.type===key&&String(x.recordId)===id);
+    if(!already)mergedHistory.push({id:"tombstone:"+key+":"+id,action:tombstoneAction,type:key,recordId:id,at:new Date().toISOString(),before:bv,after:null});
+   }else if(lc)chosen=rv;
+   else if(rc)chosen=lv;
+   else if(!lv)chosen=rv;
+   else if(!rv)chosen=lv;
+   else chosen=(Date.parse(rv.updatedAt||"")||0)>(Date.parse(lv.updatedAt||"")||0)?rv:lv;
    if(chosen)out[key].push(chosen);
   });
  }
  for(const k of ["month","preparerName","settings"])out[k]=JSON.stringify(local[k])===JSON.stringify(base[k])?remote[k]:local[k];
  out.nextId=Math.max(Number(local.nextId)||1,Number(remote.nextId)||1);
- out.history=(remote.history||[]).concat((local.history||[]).filter(x=>!(remote.history||[]).some(y=>JSON.stringify(x)===JSON.stringify(y)))).slice(-500);
+ out.history=mergedHistory.filter(x=>x.action===tombstoneAction).concat(mergedHistory.filter(x=>x.action!==tombstoneAction).slice(-500));
  return out;
 }
 async function flushPendingState(currentState){
@@ -177,15 +194,23 @@ async function flushPendingState(currentState){
  // if the user made another change just before closing the app.
  if(currentState&&typeof currentState==="object"&&!Array.isArray(currentState)){
   item.state=JSON.parse(JSON.stringify(currentState));
-  if(item.blocked)await writePending(key,item);
+  // Persist the freshest local state before attempting network writes so a
+  // second failure cannot leave an older queued snapshot behind.
+  await writePending(key,item);
  }
  if(!item.state||!Array.isArray(item.state.members)||!Array.isArray(item.state.meals))throw new Error("অপেক্ষমাণ ডেটার কাঠামো সঠিক নয়");
  if(Number(item.baseRevision)!==revision){
   const remote=await pullState(),baselineKey="mess-manager-cloud-baseline-v1:"+String(userId);let baseRecord=null;
   try{baseRecord=JSON.parse(localStorage.getItem(baselineKey)||"null")}catch(_){}
-  if(!baseRecord||!baseRecord.snapshot){item.blocked=true;await writePending(key,item);const conflict=new Error("পুরোনো Sync ভিত্তি নেই; নিরাপদে স্বয়ংক্রিয় Merge করা যাচ্ছে না");conflict.code="SYNC_CONFLICT";throw conflict;}
-  const base=JSON.parse(baseRecord.snapshot),remoteState=remote.data||remote,merged=mergePendingSnapshots(base,item.state,remoteState);
-  item.state=merged;item.baseRevision=Number(remote.revision)||revision;item.blocked=false;await writePending(key,item);
+  const baseSnapshot=item.baseSnapshot||(baseRecord&&baseRecord.snapshot);
+  if(!baseSnapshot){
+   // Older queued data may not have a common ancestor. Never overwrite newer
+   // server data blindly; keep the queue for a later automatic retry.
+   const conflict=new Error("পুরোনো Offline পরিবর্তনের ভিত্তি অনুপস্থিত; ডেটা নিরাপদে রাখা হয়েছে");
+   conflict.code="SYNC_CONFLICT";throw conflict;
+  }
+  const base=JSON.parse(baseSnapshot),remoteState=remote.data||remote,merged=mergePendingSnapshots(base,item.state,remoteState);
+  item.state=merged;item.baseRevision=Number(remote.revision)||revision;item.baseSnapshot=JSON.stringify(remoteState);item.blocked=false;await writePending(key,item);
  }
  const result=await pushState(item.state);
  // Remove only if no newer snapshot replaced this one while the request was running.

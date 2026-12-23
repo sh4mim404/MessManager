@@ -87,7 +87,7 @@
       nav.tabs{ position:fixed; bottom:0; left:0; right:0; z-index:10; background:var(--surface);
         border-top:1px solid var(--border);
         padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)); }
-      nav.tabs .inner{ max-width:48rem; margin:0 auto; display:grid; grid-template-columns:repeat(7,1fr); }
+      nav.tabs .inner{ max-width:48rem; margin:0 auto; display:grid; grid-template-columns:repeat(6,1fr); }
       nav.tabs button{ display:flex; flex-direction:column; align-items:center; gap:0; padding:.5rem 0;
         background:none; border:0; font-size:.875rem; font-weight:600; color:var(--dim); }
       nav.tabs button[aria-current="page"]{ color:var(--accent); }
@@ -166,7 +166,7 @@
       .profile-avatar-fallback{display:flex;align-items:center;justify-content:center;font-size:2.5rem;font-weight:700;color:#087e68}
       .profile-form{display:flex;flex-direction:column;gap:.55rem}.profile-form .input{margin-bottom:.35rem}
       .profile-action{min-height:2.8rem}.profile-email{overflow-wrap:anywhere}
-      @media(max-width:390px){nav.tabs .inner{grid-template-columns:repeat(7,minmax(0,1fr))}nav.tabs button{font-size:.68rem}.profile-avatar{width:6rem;height:6rem}}
+      @media(max-width:390px){nav.tabs .inner{grid-template-columns:repeat(6,minmax(0,1fr))}nav.tabs button{font-size:.68rem}.profile-avatar{width:6rem;height:6rem}}
       @media print {
         nav.tabs, .monthbtn, .notice-bar, #toast-slot, .card button, .filebtn { display:none !important; }
         body { background:#fff !important; color:#000 !important; }
@@ -192,7 +192,15 @@
       .input{min-height:3rem;border-radius:.9rem;border-color:var(--border);background:var(--surface);transition:border-color .15s ease,box-shadow .15s ease}
       .input:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 12%,transparent)}
       label.f{font-weight:600;letter-spacing:-.01em}
-      header{gap:.55rem;padding:1rem 0 1.1rem}
+      header{gap:.45rem;padding:1rem 0 1.1rem}
+      .header-profile{flex:0 0 2.65rem;width:2.65rem;height:2.65rem;padding:0;border:2px solid var(--border);border-radius:50%;overflow:hidden;background:var(--surface);box-shadow:var(--shadow-sm);display:flex;align-items:center;justify-content:center}
+      .header-profile[hidden]{display:none}
+      .header-profile img{width:100%;height:100%;object-fit:cover}
+      .header-profile .profile-avatar-fallback{width:100%;height:100%;font-size:1rem}
+      .profile-avatar-picker{position:relative;display:inline-flex;cursor:pointer;border-radius:50%;outline-offset:4px}
+      .profile-avatar-picker:after{content:"📷";position:absolute;right:0;bottom:0;width:2rem;height:2rem;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:white;border:3px solid var(--surface);font-size:.9rem}
+      .profile-preview-actions{display:flex;gap:.6rem;justify-content:center;flex-wrap:wrap}
+      .profile-avatar-picker input{display:none}
       header h1{display:flex;align-items:center;justify-content:center;gap:.45rem;font-size:1.28rem;letter-spacing:-.035em}
       header h1 img{width:2.5rem!important;height:2.5rem!important;border-radius:.8rem!important;box-shadow:0 4px 12px rgba(7,94,80,.14)}
       header .month{font-size:.9rem;font-weight:600}
@@ -240,7 +248,7 @@
         nav.tabs button{flex:1 0 4.15rem;min-width:4.15rem;min-height:3.85rem;scroll-snap-align:center;font-size:.7rem;white-space:nowrap}
         nav.tabs button[aria-current="page"]:before{left:27%;right:27%}
       }
-      @media(min-width:521px){nav.tabs .inner{grid-template-columns:repeat(8,minmax(0,1fr))}}
+      @media(min-width:521px){nav.tabs .inner{grid-template-columns:repeat(6,minmax(0,1fr))}}
       @media(max-width:350px){nav.tabs button{flex-basis:3.85rem;min-width:3.85rem;font-size:.66rem}}
 \n    </style>
   </head>
@@ -253,6 +261,7 @@
           <p class="month" id="month-label"></p>
         </div>
         <button class="monthbtn" aria-label="পরের মাস" onclick="shiftMonthUI(1)">›</button>
+        <button id="header-profile" class="header-profile" type="button" aria-label="আমার প্রোফাইল" onclick="goTab('my-profile')" hidden></button>
       </header>
 
       <div id="app"></div>
@@ -277,8 +286,7 @@
         { id: "expense", label: "খরচ", icon: "🛒" },
         { id: "deposit", label: "জমা", icon: "💰" },
         { id: "members", label: "সদস্য", icon: "👥" },
-        { id: "settings", label: "সেটিংস", icon: "⚙️" },
-        { id: "my-profile", label: "প্রোফাইল", icon: "👤" }
+        { id: "settings", label: "সেটিংস", icon: "⚙️" }
       ];
 
       /* সব ডেটা শুধু এই পেজের মেমোরিতে — রিলোডে মুছে যাবে */
@@ -556,6 +564,14 @@
       function render() {
         applyTheme(); document.body.dataset.cloudRole = S.cloudProfile ? (S.cloudProfile.status === "active" ? S.cloudProfile.role : "user") : "local"; document.body.dataset.cloudGate = (!S.cloudSession || !S.cloudProfile || S.cloudProfile.status!=="active" || !S.cloudProfile.name || !S.cloudProfile.phone) ? "auth" : "open"; saveState(); document.title = (S.settings.messName || "মেস ম্যানেজার") + " · হিসাব";
         $("month-label").textContent = monthLabel(S.month); var brand=$("brand-title"); if(brand) brand.textContent=S.settings.messName||"মেস ম্যানেজার";
+        var profileButton=$("header-profile");
+        if(profileButton){
+          if(S.cloudProfile&&S.cloudProfile.status==="active"){
+            var profileInitial=esc((S.cloudProfile.name||S.cloudProfile.email||"U").slice(0,1).toUpperCase());
+            profileButton.innerHTML=S.cloudProfile.profile_image?'<img src="'+esc(S.cloudProfile.profile_image)+'" alt="প্রোফাইল">':'<span class="profile-avatar-fallback">'+profileInitial+'</span>';
+            profileButton.hidden=false;
+          }else{profileButton.hidden=true;profileButton.innerHTML="";}
+        }
         if(cloudSessionRestoring){
           $("tabs").innerHTML="";
           $("app").innerHTML = '<section class="card stack-sm" role="status" aria-live="polite" style="max-width:420px;margin:12vh auto;text-align:center;padding:2rem"><div style="font-size:2rem">☁️</div><h2 class="sec">অ্যাকাউন্ট যাচাই হচ্ছে</h2><p class="small dim">আপনার আগের সেশন পুনরুদ্ধার করা হচ্ছে। একটু অপেক্ষা করুন…</p></section>';
@@ -1023,7 +1039,7 @@
               '<span class="small dim" style="display:block">' + esc(m.phone || "নম্বর নেই") +
               " · জমা " + taka(m.deposit) + " · মিল " + num(m.meals) + " · ব্যক্তিগত তথ্য ›</span></span></button>" +
               '<button class="iconbtn" aria-label="' + esc(m.name) + '-এর তথ্য বদলান" onclick="startEditMember(' + m.id + ')">✏️</button>' +
-              '<button class="iconbtn" aria-label="' + esc(m.name) + '-কে মুছুন" onclick="askDeleteMember(' + m.id + ')">🗑</button></div>';
+              (S.cloudSession && (!S.cloudProfile || S.cloudProfile.role !== "admin") ? "" : '<button class="iconbtn" aria-label="' + esc(m.name) + '-কে মুছুন" onclick="askDeleteMember(' + m.id + ')">🗑</button>') + '</div>';
             if (ui.confirmDeleteId === m.id) {
               row += '<div class="confirm"><p style="font-weight:500;margin:0 0 .5rem">' + esc(m.name) +
                 "-কে মুছলে তার সব জমা ও মিলের হিসাবও মুছে যাবে। নিশ্চিত?</p>" +
@@ -1073,6 +1089,7 @@
       }
       function askDeleteMember(id) { ui.confirmDeleteId = id; render(); }
       function deleteMember(id) {
+        if(S.cloudSession&&(!S.cloudProfile||S.cloudProfile.role!=="admin"||S.cloudProfile.status!=="active")){showToast("শুধু সক্রিয় Admin সদস্য মুছতে পারবেন");return;}
         if(!cloudRequirePermission("members_manage")||!cloudRequirePermission("meals_delete")||!cloudRequirePermission("deposits_delete")||!cloudRequirePermission("expenses_edit"))return;
         var oldMember = memberById(id);if(oldMember&&!cloudCanMutateRecord(oldMember)){showToast("শুধু নিজের তৈরি সদস্য মুছতে পারবেন");return;}
         if(!S.cloudProfile||S.cloudProfile.role!=="admin"){var linkedOtherData=S.deposits.some(function(d){return d.memberId===id&&!cloudCanMutateRecord(d);})||S.meals.some(function(m){return m.memberId===id&&!cloudCanMutateRecord(m);})||S.expenses.some(function(e){return e.paidBy===id&&!cloudCanMutateRecord(e);});if(linkedOtherData){showToast("এই সদস্যের সঙ্গে অন্য ব্যবহারকারীর তৈরি তথ্য যুক্ত আছে—Admin-এর সাহায্য নিন");return;}}
@@ -1093,7 +1110,6 @@
       var cloudSyncTimer = null;
       var cloudApplyingRemote = false;
       var cloudUsersCache = [];
-      var pendingReviewData = null;
       var cloudPermissionCache = {};
       var lastCloudSnapshot = null;
       function cloudCanMutateRecord(record){if(!S.cloudSession)return true;if(!S.cloudProfile||S.cloudProfile.status!=="active")return false;if(S.cloudProfile.role==="admin")return true;return !!record&&!!S.cloudSession.user&&record.ownerUserId===S.cloudSession.user.id;}
@@ -1231,25 +1247,6 @@
           finally{cloudSyncInFlight=Math.max(0,cloudSyncInFlight-1);}
         },900);
       }
-      function pendingReviewHtml(){
-        if(!pendingReviewData||!pendingReviewData.pending)return '<section class="card stack-sm"><h3 class="sec">অপেক্ষমাণ পরিবর্তন</h3><p class="small dim">এই Admin অ্যাকাউন্টের জন্য কোনো অপেক্ষমাণ পরিবর্তন নেই। অন্য অ্যাকাউন্ট বা অন্য ডিভাইসের Local Pending এখানে দেখা যাবে না।</p></section>';
-        var r=pendingReviewData,st=r.state||{},cur=r.current||{},count=function(a){return Array.isArray(a)?a.length:0;};
-        return '<section class="card stack-sm"><h3 class="sec">🔎 পরিবর্তন যাচাই</h3><p class="small dim">তৈরির সময়: '+esc(r.createdAt||"অজানা")+'</p><div class="settings-stat"><span>ভিত্তি Revision</span><strong>'+r.baseRevision+'</strong></div><div class="settings-stat"><span>সার্ভারের বর্তমান Revision</span><strong>'+r.currentRevision+'</strong></div><div class="settings-stat"><span>সদস্য · জমা · খরচ · মিল (অপেক্ষমাণ)</span><strong>'+count(st.members)+' · '+count(st.deposits)+' · '+count(st.expenses)+' · '+count(st.meals)+'</strong></div><div class="settings-stat"><span>সদস্য · জমা · খরচ · মিল (সার্ভার)</span><strong>'+count(cur.members)+' · '+count(cur.deposits)+' · '+count(cur.expenses)+' · '+count(cur.meals)+'</strong></div>'+(r.canApprove?'<p class="small">Revision মিলে গেছে। যাচাই শেষে Approve করা যাবে।</p>':'<p class="err">সার্ভারে এর মধ্যে নতুন পরিবর্তন এসেছে। নিরাপত্তার জন্য Approve বন্ধ আছে। Reject করতে পারবেন; Approve করার আগে হিসাব ম্যানুয়ালি মিলিয়ে নতুন সমন্বয় প্রয়োজন।</p>')+'<div class="grid2"><button class="btn cloud-action" onclick="cloudApprovePending()" '+(!r.canApprove?'disabled':'')+'>Approve ও Sync</button><button class="btn-ghost cloud-action" onclick="cloudRejectPending()">Reject</button></div><button class="btn-ghost cloud-action" onclick="cloudLoadPendingReview()">আবার যাচাই</button></section>';
-      }
-      async function cloudLoadPendingReview(){
-        try{pendingReviewData=await window.MessCloud.getPendingSyncReview();render();if(!pendingReviewData.pending)showToast("কোনো অপেক্ষমাণ পরিবর্তন নেই");}
-        catch(e){showToast(e.message||"Review তথ্য আনা যায়নি");}
-      }
-      async function cloudApprovePending(){
-        if(!confirm("অপেক্ষমাণ সম্পূর্ণ হিসাবটি সার্ভারে Sync করবেন?"))return;
-        try{var result=await window.MessCloud.approvePendingSync();var remote=await window.MessCloud.pullState();if(remote.data&&Array.isArray(remote.data.members)){applyCloudPayload(remote.data,remote.revision);S.cloudReady=true;}pendingReviewData=null;render();showToast("পরিবর্তন Approve ও Sync হয়েছে ✓");}
-        catch(e){showToast(e.message||"Approve করা যায়নি");}
-      }
-      async function cloudRejectPending(){
-        if(!confirm("অপেক্ষমাণ পরিবর্তন বাতিল করবেন? সার্ভারের বর্তমান হিসাব অপরিবর্তিত থাকবে।"))return;
-        try{await window.MessCloud.rejectPendingSync();var remote=await window.MessCloud.pullState();if(remote.data&&Array.isArray(remote.data.members)){applyCloudPayload(remote.data,remote.revision);S.cloudReady=true;}pendingReviewData=null;render();showToast("অপেক্ষমাণ পরিবর্তন Reject হয়েছে; সার্ভারের হিসাব ফিরিয়ে আনা হয়েছে");}
-        catch(e){showToast(e.message||"Reject করা যায়নি");}
-      }
       function cloudPanelHtml(){
         var cfg=window.MessCloud&&window.MessCloud.getConfig();
         if(!cfg)return '<section class="card stack-sm"><h2 class="sec">☁️ Admin / User ও Online Sync</h2><p class="small dim">অনলাইন সিস্টেম চালু করতে Supabase Project URL ও Publishable Key দিন। এগুলো Supabase Dashboard → Project Settings → API থেকে পাবেন।</p><label class="f">Project URL</label><input id="cloud-url" class="input" type="url" placeholder="https://your-project.supabase.co"><label class="f">Publishable / anon key</label><input id="cloud-key" class="input" type="password" autocomplete="off" placeholder="sb_publishable_..."><button class="btn cloud-action" onclick="cloudConfigure()">অনলাইন সংযোগ সেটআপ</button></section>';
@@ -1258,11 +1255,11 @@
         if(!p)return '<section class="card stack-sm"><h2 class="sec">☁️ Online Account</h2><p class="err">অ্যাকাউন্টের অনুমতি যাচাই করা যাচ্ছে না।</p><button class="btn cloud-action" onclick="cloudLogout()">Logout</button></section>';
         if(p.status!=="active")return '<section class="card stack-sm"><h2 class="sec">☁️ অ্যাকাউন্ট অনুমোদনের অপেক্ষায়</h2><p>'+esc(p.email)+'</p><p class="small dim">Admin আপনার অ্যাকাউন্ট Active করলে একই ইমেইল দিয়ে আবার Login করুন।</p><button class="btn cloud-action" onclick="cloudLogout()">Logout</button></section>';
         var role=p.role==="admin"?"Admin":"User";
-        var html='<section class="card stack-sm"><h2 class="sec">☁️ Online Sync</h2><p><strong>'+esc(p.email)+'</strong> · '+role+'</p><p id="cloud-sync-status" class="small dim">☁️ সংযোগ প্রস্তুত</p><div class="settings-stat"><span>ইন্টারনেট</span><strong id="cloud-network-state">যাচাই হচ্ছে…</strong></div><div class="settings-stat"><span>অপেক্ষমাণ সিঙ্ক</span><strong id="cloud-pending-state">যাচাই হচ্ছে…</strong></div><div class="settings-stat"><span>সর্বশেষ সফল সিঙ্ক</span><strong id="cloud-last-sync">এখনও জানা নেই</strong></div><div class="grid2"><button class="btn-ghost cloud-action" onclick="cloudRefresh()">সর্বশেষ হিসাব আনুন</button><button class="btn-ghost cloud-action" onclick="cloudLogout()">Logout</button></div>';
+        var html='<section class="card stack-sm"><h2 class="sec">☁️ অনলাইন সিঙ্ক</h2><p><strong>'+esc(p.email)+'</strong> · '+role+'</p><p id="cloud-sync-status" class="small dim">☁️ স্বয়ংক্রিয় Sync চালু</p><div class="settings-stat"><span>ইন্টারনেট</span><strong id="cloud-network-state">যাচাই হচ্ছে…</strong></div><div class="settings-stat"><span>Sync অবস্থা</span><strong id="cloud-pending-state">যাচাই হচ্ছে…</strong></div><div class="settings-stat"><span>সর্বশেষ Sync</span><strong id="cloud-last-sync">এখনও সফল সিঙ্ক নেই</strong></div><div class="grid2"><button class="btn-ghost cloud-action" onclick="cloudRefresh()">এখন Sync করুন</button><button class="btn-ghost cloud-action" onclick="cloudLogout()">Logout</button></div>';
         if(p.role==="admin"){
-          html+='<button class="btn-ghost cloud-action" onclick="cloudLoadPendingReview()">অপেক্ষমাণ পরিবর্তন Review</button>'+(pendingReviewData!==null?pendingReviewHtml():'')+'<p class="small dim">এই ডিভাইসের পুরোনো Local হিসাব প্রথমবার অনলাইনে তুলতে নিচের Import ব্যবহার করুন। এতে বর্তমান Online হিসাব প্রতিস্থাপিত হবে।</p><button class="btn cloud-action" onclick="cloudImportLocal()">এই ডিভাইসের হিসাব Online-এ Import</button><button class="btn-ghost cloud-action" onclick="cloudLoadUsers()">User Account পরিচালনা</button>';
+          html+='<p class="small dim">শুধু প্রথমবার এই ডিভাইসের পুরোনো Local হিসাব অনলাইনে তুলতে Import প্রয়োজন। আগে Online-এ তথ্য থাকলে Import করবেন না।</p><button class="btn-ghost cloud-action" onclick="cloudImportLocal()">প্রথমবারের Local হিসাব Import</button><button class="btn-ghost cloud-action" onclick="cloudLoadUsers()">User Account পরিচালনা</button>';
           if(cloudUsersCache.length)html+='<div class="cloud-users">'+cloudUsersCache.map(function(u){return '<div class="cloud-user"><div class="meta"><strong>'+esc(u.name||"নাম দেওয়া হয়নি")+'</strong><div class="small dim">'+esc(u.phone||"মোবাইল দেওয়া হয়নি")+' · '+esc(u.email)+'</div><div class="small dim">'+esc(u.role)+' · '+esc(u.status)+'</div></div><select class="input" aria-label="Role" onchange="cloudSetUser(\''+u.user_id+'\',\'role\',this.value)" '+(u.user_id===p.user_id?'disabled':'')+'><option value="user"'+(u.role==="user"?" selected":"")+'>User</option><option value="admin"'+(u.role==="admin"?" selected":"")+'>Admin</option></select><select class="input" aria-label="Status" onchange="cloudSetUser(\''+u.user_id+'\',\'status\',this.value)" '+(u.user_id===p.user_id?'disabled':'')+'><option value="pending"'+(u.status==="pending"?" selected":"")+'>Pending</option><option value="active"'+(u.status==="active"?" selected":"")+'>Active</option><option value="disabled"'+(u.status==="disabled"?" selected":"")+'>Disabled</option></select><button class="btn-ghost cloud-action" type="button" onclick="cloudOpenPermissions(\''+u.user_id+'\')">অনুমতি</button></div>';}).join("")+'</div>'+cloudPermissionEditorHtml();
-        }else html+='<p class="small dim">User অ্যাকাউন্টে হিসাব দেখা যাবে; পরিবর্তন Admin-এর অনুমতিতে হবে।</p>';
+        }else html+='<p class="small dim">আপনি নিজের যোগ করা তথ্য সম্পাদনা করতে পারবেন। অন্যের তথ্য ও মেসের গুরুত্বপূর্ণ সেটিংস সুরক্ষিত থাকবে।</p>';
         return html+'</section>';
       }
       async function refreshCloudDashboard(){
@@ -1273,8 +1270,8 @@
         try{
           if(navigator.onLine&&window.MessCloud){
             var info=await window.MessCloud.getPendingSyncInfo();
-            if(pendingEl)pendingEl.textContent=info.corrupt?"তথ্য পড়া যায়নি":info.pending?(info.blocked?"১টি · Admin review দরকার":"১টি · অপেক্ষমাণ"):"নেই";
-          }else if(pendingEl)pendingEl.textContent="ইন্টারনেট এলে যাচাই হবে";
+            if(pendingEl)pendingEl.textContent=info.corrupt?"তথ্য পড়া যায়নি":info.pending?"১টি · স্বয়ংক্রিয় Sync অপেক্ষমাণ":"নেই";
+          }else if(pendingEl)pendingEl.textContent="ইন্টারনেট এলে স্বয়ংক্রিয় Sync হবে";
         }catch(error){if(pendingEl)pendingEl.textContent="যাচাই করা যায়নি";}
         var saved=null;try{saved=localStorage.getItem(key)}catch(_){}
         if(lastEl)lastEl.textContent=saved?new Date(saved).toLocaleString("bn-BD"):"এখনও সফল সিঙ্ক রেকর্ড নেই";
@@ -1287,32 +1284,58 @@
         if(!S.cloudSession)return cloudPanelHtml();
         var p=S.cloudProfile;
         if(!p)return '<section class="card stack-sm"><h2 class="sec">অ্যাকাউন্ট যাচাই</h2><p class="err">প্রোফাইল তথ্য আনা যাচ্ছে না। Logout করে আবার Login করুন।</p><button class="btn cloud-action" onclick="cloudLogout()">Logout</button></section>';
-        if(!p.name||!p.phone)return '<section class="card stack-sm"><h2 class="sec">সদস্যের পরিচিতি সম্পূর্ণ করুন</h2><p class="small dim">নাম, মোবাইল নম্বর ও প্রোফাইল ছবি যোগ করুন। এগুলো মেসের সদস্য তালিকায় আপনার পরিচয় হিসেবে ব্যবহৃত হবে।</p>'+profileEditFields(p,true)+'</section>';
+        if(!p.name||!p.phone)return '<section class="card stack-sm"><h2 class="sec">সদস্যের পরিচিতি সম্পূর্ণ করুন</h2><p class="small dim">নাম ও মোবাইল নম্বর যোগ করুন। প্রোফাইল ছবি দিতে ছবির জায়গায় চাপ দিন।</p><div class="my-profile-card">'+profilePhotoPickerHtml(p)+'</div>'+profileEditFields(p,true)+'</section>';
         if(p.status!=="active")return '<section class="card stack-sm"><h2 class="sec">অনুমোদনের অপেক্ষায়</h2><p>'+esc(p.name)+' · '+esc(p.phone)+'</p><p class="small dim">Admin আপনার অ্যাকাউন্ট Active করলে অ্যাপ ব্যবহার করতে পারবেন।</p><button class="btn cloud-action" onclick="cloudLogout()">Logout</button></section>';
         return '<section class="card stack-sm"><h2 class="sec">প্রোফাইল সম্পূর্ণ হয়েছে</h2><p>'+esc(p.name)+' · '+esc(p.phone)+'</p><p class="small dim">অ্যাকাউন্ট লোড হচ্ছে…</p></section>';
       }
+      var pendingProfilePhotoFile=null, pendingProfilePhotoPreview=null;
+      function profilePhotoPickerHtml(p){
+        var image=pendingProfilePhotoPreview||p.profile_image;
+        var initial=esc((p.name||p.email||"U").slice(0,1).toUpperCase());
+        return '<label class="profile-avatar-picker" title="প্রোফাইল ছবি পরিবর্তন করুন">'+(image?'<img class="profile-avatar" src="'+esc(image)+'" alt="প্রোফাইল ছবির Preview">':'<span class="profile-avatar profile-avatar-fallback">'+initial+'</span>')+'<input type="file" accept="image/jpeg,image/png,image/webp" onchange="previewMyProfilePhoto(this)"></label>'+
+          (pendingProfilePhotoFile?'<div class="profile-preview-actions"><button class="btn cloud-action" type="button" onclick="uploadMyProfilePhoto()">এই ছবি আপলোড করুন</button><button class="btn-ghost" type="button" onclick="cancelProfilePhotoPreview()">বাতিল</button></div>':'<p class="small dim">ছবি Preview বা পরিবর্তন করতে ছবিতে চাপ দিন</p>');
+      }
+      function previewMyProfilePhoto(input){
+        var file=input.files&&input.files[0];input.value="";
+        if(!file)return;
+        if(!/^image\/(jpeg|png|webp)$/.test(file.type)){showToast("JPG, PNG বা WebP ছবি নির্বাচন করুন");return;}
+        if(file.size>5*1024*1024){showToast("ছবির আকার ৫ MB-এর কম হতে হবে");return;}
+        pendingProfilePhotoFile=file;
+        var reader=new FileReader();
+        reader.onload=function(){pendingProfilePhotoPreview=String(reader.result||"");render();};
+        reader.onerror=function(){pendingProfilePhotoFile=null;pendingProfilePhotoPreview=null;showToast("ছবির Preview তৈরি করা যায়নি");};
+        reader.readAsDataURL(file);
+      }
+      function cancelProfilePhotoPreview(){pendingProfilePhotoFile=null;pendingProfilePhotoPreview=null;render();}
+      async function uploadMyProfilePhoto(){
+        if(!pendingProfilePhotoFile||!S.cloudProfile)return;
+        try{
+          var button=document.querySelector(".profile-preview-actions .btn");
+          if(button){button.disabled=true;button.textContent="আপলোড হচ্ছে…";}
+          var url=await window.MessCloud.uploadProfileImage(pendingProfilePhotoFile);
+          await window.MessCloud.updateProfile(S.cloudProfile.user_id,{profile_image:url});
+          S.cloudProfile=await window.MessCloud.getMyProfile();
+          pendingProfilePhotoFile=null;pendingProfilePhotoPreview=null;
+          render();showToast("প্রোফাইল ছবি আপলোড হয়েছে ✓");
+        }catch(error){console.error("Profile image upload failed",error);showToast(error.message||"ছবি আপলোড হয়নি");var button=document.querySelector(".profile-preview-actions .btn");if(button){button.disabled=false;button.textContent="এই ছবি আপলোড করুন";}}
+      }
       function profileEditFields(p,firstTime){
         p=p||S.cloudProfile||{};
-        return '<div class="profile-form"><label class="f" for="my-profile-name">সদস্যের পূর্ণ নাম</label><input id="my-profile-name" class="input profile-input" maxlength="80" value="'+esc(p.name||"")+'" placeholder="আপনার নাম"><label class="f" for="my-profile-phone">মোবাইল নম্বর</label><input id="my-profile-phone" class="input profile-input" type="tel" maxlength="20" value="'+esc(p.phone||"")+'" placeholder="01XXXXXXXXX"><label class="f" for="my-profile-photo">প্রোফাইল ছবি</label><input id="my-profile-photo" class="input profile-input" type="file" accept="image/jpeg,image/png,image/webp" style="padding:.55rem"><p class="small dim">JPG, PNG বা WebP · সর্বোচ্চ ৫ MB</p><button class="btn profile-action" onclick="cloudSaveMyProfile('+!!firstTime+')">'+(firstTime?'প্রোফাইল সংরক্ষণ':'পরিবর্তন সংরক্ষণ')+'</button>'+(firstTime?'<button class="btn-ghost cloud-action" onclick="cloudLogout()">Logout</button>':'')+'</div>';
+        return '<div class="profile-form"><label class="f" for="my-profile-name">সদস্যের পূর্ণ নাম</label><input id="my-profile-name" class="input profile-input" maxlength="80" value="'+esc(p.name||"")+'" placeholder="আপনার নাম"><label class="f" for="my-profile-phone">মোবাইল নম্বর</label><input id="my-profile-phone" class="input profile-input" type="tel" maxlength="20" value="'+esc(p.phone||"")+'" placeholder="01XXXXXXXXX"><button class="btn profile-action" onclick="cloudSaveMyProfile('+!!firstTime+')">'+(firstTime?'প্রোফাইল সংরক্ষণ':'পরিবর্তন সংরক্ষণ')+'</button>'+(firstTime?'<button class="btn-ghost cloud-action" onclick="cloudLogout()">Logout</button>':'')+'</div>';
       }
       function myProfileHtml(){
         var p=S.cloudProfile;if(!p)return '<section class="card"><p>প্রোফাইল লোড হচ্ছে…</p></section>';
-        return '<div class="stack"><section class="card my-profile-card">'+(p.profile_image?'<img class="profile-avatar" src="'+esc(p.profile_image)+'" alt="প্রোফাইল ছবি">':'<div class="profile-avatar profile-avatar-fallback">'+esc((p.name||p.email||'U').slice(0,1).toUpperCase())+'</div>')+'<h2 class="sec">'+esc(p.name||'নাম যোগ করুন')+'</h2><p class="small dim profile-email">'+esc(p.email)+'</p><p class="small dim">'+(p.role==='admin'?'Admin':'User')+' · '+(p.status==='active'?'সক্রিয়':'অনুমোদনের অপেক্ষায়')+'</p></section><section class="card stack-sm"><h2 class="sec">👤 আমার পরিচিতি</h2><p class="small dim">এখান থেকে নিজের নাম, মোবাইল নম্বর ও প্রোফাইল ছবি পরিবর্তন করতে পারবেন।</p>'+profileEditFields(p,false)+'</section><section class="card stack-sm"><button class="btn-ghost cloud-action" onclick="cloudLogout()">এই অ্যাকাউন্ট থেকে Logout</button></section></div>';
+        return '<div class="stack"><section class="card my-profile-card">'+profilePhotoPickerHtml(p)+'<h2 class="sec">'+esc(p.name||'নাম যোগ করুন')+'</h2><p class="small dim profile-email">'+esc(p.email)+'</p><p class="small dim">'+(p.role==='admin'?'Admin':'User')+' · '+(p.status==='active'?'সক্রিয়':'অনুমোদনের অপেক্ষায়')+'</p></section><section class="card stack-sm"><h2 class="sec">👤 আমার পরিচিতি</h2>'+profileEditFields(p,false)+'</section><section class="card stack-sm"><button class="btn-ghost cloud-action" onclick="cloudLogout()">এই অ্যাকাউন্ট থেকে Logout</button></section></div>';
       }
       async function cloudSaveMyProfile(firstTime){
         var button=document.querySelector("#app .profile-action");
         try{
           var name=document.getElementById("my-profile-name").value.trim();
           var phone=document.getElementById("my-profile-phone").value.trim();
-          var fileInput=document.getElementById("my-profile-photo");
-          var file=fileInput&&fileInput.files&&fileInput.files[0];
           if(name.length<2)throw new Error("সদস্যের পূর্ণ নাম লিখুন");
           if(!/^[0-9+() -]{8,20}$/.test(phone))throw new Error("সঠিক মোবাইল নম্বর লিখুন");
-          if(file&&file.size>5*1024*1024)throw new Error("ছবির আকার ৫ MB-এর কম হতে হবে");
           if(button){button.disabled=true;button.textContent="সংরক্ষণ হচ্ছে…";}
           var changes={name:name,phone:phone};
-          // Upload first, then save the returned URL together with the text fields.
-          if(file)changes.profile_image=await window.MessCloud.uploadProfileImage(file);
           await window.MessCloud.updateProfile(S.cloudProfile.user_id,changes);
           S.cloudSession=await window.MessCloud.getSession();
           S.cloudProfile=await window.MessCloud.getMyProfile();
@@ -1405,8 +1428,8 @@
               if(queued.synced){
                 remote=await window.MessCloud.pullState();
                 if(remote.data&&Array.isArray(remote.data.members)){applyCloudPayload(remote.data,remote.revision);S.cloudReady=true;showToast("📶 অপেক্ষমাণ অফলাইন পরিবর্তন Sync হয়েছে ✓");}
-              }else{S.cloudReady=false;showToast("অফলাইন পরিবর্তন রাখা হয়েছে—Admin review প্রয়োজন");}
-            }catch(queueError){S.cloudReady=false;console.warn("Pending offline sync needs review",queueError);showToast("অফলাইন পরিবর্তন ডিভাইসে রাখা হয়েছে—Admin review প্রয়োজন");}
+              }else{S.cloudReady=true;showToast("অফলাইন পরিবর্তন নিরাপদে রাখা হয়েছে—ইন্টারনেট এলে স্বয়ংক্রিয় Sync হবে");}
+            }catch(queueError){S.cloudReady=true;console.warn("Pending offline sync deferred for automatic retry",queueError);showToast("অফলাইন পরিবর্তন ডিভাইসে নিরাপদে রাখা হয়েছে—স্বয়ংক্রিয় Sync আবার চেষ্টা করবে");}
           }else if(remote.data&&Array.isArray(remote.data.members)){
             if(userId&&localOwner===userId&&baseline&&cloudSnapshotHash(localSnapshot)!==baseline.hash){
               if(Number(remote.revision)===Number(baseline.revision)){
@@ -1415,10 +1438,10 @@
                   remote=await window.MessCloud.pullState();
                   if(remote.data&&Array.isArray(remote.data.members)){applyCloudPayload(remote.data,remote.revision);S.cloudReady=true;showToast("📶 Refresh-এর আগের পরিবর্তন উদ্ধার করে Sync করা হয়েছে ✓");}
                 }catch(recoveryError){
-                  S.cloudReady=false;
+                  S.cloudReady=true;
                   try{await window.MessCloud.enqueuePendingState(cloudPayload(),true);}catch(queueError){console.error("Refresh recovery snapshot save failed",queueError);}
-                  console.warn("Local changes need conflict review",recoveryError);
-                  showToast("⚠️ স্থানীয় পরিবর্তন রাখা হয়েছে; সার্ভারের Revision বদলেছে—Admin review দরকার");
+                  console.warn("Local changes queued for automatic merge retry",recoveryError);
+                  showToast("⚠️ স্থানীয় পরিবর্তন নিরাপদে রাখা হয়েছে—স্বয়ংক্রিয়ভাবে সমন্বয় করা হবে");
                 }
               }else{
                 var remoteSnapshot=JSON.stringify(cloudPayloadFromRemote(remote.data));
@@ -1426,9 +1449,9 @@
                   applyCloudPayload(remote.data,remote.revision);S.cloudReady=true;
                   showToast("📶 আগের Sync সফল হয়েছিল—সার্ভারের সর্বশেষ হিসাব মিলিয়ে নেওয়া হয়েছে ✓");
                 }else{
-                  S.cloudReady=false;
+                  S.cloudReady=true;
                   try{await window.MessCloud.enqueuePendingState(cloudPayload(),true);}catch(queueError){console.error("Refresh conflict snapshot save failed",queueError);}
-                  showToast("⚠️ Refresh-এর আগে স্থানীয় পরিবর্তন ছিল; সার্ভারেও আলাদা পরিবর্তন হয়েছে—ডেটা ওভাররাইট না করে review-তে রাখা হয়েছে");
+                  showToast("⚠️ Refresh-এর আগের পরিবর্তন নিরাপদে Queue-তে রাখা হয়েছে—স্বয়ংক্রিয়ভাবে Merge চেষ্টা হবে");
                 }
               }
             }else{applyCloudPayload(remote.data,remote.revision);S.cloudReady=true;}
@@ -1438,9 +1461,17 @@
             if(!row.data||!Array.isArray(row.data.members))return;
             if(cloudSyncInFlight>0)return;
             if(JSON.stringify(cloudPayload())!==lastCloudSnapshot){
-              S.cloudReady=false;
-              window.MessCloud.enqueuePendingState(cloudPayload(),true).catch(function(error){console.error("Realtime conflict snapshot save failed",error);});
-              render();showToast("⚠️ অন্য ডিভাইসে পরিবর্তন হয়েছে; আপনার স্থানীয় পরিবর্তন review-এর জন্য রাখা হয়েছে");return;
+              var uid=S.cloudSession&&S.cloudSession.user&&S.cloudSession.user.id,baseRecord=uid&&readCloudBaseline(uid);
+              if(baseRecord&&baseRecord.snapshot){
+                try{
+                  var merged=mergeCloudSnapshots(JSON.parse(baseRecord.snapshot),cloudPayload(),cloudPayloadFromRemote(row.data));
+                  applyCloudPayload(merged,row.revision);S.cloudReady=true;scheduleCloudSync();
+                  showToast("অন্য ডিভাইসের পরিবর্তনের সঙ্গে আপনার পরিবর্তন স্বয়ংক্রিয়ভাবে Merge হচ্ছে");return;
+                }catch(mergeError){console.warn("Realtime auto-merge deferred",mergeError);}
+              }
+              S.cloudReady=true;
+              window.MessCloud.enqueuePendingState(cloudPayload(),true).catch(function(error){console.error("Realtime auto-merge queue failed",error);});
+              render();showToast("অন্য ডিভাইসের পরিবর্তন পাওয়া গেছে—আপনার তথ্য Queue-তে রেখে স্বয়ংক্রিয় Sync চেষ্টা হবে");return;
             }
             applyCloudPayload(row.data,row.revision);render();showToast("☁️ অন্য Admin-এর পরিবর্তন Sync হয়েছে");
           });
@@ -1459,7 +1490,7 @@
         showToast("Logout হয়েছে। এখন অন্য অ্যাকাউন্টে প্রবেশ করুন।");
       }
       function cloudForgetConfig(){if(!confirm("এই ডিভাইসের Supabase সংযোগ তথ্য মুছবেন?"))return;localStorage.removeItem("mess-manager-cloud-config-v1");S.cloudSession=null;S.cloudProfile=null;render();}
-      async function cloudRefresh(){try{await syncLocalChangesNow();var remote=await window.MessCloud.pullState();if(remote.data&&Array.isArray(remote.data.members)){applyCloudPayload(remote.data,remote.revision);S.cloudReady=true;}render();showToast("সর্বশেষ অনলাইন হিসাব লোড হয়েছে");}catch(e){console.warn("Refresh preserved local changes",e);showToast(e.code==="SYNC_CONFLICT"?"⚠️ অন্য ডিভাইসেও পরিবর্তন হয়েছে—আপনার পরিবর্তন review-এর জন্য রাখা হয়েছে":e.message||"সিঙ্ক করা যায়নি");}}
+      async function cloudRefresh(){try{var queued=await window.MessCloud.flushPendingState(cloudPayload());if(queued.synced){var synced=await window.MessCloud.pullState();if(synced.data&&Array.isArray(synced.data.members))applyCloudPayload(synced.data,synced.revision);S.cloudReady=true;render();showToast("অপেক্ষমাণ পরিবর্তন স্বয়ংক্রিয়ভাবে Sync হয়েছে ✓");return;}await syncLocalChangesNow();var remote=await window.MessCloud.pullState();if(remote.data&&Array.isArray(remote.data.members)){applyCloudPayload(remote.data,remote.revision);S.cloudReady=true;}render();showToast("সর্বশেষ অনলাইন হিসাব লোড হয়েছে");}catch(e){console.warn("Refresh preserved local changes",e);S.cloudReady=true;render();showToast("পরিবর্তন ডিভাইসে নিরাপদে আছে—ইন্টারনেট স্থিতিশীল হলে স্বয়ংক্রিয় Sync হবে");}}
       async function cloudImportLocal(){if(!confirm("এই ডিভাইসের সব সদস্য, মিল, জমা, খরচ ও ইতিহাস অনলাইন ডেটা দিয়ে প্রতিস্থাপন করবেন? আগে অন্য ডিভাইসের হিসাব থাকলে তা ওভাররাইট হতে পারে।"))return;try{var imported=JSON.parse(JSON.stringify(cloudPayload()));var importedResult=await window.MessCloud.pushState(imported);S.cloudNeedsImport=false;S.cloudReady=true;lastCloudSnapshot=JSON.stringify(imported);if(S.cloudSession&&S.cloudSession.user)writeCloudBaseline(S.cloudSession.user.id,importedResult.revision,lastCloudSnapshot);recordCloudSuccess();render();showToast("এই ডিভাইসের হিসাব Online-এ Import হয়েছে ✓");}catch(e){showToast(e.message||"Import হয়নি");}}
       function syncCloudProfilesToMembers(profiles){
         // Signup creates an account, never a mess member. Only an explicit,
@@ -1520,18 +1551,13 @@
         }
       }
       function settingsHtml() {
-        var st=S.settings,bytes=0;try{bytes=new Blob([localStorage.getItem(STORAGE_KEY)||""]).size;}catch(e){}
-        var last=st.lastBackupAt?new Date(st.lastBackupAt).toLocaleString("bn-BD"):"এখনো ব্যাকআপ নেওয়া হয়নি";
-        var due=st.lastBackupAt&&(Date.now()-new Date(st.lastBackupAt).getTime())>st.backupReminderDays*86400000;
-        return '<div class="stack"><section class="settings-hero"><div class="row"><img src="./icons/mess-logo.svg" style="width:3.5rem;height:3.5rem;border-radius:1rem"><div class="grow"><h2 style="margin:0;font-size:1.25rem">'+esc(st.messName)+'</h2><p class="small" style="opacity:.8;margin:0">আপনার মেসের হিসাব, এক জায়গায়</p></div></div></section>'+
-        '<section class="card stack-sm"><h2 class="sec">🎨 চেহারা ও থিম</h2><label class="f" for="pref-theme">অ্যাপের থিম</label><select id="pref-theme" class="input" onchange="updateSetting(\'theme\',this.value)"><option value="system"'+(st.theme==="system"?" selected":"")+'>ফোনের থিম অনুযায়ী</option><option value="light"'+(st.theme==="light"?" selected":"")+'>লাইট থিম</option><option value="dark"'+(st.theme==="dark"?" selected":"")+'>ডার্ক থিম</option></select></section>'+
-        '<section class="card stack-sm"><h2 class="sec">🏠 মেসের পরিচিতি</h2><label class="f" for="pref-mess-name">মেসের নাম</label><input id="pref-mess-name" class="input" maxlength="50" value="'+esc(st.messName)+'" placeholder="যেমন: বন্ধন মেস"><button class="btn" onclick="saveMessName()">নাম সংরক্ষণ করুন</button><label class="f" for="pref-month-start">হিসাবের মাস শুরুর দিন</label><select id="pref-month-start" class="input" onchange="updateSetting(\'monthStartDay\',Number(this.value))">'+[1,5,10,15,20,25].map(n=>'<option value="'+n+'"'+(Number(st.monthStartDay)===n?' selected':'')+'>প্রতি মাসের '+bn(n)+' তারিখ</option>').join("")+'</select><p class="small dim">সেটিংটি সংরক্ষিত থাকবে; পুরোনো মাসের হিসাব অপরিবর্তিত থাকবে।</p></section>'+
-        '<section class="card stack-sm"><h2 class="sec">🔔 ব্যাকআপ রিমাইন্ডার</h2><label class="f" for="pref-reminder">কত দিন পর মনে করিয়ে দেবে?</label><select id="pref-reminder" class="input" onchange="updateSetting(\'backupReminderDays\',Number(this.value))">'+[1,3,7,14,30].map(n=>'<option value="'+n+'"'+(Number(st.backupReminderDays)===n?' selected':'')+'>'+bn(n)+' দিন পর</option>').join("")+'</select><p class="small dim">শেষ ব্যাকআপ: '+esc(last)+'</p>'+(due?'<p class="reminder-alert">⚠️ ব্যাকআপ নেওয়ার সময় হয়েছে। এখনই ব্যাকআপ নিন।</p>':'')+'<button class="btn-ghost" onclick="saveBackupToDevice()">এখনই ব্যাকআপ নিন</button></section>'+
-        '<section class="card stack-sm"><h2 class="sec">💾 ব্যাকআপ ও পুনরুদ্ধার</h2><button class="btn" onclick="saveBackupToDevice()">📥 ফোনে ব্যাকআপ সংরক্ষণ</button><button class="btn-ghost" onclick="backupData()">↗️ ব্যাকআপ শেয়ার করুন</button><label class="filebtn">⬆️ ব্যাকআপ থেকে পুনরুদ্ধার<input type="file" accept="application/json,.json" class="hidden-file" onchange="restoreData(this)"></label><button class="btn-ghost" onclick="restoreSafetySnapshot()">↩️ রিস্টোরের আগের তথ্য ফেরত</button></section>'+
-        '<section class="card stack-sm"><h2 class="sec">📚 ইতিহাস ও তথ্য</h2><button class="btn-ghost" onclick="goTab(&quot;history&quot;)">🕘 সম্পাদনা ও মুছে ফেলার ইতিহাস</button><button class="btn-ghost" onclick="exportCSV()">📊 সারণি ফাইল তৈরি</button><button class="btn-ghost" onclick="printReport()">🖨️ পিডিএফ / প্রিন্ট</button></section>'+
-        '<section class="card stack-sm"><h2 class="sec">📱 ডেটা ও স্টোরেজ</h2><div class="settings-stat"><span>এই ডিভাইসে সংরক্ষিত ডেটা</span><strong>'+(bytes/1024).toFixed(1)+' KB</strong></div><div class="settings-stat"><span>সদস্য</span><strong>'+bn(S.members.length)+' জন</strong></div><div class="settings-stat"><span>ইতিহাস</span><strong>'+bn((S.history||[]).length)+'টি</strong></div><p class="small dim">ডেটা এই ডিভাইসের অ্যাপ স্টোরেজে থাকে। অ্যাপের ডেটা মুছে ফেললে ব্যাকআপ ছাড়া তথ্য ফেরত পাওয়া যাবে না।</p></section>'+
-        cloudPanelHtml()+
-        '<section class="card stack-sm"><h2 class="sec">ℹ️ অ্যাপ সম্পর্কে</h2><p class="small dim">অ্যাডভান্সড মেস ম্যানেজার · বাংলা সংস্করণ · সংস্করণ ২.০</p></section></div>';
+        var st=S.settings;
+        return '<div class="stack">'+
+          '<section class="card stack-sm"><h2 class="sec">⚙️ সাধারণ সেটিংস</h2><label class="f" for="pref-mess-name">মেসের নাম</label><input id="pref-mess-name" class="input" maxlength="50" value="'+esc(st.messName)+'" placeholder="মেসের নাম"><button class="btn" onclick="saveMessName()">নাম সংরক্ষণ করুন</button><label class="f" for="pref-theme">অ্যাপের থিম</label><select id="pref-theme" class="input" onchange="updateSetting(\'theme\',this.value)"><option value="system"'+(st.theme==="system"?" selected":"")+'>ফোনের থিম অনুযায়ী</option><option value="light"'+(st.theme==="light"?" selected":"")+'>লাইট থিম</option><option value="dark"'+(st.theme==="dark"?" selected":"")+'>ডার্ক থিম</option></select></section>'+
+          '<details class="card stack-sm"><summary class="sec">💾 ব্যাকআপ ও পুনরুদ্ধার</summary><p class="small dim">নিয়মিত ফোনে ব্যাকআপ রাখুন। Restore করলে বর্তমান হিসাব বদলে যাবে।</p><button class="btn" onclick="saveBackupToDevice()">📥 ফোনে ব্যাকআপ সংরক্ষণ</button><button class="btn-ghost" onclick="backupData()">↗️ ব্যাকআপ শেয়ার করুন</button><label class="filebtn">⬆️ ব্যাকআপ ফাইল থেকে Restore<input type="file" accept="application/json,.json" class="hidden-file" onchange="restoreData(this)"></label><button class="btn-ghost" onclick="restoreSafetySnapshot()">↩️ সর্বশেষ Restore-এর আগের তথ্য ফেরত</button></details>'+
+          '<section class="card stack-sm"><h2 class="sec">📚 ইতিহাস ও রিপোর্ট</h2><button class="btn-ghost" onclick="goTab(&quot;history&quot;)">🕘 সম্পাদনা ও মুছে ফেলার ইতিহাস</button><button class="btn-ghost" onclick="exportCSV()">📊 Excel/CSV রিপোর্ট তৈরি</button><button class="btn-ghost" onclick="printReport()">🖨️ প্রিন্ট / PDF</button></section>'+
+          cloudPanelHtml()+
+        '</div>';
       }
       function applyTheme(){var mode=(S.settings&&S.settings.theme)||"system";document.documentElement.setAttribute("data-theme",mode);document.documentElement.style.colorScheme=mode==="system"?"light dark":mode;}
       function updateSetting(key,value){if(!cloudRequirePermission("settings_manage"))return;S.settings[key]=value;saveState();applyTheme();if(key==="theme")render();else showToast("সেটিংস সংরক্ষণ হয়েছে ✓");}
@@ -1551,7 +1577,7 @@
       }
 
 function historyHtml() {
-        var rows = S.history || [];
+        var rows = (S.history || []).filter(function(x) { return x.action !== "__SYNC_TOMBSTONE__"; });
         var canClear = !S.cloudSession || (S.cloudProfile && S.cloudProfile.role === "admin" && S.cloudProfile.status === "active" && cloudHasPermission("settings_manage"));
         var html = '<div class="stack"><section class="card stack-sm"><div class="row"><h2 class="sec grow">🕘 কার্যক্রমের ইতিহাস</h2>' +
           (canClear && rows.length ? '<button type="button" class="btn-ghost" style="color:var(--red)" onclick="clearHistory()">ইতিহাস মুছুন</button>' : '') +
@@ -1559,13 +1585,36 @@ function historyHtml() {
           (rows.length ? '<ul class="plain stack-sm">' + rows.map(function(x) {
             var d = new Date(x.at), stamp = isNaN(d.getTime()) ? "সময় অজানা" : d.toLocaleString("bn-BD");
             var details = "আগের তথ্য: " + JSON.stringify(x.before) + "\nপরের তথ্য: " + JSON.stringify(x.after);
+            var restoreButton = x.action === "মুছুন" && S.cloudSession && S.cloudProfile && S.cloudProfile.role === "admin" && S.cloudProfile.status === "active"
+              ? '<button type="button" class="btn" onclick="restoreHistoryRecord(' + Number(x.id) + ')">↩️ এই তথ্য Restore করুন</button>' : '';
             return '<li class="card stack-sm"><div class="row"><strong class="grow">' + esc(x.label || x.type) +
               '</strong><span class="small dim">' + esc(stamp) + '</span></div><strong class="small">' +
               esc(x.type + " · " + x.action) + '</strong><details class="box"><summary>বিস্তারিত দেখুন</summary><pre>' +
-              esc(details) + '</pre></details></li>';
+              esc(details) + '</pre></details>' + restoreButton + '</li>';
           }).join("") + '</ul>' : emptyHtml("এখনো কোনো কার্যক্রমের ইতিহাস নেই।")) +
           '</section></div>';
         return html;
+      }
+      function restoreHistoryRecord(historyId) {
+        if(!S.cloudSession || !S.cloudProfile || S.cloudProfile.role!=="admin" || S.cloudProfile.status!=="active") { showToast("শুধু সক্রিয় Admin তথ্য Restore করতে পারবেন"); return; }
+        var entry=(S.history||[]).find(function(x){return Number(x.id)===Number(historyId);});
+        if(!entry || entry.action!=="মুছুন" || !entry.before) { showToast("Restore করার মতো মুছে ফেলা তথ্য পাওয়া যায়নি"); return; }
+        var restored=[];
+        function addIfMissing(list,item){ if(item && !list.some(function(x){return String(x.id)===String(item.id);})) { list.push(cloneData(item)); restored.push(item); } }
+        if(entry.type==="সদস্য") {
+          var snapshot=entry.before, member=snapshot.member||snapshot;
+          addIfMissing(S.members,member);
+          (snapshot.deposits||[]).forEach(function(x){addIfMissing(S.deposits,x);});
+          (snapshot.meals||[]).forEach(function(x){addIfMissing(S.meals,x);});
+          (snapshot.linkedExpenses||[]).forEach(function(x){var copy=cloneData(x);var current=S.expenses.find(function(e){return String(e.id)===String(copy.id);});if(current){if(current.paidBy==null)current.paidBy=member.id;}else addIfMissing(S.expenses,copy);});
+        } else if(entry.type==="জমা") addIfMissing(S.deposits,entry.before);
+        else if(entry.type==="খরচ") addIfMissing(S.expenses,entry.before);
+        else if(entry.type==="মিল") addIfMissing(S.meals,entry.before);
+        else { showToast("এই ধরনের তথ্য Restore সমর্থিত নয়"); return; }
+        if(!restored.length && entry.type!=="সদস্য"){showToast("তথ্যটি আগে থেকেই আছে");return;}
+        logHistory("পুনরুদ্ধার",entry.type,null,restored,entry.label||entry.type);
+        S.nextId=Math.max(Number(S.nextId)||1,...restored.map(function(x){return (Number(x.id)||0)+1;}));
+        saveState(); render(); showToast("নির্বাচিত তথ্য Restore হয়েছে ✓");
       }
       function clearHistory() {
         if (S.cloudSession && (!S.cloudProfile || S.cloudProfile.role !== "admin" || S.cloudProfile.status !== "active")) {
@@ -1574,7 +1623,7 @@ function historyHtml() {
         if (!cloudRequirePermission("settings_manage")) return;
         if (!(S.history || []).length) { showToast("মুছার মতো কোনো ইতিহাস নেই"); return; }
         if (!confirm("সব কার্যক্রমের ইতিহাস মুছে ফেলবেন? সদস্য, মিল, জমা ও খরচের মূল তথ্য অক্ষত থাকবে। এই কাজটি ফিরিয়ে আনা যাবে না।")) return;
-        S.history = []; saveState(); render(); showToast("কার্যক্রমের ইতিহাস মুছে ফেলা হয়েছে");
+        S.history = (S.history || []).filter(function(x) { return x.action === "__SYNC_TOMBSTONE__"; }); saveState(); render(); showToast("কার্যক্রমের ইতিহাস মুছে ফেলা হয়েছে");
       }
 
       /* ---------- ছবি ---------- */
@@ -1997,11 +2046,28 @@ function historyHtml() {
     </script>
 
     <script>
-      window.addEventListener("online",async function(){
-        if(!S.cloudReady||!S.cloudProfile||S.cloudProfile.status!=="active"||!window.MessCloud)return;
-        try{var result=await window.MessCloud.flushPendingState(cloudPayload());if(result.synced){lastCloudSnapshot=JSON.stringify(cloudPayload());if(S.cloudSession&&S.cloudSession.user&&result.result)writeCloudBaseline(S.cloudSession.user.id,result.result.revision,lastCloudSnapshot);recordCloudSuccess();var el=document.getElementById("cloud-sync-status");if(el)el.textContent="☁️ অফলাইন পরিবর্তন Sync হয়েছে";showToast("ইন্টারনেট ফিরেছে—অপেক্ষমাণ পরিবর্তন Sync হয়েছে ✓");}}
-        catch(e){console.warn("Offline queue retry failed",e);var el=document.getElementById("cloud-sync-status");if(el)el.textContent=e.code==="SYNC_CONFLICT"?"⚠️ Sync Conflict—Admin review দরকার":"⚠️ Sync অপেক্ষমাণ";}
-      });
+      var pendingRetryInFlight=false;
+      async function retryPendingCloudSync(){
+        if(pendingRetryInFlight||!navigator.onLine||!S.cloudReady||!S.cloudProfile||S.cloudProfile.status!=="active"||!window.MessCloud)return;
+        pendingRetryInFlight=true;
+        try{
+          var result=await window.MessCloud.flushPendingState(cloudPayload());
+          if(result.synced){
+            var remote=await window.MessCloud.pullState();
+            if(remote.data&&Array.isArray(remote.data.members)){applyCloudPayload(remote.data,remote.revision);S.cloudReady=true;lastCloudSnapshot=JSON.stringify(cloudPayload());}
+            if(S.cloudSession&&S.cloudSession.user&&result.result)writeCloudBaseline(S.cloudSession.user.id,result.result.revision,lastCloudSnapshot);
+            recordCloudSuccess();var el=document.getElementById("cloud-sync-status");if(el)el.textContent="☁️ সব পরিবর্তন স্বয়ংক্রিয়ভাবে Sync হয়েছে";
+            render();showToast("ইন্টারনেট ফিরেছে—অফলাইন পরিবর্তন স্বয়ংক্রিয়ভাবে Sync হয়েছে ✓");
+          }
+        }catch(e){
+          console.warn("Automatic offline merge retry deferred",e);
+          var el=document.getElementById("cloud-sync-status");if(el)el.textContent="⏳ পরিবর্তন নিরাপদে রাখা হয়েছে—স্বয়ংক্রিয় Sync আবার চেষ্টা হবে";
+        }finally{pendingRetryInFlight=false;}
+      }
+      window.addEventListener("online",retryPendingCloudSync);
+      window.addEventListener("focus",retryPendingCloudSync);
+      window.setInterval(retryPendingCloudSync,30000);
+      document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")retryPendingCloudSync();});
     </script>
   <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js").catch(()=>{}));}</script>
   </body>

@@ -18,14 +18,24 @@ const permissionEnforcementSql = read("supabase/migrations/202612220004_mess_per
 const serverReadSql = read("supabase/migrations/202612220005_server_read_permissions.sql");
 
 assert(cloudSource === cloudBundle, "src/cloud-sync.js and www/cloud-sync.js differ; run npm run build:plugins.");
-assert(sw.includes('const CACHE = "mess-manager-shell-v7";'), "Cloud sync changes must invalidate the previously cached app shell and cloud bundle");
+assert(sw.includes('const CACHE = "mess-manager-shell-v8";'), "Cloud sync changes must invalidate the previously cached app shell and cloud bundle");
 console.log("✓ Browser cloud bundle matches source");
+assert(html.includes('id="header-profile"') && html.includes('onclick="goTab(\'my-profile\')"'), "Every authenticated page must expose the profile avatar shortcut");
+assert(!html.includes('{ id: "my-profile", label: "প্রোফাইল"'), "Profile must not occupy a separate bottom navigation tab");
+assert(html.includes('function previewMyProfilePhoto(input)') && html.includes('function uploadMyProfilePhoto()'), "Profile photo must support click-to-preview and upload");
+assert(html.includes('function settingsHtml()') && !html.includes('ডেটা ও স্টোরেজ'), "Settings must not show unnecessary local storage statistics");
+assert(html.includes('স্বয়ংক্রিয় Sync অপেক্ষমাণ') && !html.includes('Admin review দরকার'), "Offline status must not direct users to manual Admin review");
+assert(cloudSource.includes('baseSnapshot:baseline&&typeof baseline.snapshot==="string"?baseline.snapshot:null'), "Offline queue must retain its three-way merge baseline");
+assert(cloudSource.includes('item.baseSnapshot||(baseRecord&&baseRecord.snapshot)'), "Pending sync must automatically merge against its captured baseline");
+assert(html.includes('function retryPendingCloudSync()') && html.includes('window.addEventListener("focus",retryPendingCloudSync)'), "Pending sync must retry automatically on reconnect and focus");
+console.log("✓ Automatic offline sync, simplified settings, and profile avatar UX regression invariants");
+
 
 assert(cloudSource.includes("async function getPendingSyncReview()"), "Missing Admin pending review API");
 assert(cloudSource.includes("async function approvePendingSync()"), "Missing guarded pending approval API");
 assert(cloudSource.includes("async function rejectPendingSync()"), "Missing pending rejection API");
 assert(cloudSource.includes("Number(item.baseRevision)!==Number(remote.revision)"), "Pending approval must reject stale revisions");
-assert(html.includes("function pendingReviewHtml()") && html.includes("cloudApprovePending()") && html.includes("cloudRejectPending()"), "Admin pending review UI is missing");
+assert(!html.includes("function pendingReviewHtml()") && !html.includes("cloudApprovePending()") && !html.includes("cloudRejectPending()"), "Manual Admin review controls must be removed from the UI");
 assert(cloudSource.includes("async function getUserPermissions(userId)"), "Missing getUserPermissions API");
 assert(cloudSource.includes("async function setUserPermissions(userId,permissions)"), "Missing setUserPermissions API");
 assert(cloudSource.includes("PERMISSION_KEYS.includes(key)"), "Permission API must reject unknown keys");
@@ -99,8 +109,18 @@ assert(html.includes('function clearHistory()'), "History clear action is missin
 assert(html.includes('if (!cloudRequirePermission("settings_manage")) return;'), "History clear must require settings permission");
 assert(html.includes('if (!(S.history || []).length)'), "History clear must safely handle empty history");
 assert(html.includes('if (!confirm("') && html.includes("সদস্য, মিল, জমা ও খরচের মূল তথ্য অক্ষত থাকবে") && html.includes("এই কাজটি ফিরিয়ে আনা যাবে না"), "History clear must warn that only activity history is removed and cannot be undone");
-assert(html.includes('S.history = []; saveState(); render(); showToast("কার্যক্রমের ইতিহাস মুছে ফেলা হয়েছে")'), "History clear must persist the cleared history");
+assert(html.includes('S.history = (S.history || []).filter(function(x) { return x.action === "__SYNC_TOMBSTONE__"; }); saveState(); render(); showToast("কার্যক্রমের ইতিহাস মুছে ফেলা হয়েছে")'), "History clear must preserve hidden sync tombstones while clearing visible history");
 console.log("✓ Deposit editing and history clearing regression invariants");
+assert(html.includes('function restoreHistoryRecord(historyId)'), "Admin per-record restore handler is missing");
+assert(html.includes('x.action === "মুছুন"') && html.includes('onclick="restoreHistoryRecord('), "Deleted history entries must expose a restore action");
+assert(html.includes('entry.type==="সদস্য"') && html.includes('snapshot.linkedExpenses'), "Restoring a deleted member must restore linked ledger rows and payer links");
+assert(html.includes('S.cloudProfile.role!=="admin"||S.cloudProfile.status!=="active"'), "Member deletion must be Admin-only in the UI");
+assert(html.includes('S.cloudProfile.role !== "admin" ? "" :') || html.includes('S.cloudProfile.role !== "admin") ? "" :'), "User member list must hide the delete action");
+const memberRestoreSql = read("supabase/migrations/202612230002_admin_restore_and_member_delete_guard.sql");
+assert(memberRestoreSql.includes("সদস্য মুছে ফেলার অনুমতি শুধু Admin-এর আছে"), "Database must enforce Admin-only member deletion");
+assert(memberRestoreSql.includes("mess_owned_array_change_allowed"), "Member delete restriction must preserve existing record ownership enforcement");
+console.log("✓ Admin per-record restore and Admin-only member deletion regression invariants");
+
 
 
 
@@ -126,9 +146,11 @@ assert(cloudSource.includes('if(item.userId!==userId)throw new Error("অন্�
 assert(!cloudSource.includes("if(item.blocked)return {synced:false,pending:true,blocked:true}"), "Blocked offline snapshots must be re-evaluated when a baseline becomes available");
 assert(html.includes('async function cloudLoadUsers(){if(!S.cloudProfile||S.cloudProfile.role!=="admin"||S.cloudProfile.status!=="active")'), "User list refresh must require an active Admin");
 assert(html.includes('if(!S.cloudProfile||S.cloudProfile.role!=="admin"||S.cloudProfile.status!=="active"){showToast("শুধু সক্রিয় Admin অ্যাকাউন্ট পরিবর্তন করতে পারবেন")'), "Role/status changes must require an active Admin");
-assert(cloudSource.includes("if(Number(item.baseRevision)!==revision){") && cloudSource.includes("if(!baseRecord||!baseRecord.snapshot){item.blocked=true;await writePending(key,item);") && cloudSource.includes("item.blocked=false;await writePending(key,item);"), "Revision conflicts must remain blocked without a baseline and auto-merge when one becomes available");
+assert(cloudSource.includes("if(Number(item.baseRevision)!==revision){") && cloudSource.includes("const baseSnapshot=item.baseSnapshot||(baseRecord&&baseRecord.snapshot)") && cloudSource.includes("if(!baseSnapshot)"), "Pending sync must merge against its captured baseline and preserve older data when no baseline exists");
+assert(cloudSource.includes('tombstoneAction="__SYNC_TOMBSTONE__"') && cloudSource.includes("A deletion on either device wins over a concurrent edit"), "Delete-versus-edit conflicts must create durable record tombstones");
+assert(html.includes('return x.action !== "__SYNC_TOMBSTONE__"') && html.includes('return x.action === "__SYNC_TOMBSTONE__"'), "Internal sync tombstones must stay hidden and survive clearing visible history");
 assert(cloudSource.includes("async function flushPendingState(currentState)") && cloudSource.includes("item.state=JSON.parse(JSON.stringify(currentState))"), "Reconnect must flush the latest local snapshot, not an older queued copy");
-assert(cloudSource.includes("if(item.blocked)await writePending(key,item);"), "Blocked conflict snapshots must retain the newest local edits for review");
+assert(cloudSource.includes("await writePending(key,item);") && cloudSource.includes("Persist the freshest local state before attempting network writes"), "Pending sync must persist the latest local edits before every retry");
 assert(html.includes("flushPendingState(cloudPayload())"), "Login and reconnect must pass the latest persisted state to pending sync");
 assert(html.includes("flushPendingState(localOwner===userId?cloudPayload():null)"), "Pending sync must not substitute another account's local state into the current account queue");
 assert(cloudSource.includes('conflict.code="SYNC_CONFLICT";throw conflict;'), "Revision conflicts must be surfaced to the caller");
