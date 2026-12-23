@@ -148,7 +148,7 @@ assert(html.includes('async function cloudLoadUsers(){if(!S.cloudProfile||S.clou
 assert(html.includes('if(!S.cloudProfile||S.cloudProfile.role!=="admin"||S.cloudProfile.status!=="active"){showToast("শুধু সক্রিয় Admin অ্যাকাউন্ট পরিবর্তন করতে পারবেন")'), "Role/status changes must require an active Admin");
 assert(cloudSource.includes("if(Number(item.baseRevision)!==revision){") && cloudSource.includes("const baseSnapshot=item.baseSnapshot||(baseRecord&&baseRecord.snapshot)") && cloudSource.includes("if(!baseSnapshot)"), "Pending sync must merge against its captured baseline and preserve older data when no baseline exists");
 assert(cloudSource.includes("async function flushPendingState(currentState)") && cloudSource.includes("item.state=JSON.parse(JSON.stringify(currentState))"), "Reconnect must flush the latest local snapshot, not an older queued copy");
-assert(cloudSource.includes("if(item.blocked)await writePending(key,item);"), "Blocked conflict snapshots must retain the newest local edits for review");
+assert(cloudSource.includes("await writePending(key,item);") && cloudSource.includes("Persist the freshest local state before attempting network writes"), "Pending sync must persist the latest local edits before every retry");
 assert(html.includes("flushPendingState(cloudPayload())"), "Login and reconnect must pass the latest persisted state to pending sync");
 assert(html.includes("flushPendingState(localOwner===userId?cloudPayload():null)"), "Pending sync must not substitute another account's local state into the current account queue");
 assert(cloudSource.includes('conflict.code="SYNC_CONFLICT";throw conflict;'), "Revision conflicts must be surfaced to the caller");
