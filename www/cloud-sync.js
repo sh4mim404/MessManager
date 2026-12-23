@@ -179,7 +179,9 @@ async function flushPendingState(currentState){
  // if the user made another change just before closing the app.
  if(currentState&&typeof currentState==="object"&&!Array.isArray(currentState)){
   item.state=JSON.parse(JSON.stringify(currentState));
-  if(item.blocked)await writePending(key,item);
+  // Persist the freshest local state before attempting network writes so a
+  // second failure cannot leave an older queued snapshot behind.
+  await writePending(key,item);
  }
  if(!item.state||!Array.isArray(item.state.members)||!Array.isArray(item.state.meals))throw new Error("অপেক্ষমাণ ডেটার কাঠামো সঠিক নয়");
  if(Number(item.baseRevision)!==revision){
