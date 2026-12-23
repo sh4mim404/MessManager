@@ -10,9 +10,6 @@ updates:
       time: "09:00"
       timezone: "Asia/Dhaka"
     open-pull-requests-limit: 3
-    labels:
-      - "dependencies"
-      - "github-actions"
     commit-message:
       prefix: "ci"
       include: "scope"
