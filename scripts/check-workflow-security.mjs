@@ -62,7 +62,7 @@ if (!deploy.includes('uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e9
   || !deploy.includes('run: npm audit --audit-level=low')) {
   throw new Error('Pages deployment must install the locked Node 24 toolchain, audit dependencies, and build browser plugins before uploading.');
 }
-if (!deploy.includes('uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0')
+if (!deploy.includes('uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5')
   || !deploy.includes('          path: ./www')
   || !deploy.includes('          retention-days: 1')) {
   throw new Error('Pages workflow must upload ./www with the pinned upload-pages-artifact action and short retention.');
