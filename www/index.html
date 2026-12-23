@@ -1142,22 +1142,53 @@
         if(document.visibilityState==="visible")cloudRefreshPermissions();
       });
       window.addEventListener("focus",cloudRefreshPermissions);
+      var CLOUD_BASELINE_PREFIX="mess-manager-cloud-baseline-v1:";
+      var CLOUD_OWNER_KEY="mess-manager-cloud-owner-v1";
+      var cloudSyncInFlight=false;
+      function cloudBaselineKey(userId){return CLOUD_BASELINE_PREFIX+String(userId||"");}
+      function readCloudBaseline(userId){try{var raw=localStorage.getItem(cloudBaselineKey(userId));var item=raw?JSON.parse(raw):null;return item&&typeof item.snapshot==="string"?item:null;}catch(_){return null;}}
+      function writeCloudBaseline(userId,remoteRevision,snapshot){
+        if(!userId||!Number.isFinite(Number(remoteRevision))||typeof snapshot!=="string")return;
+        try{localStorage.setItem(cloudBaselineKey(userId),JSON.stringify({revision:Number(remoteRevision),snapshot:snapshot}));localStorage.setItem(CLOUD_OWNER_KEY,String(userId));}catch(error){console.warn("Cloud baseline persistence failed",error);}
+      }
       function cloudPayload(){return {month:S.month,members:S.members,deposits:S.deposits,expenses:S.expenses,meals:S.meals,preparerName:S.preparerName,nextId:S.nextId,history:S.history||[],settings:S.settings};}
-      function applyCloudPayload(d){
+      function applyCloudPayload(d,remoteRevision){
         if(!d||!Array.isArray(d.members)||!Array.isArray(d.meals)||!Array.isArray(d.expenses)||!Array.isArray(d.deposits))throw new Error("অনলাইন হিসাবের ডেটা সঠিক নয়");
         cloudApplyingRemote=true;
         S.month=d.month||S.month;S.members=d.members;S.deposits=d.deposits;S.expenses=d.expenses;S.meals=d.meals;S.dashboardSummary=d.dashboard&&typeof d.dashboard==="object"?d.dashboard:null;
         S.preparerName=d.preparerName||"";S.nextId=Number(d.nextId)||1;S.history=Array.isArray(d.history)?d.history:[];
         S.settings=Object.assign({},S.settings,d.settings||{});
         saveState();cloudApplyingRemote=false;lastCloudSnapshot=JSON.stringify(cloudPayload());
+        if(S.cloudSession&&S.cloudSession.user)writeCloudBaseline(S.cloudSession.user.id,remoteRevision,lastCloudSnapshot);
+      }
+      async function syncLocalChangesNow(){
+        if(!S.cloudReady||!S.cloudProfile||S.cloudProfile.status!=="active"||!window.MessCloud)return false;
+        clearTimeout(cloudSyncTimer);
+        var payload=JSON.parse(JSON.stringify(cloudPayload())),snapshot=JSON.stringify(payload);
+        if(snapshot===lastCloudSnapshot)return false;
+        cloudSyncInFlight=true;
+        try{
+          var result=await window.MessCloud.pushState(payload);
+          lastCloudSnapshot=snapshot;
+          if(S.cloudSession&&S.cloudSession.user)writeCloudBaseline(S.cloudSession.user.id,result.revision,snapshot);
+          recordCloudSuccess();
+          return true;
+        }finally{cloudSyncInFlight=false;}
       }
       function scheduleCloudSync(){
         if(cloudApplyingRemote||!S.cloudReady||!S.cloudProfile||S.cloudProfile.status!=="active"||!window.MessCloud)return;
-        var snapshot=JSON.stringify(cloudPayload());if(snapshot===lastCloudSnapshot)return;
+        var payload=JSON.parse(JSON.stringify(cloudPayload())),snapshot=JSON.stringify(payload);if(snapshot===lastCloudSnapshot)return;
         clearTimeout(cloudSyncTimer);
         cloudSyncTimer=setTimeout(async function(){
-          try{await window.MessCloud.pushState(cloudPayload());lastCloudSnapshot=snapshot;recordCloudSuccess();var el=document.getElementById("cloud-sync-status");if(el)el.textContent="☁️ অনলাইনে সিঙ্ক হয়েছে";}
-          catch(e){console.error("Cloud sync failed",e);var el=document.getElementById("cloud-sync-status");if(e.code==="SYNC_CONFLICT"){try{await window.MessCloud.enqueuePendingState(cloudPayload(),true);}catch(queueError){console.error("Conflict snapshot save failed",queueError);}if(el)el.textContent="⚠️ অন্য Admin পরিবর্তন করেছেন—আপনার পরিবর্তন আলাদা করে সংরক্ষিত, review দরকার";}else{try{await window.MessCloud.enqueuePendingState(cloudPayload(),false);if(el)el.textContent="📴 অফলাইন পরিবর্তন ডিভাইসে সংরক্ষিত · Sync অপেক্ষমাণ";}catch(queueError){console.error("Offline queue failed",queueError);if(el)el.textContent="⚠️ সিঙ্ক হয়নি—ব্যাকআপ নিন";}}}
+          cloudSyncInFlight=true;
+          try{
+            var result=await window.MessCloud.pushState(payload);
+            lastCloudSnapshot=snapshot;
+            if(S.cloudSession&&S.cloudSession.user)writeCloudBaseline(S.cloudSession.user.id,result.revision,snapshot);
+            recordCloudSuccess();var el=document.getElementById("cloud-sync-status");if(el)el.textContent="☁️ অনলাইনে সিঙ্ক হয়েছে";
+            if(JSON.stringify(cloudPayload())!==lastCloudSnapshot)scheduleCloudSync();
+          }catch(e){console.error("Cloud sync failed",e);var el=document.getElementById("cloud-sync-status");if(e.code==="SYNC_CONFLICT"){try{await window.MessCloud.enqueuePendingState(cloudPayload(),true);}catch(queueError){console.error("Conflict snapshot save failed",queueError);}if(el)el.textContent="⚠️ অন্য Admin পরিবর্তন করেছেন—আপনার পরিবর্তন আলাদা করে সংরক্ষিত, review দরকার";}else{try{await window.MessCloud.enqueuePendingState(cloudPayload(),false);if(el)el.textContent="📴 অফলাইন পরিবর্তন ডিভাইসে সংরক্ষিত · Sync অপেক্ষমাণ";}catch(queueError){console.error("Offline queue failed",queueError);if(el)el.textContent="⚠️ সিঙ্ক হয়নি—ব্যাকআপ নিন";}}}
+          finally{cloudSyncInFlight=false;}
         },900);
       }
       function cloudPanelHtml(){
