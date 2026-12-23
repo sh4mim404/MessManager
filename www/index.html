@@ -1413,8 +1413,9 @@
       function syncCloudProfilesToMembers(profiles){
         (profiles||[]).filter(function(p){return p.status==="active"&&p.name&&p.phone;}).forEach(function(p){
           var m=S.members.find(function(x){return x.cloudUserId===p.user_id;})||S.members.find(function(x){return !x.cloudUserId&&String(x.phone||"").replace(/[^0-9]/g,"")===String(p.phone).replace(/[^0-9]/g,"");});
+          // Account profiles may update an already-linked mess member, but must
+          // never recreate a member that an Admin intentionally deleted.
           if(m){m.cloudUserId=p.user_id;m.name=p.name;m.phone=p.phone;if(p.profile_image)m.photo=p.profile_image;}
-          else{S.members.push({id:S.nextId++,name:p.name,phone:p.phone,photo:p.profile_image||null,active:true,cloudUserId:p.user_id});}
         });
         saveState();
       }
