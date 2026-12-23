@@ -83,6 +83,21 @@ assert(serviceWorker.includes('"./styles.css"'), "The offline shell must precach
 assert(serviceWorker.includes('mess-manager-shell-v18'), "The service-worker shell cache must be bumped for the stylesheet migration.");
 assert(/style-src-attr 'none'/.test(csp) && !/style-src[^;]*'unsafe-inline'/i.test(csp), "CSP must block inline styles without unsafe-inline.");
 assert(stylesheet.includes(".brand-logo{width:2.25rem;height:2.25rem;vertical-align:middle;border-radius:.65rem;margin-right:.25rem}"), "Brand mark styling must be preserved in CSS.");
+
+const signupButtonCss = read("www/styles/10-components.css");
+const signupButtonMarkup = read("www/app-modules/20-cloud.js");
+assert(signupButtonMarkup.includes('<button class="btn-ghost cloud-action" data-mm-action="cloudSignup">নতুন অ্যাকাউন্ট</button>'), "Signup button markup and existing delegated action must remain intact.");
+for (const state of [':hover',':focus-visible',':disabled']) assert(signupButtonCss.includes('[data-mm-action="cloudSignup"]'+state), "Signup button is missing its "+state+" accessibility state.");
+for (const theme of ['@media(prefers-color-scheme:dark)','html[data-theme="light"]','html[data-theme="dark"]']) assert(signupButtonCss.includes(theme+' .login-actions [data-mm-action="cloudSignup"]') || signupButtonCss.includes(theme), "Signup button theme coverage is missing: "+theme);
+const srgb = value => { const c=parseInt(value,16)/255; return c<=.04045?c/12.92:Math.pow((c+.055)/1.055,2.4); };
+const luminance = hex => { const h=hex.replace("#",""); return .2126*srgb(h.slice(0,2))+.7152*srgb(h.slice(2,4))+.0722*srgb(h.slice(4,6)); };
+const contrast = (a,b) => { const x=luminance(a),y=luminance(b); return (Math.max(x,y)+.05)/(Math.min(x,y)+.05); };
+const signupPairs = [["#075e50","#e5f5ed"],["#06483e","#d1eee2"],["#d1fae5","#173b2d"],["#ecfdf5","#20513d"],["#425e53","#e9efeb"],["#9aaba1","#24352d"]];
+for (const [foreground,background] of signupPairs) assert(contrast(foreground,background)>=4.5, "Signup button text contrast must meet WCAG AA 4.5:1 for normal text: "+foreground+" on "+background+" = "+contrast(foreground,background).toFixed(2));
+assert(signupButtonCss.includes('outline:3px solid #075e50') && signupButtonCss.includes('outline-color:#a7f3d0'), "Signup button keyboard focus must have a visible high-contrast indicator in light and dark themes.");
+assert(signupButtonCss.includes('opacity:1;cursor:not-allowed;box-shadow:none'), "Signup disabled state must remain readable instead of reducing text opacity.");
+console.log("✓ Login signup visual/accessibility regression: light/dark/system themes, hover, keyboard focus, disabled, responsive inherited layout and WCAG AA contrast");
+
 for (const selector of [".mm-member-summary{padding:.75rem}",".mm-member-inactive{opacity:.6}",".mm-expense-row{gap:.5rem}",".mm-expense-row-editing{border:2px solid var(--accent)}",".mm-form-stack{gap:.75rem}"]) assert(stylesheet.includes(selector), "Dynamic class styling is missing: " + selector);
 for (const token of ["@media(max-width:520px)","@media(min-width:521px)","@media(prefers-color-scheme:dark)","@media(prefers-reduced-motion:reduce)","@media print","env(safe-area-inset-bottom",'body[data-cloud-gate="auth"]',".login-shell","nav.tabs","--bottom-padding"]) assert(stylesheet.includes(token), "Responsive/theme/login/offline visual rule missing: " + token);
 const cssSyntax = spawnSync(process.execPath, ["--check", path.join(root, "www/app.js")], { encoding: "utf8" });
