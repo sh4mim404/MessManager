@@ -54,8 +54,8 @@ if (writePermissionLines.length > 0) {
   if (!validate.includes("  commit-lockfile:\n")
     || !validate.includes(lockfileWriterCondition)
     || !validate.includes(lockfileWriterPermissions)
-    || writePermissionLines.length !== 2
-    || !writePermissionLines.includes("      actions: write") && writePermissionLines.includes("      actions: write")) {
+    || writePermissionLines.length !== 1
+    || writePermissionLines[0] !== "      contents: write") {
     throw new Error('Only the exact branch-gated lockfile commit job may have actions:read and contents:write.');
   }
 }
