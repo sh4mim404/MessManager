@@ -12,6 +12,7 @@ const pkg = JSON.parse(read("package.json"));
 const html = read("www/index.html");
 const cloudSource = read("src/cloud-sync.js");
 const cloudBundle = read("www/cloud-sync.js");
+const nativeShareBundle = read("www/native-share.js");
 const sw = read("www/service-worker.js");
 const permissionSql = read("supabase/migrations/202612220003_mess_user_permissions.sql");
 const permissionEnforcementSql = read("supabase/migrations/202612220004_mess_permission_enforcement.sql");
@@ -23,6 +24,8 @@ const profilePermissionAuditSql = read("supabase/migrations/20261223114802_profi
 const authLifecycleAuditSql = read("supabase/migrations/20261223122307_auth_account_lifecycle_and_last_admin_audit.sql");
 
 assert(cloudSource === cloudBundle, "src/cloud-sync.js and www/cloud-sync.js differ; run npm run build:plugins.");
+assert(nativeShareBundle.includes("MessNativeShare"), "www/native-share.js must be generated from src/native-share.js before deployment.");
+assert(sw.includes("\\"./native-share.js\\""), "The offline app shell must cache the native share bundle.");
 assert(auditRedactionSql.includes("old_item - 'photo'") && auditRedactionSql.includes("new_item - 'photo'"), "Audit snapshots must omit potentially large member photo payloads");
 assert(auditIndexSql.includes("mess_audit_log_actor_user_id_idx") && auditIndexSql.includes("drop index if exists public.mess_audit_log_created_at_idx"), "Audit actor FK must be indexed without keeping the unused timestamp index");
 assert(auditLogSql.includes("create table if not exists public.mess_audit_log") && auditLogSql.includes("enable row level security"), "Append-only audit log table must exist with RLS enabled");
