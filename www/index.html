@@ -1070,20 +1070,6 @@
       function deleteMember(id) {
         if(!cloudRequirePermission("members_manage")||!cloudRequirePermission("meals_delete")||!cloudRequirePermission("deposits_delete")||!cloudRequirePermission("expenses_edit"))return;
         var oldMember = memberById(id);
-        if(oldMember){
-          var linkedCloudUserId=oldMember.cloudUserId||null;
-          if(!linkedCloudUserId&&oldMember.phone){
-            var normalizedPhone=String(oldMember.phone).replace(/[^0-9]/g,"");
-            var linkedProfile=cloudUsersCache.find(function(p){return p.status==="active"&&String(p.phone||"").replace(/[^0-9]/g,"")===normalizedPhone;});
-            if(linkedProfile)linkedCloudUserId=linkedProfile.user_id;
-          }
-          if(linkedCloudUserId){
-            S.settings=Object.assign({},S.settings);
-            var deletedIds=Array.isArray(S.settings.deletedCloudUserIds)?S.settings.deletedCloudUserIds.slice():[];
-            if(deletedIds.indexOf(linkedCloudUserId)===-1)deletedIds.push(linkedCloudUserId);
-            S.settings.deletedCloudUserIds=deletedIds;
-          }
-        }
         if (oldMember) logHistory("মুছুন","সদস্য",{member:oldMember,
           deposits:S.deposits.filter(function(d){return d.memberId===id;}),
           meals:S.meals.filter(function(m){return m.memberId===id;}),
@@ -1427,13 +1413,9 @@
       function syncCloudProfilesToMembers(profiles){
         (profiles||[]).filter(function(p){return p.status==="active"&&p.name&&p.phone;}).forEach(function(p){
           var m=S.members.find(function(x){return x.cloudUserId===p.user_id;})||S.members.find(function(x){return !x.cloudUserId&&String(x.phone||"").replace(/[^0-9]/g,"")===String(p.phone).replace(/[^0-9]/g,"");});
-          var deletedIds=Array.isArray(S.settings.deletedCloudUserIds)?S.settings.deletedCloudUserIds:[];
-          if(m){
-            m.cloudUserId=p.user_id;m.name=p.name;m.phone=p.phone;if(p.profile_image)m.photo=p.profile_image;
-            S.settings.deletedCloudUserIds=deletedIds.filter(function(id){return id!==p.user_id;});
-          }else if(deletedIds.indexOf(p.user_id)===-1){
-            S.members.push({id:S.nextId++,name:p.name,phone:p.phone,photo:p.profile_image||null,active:true,cloudUserId:p.user_id});
-          }
+          // Profile refresh only updates an existing mess member. It must not
+          // recreate a member that an Admin intentionally removed.
+          if(m){m.cloudUserId=p.user_id;m.name=p.name;m.phone=p.phone;if(p.profile_image)m.photo=p.profile_image;}
         });
         saveState();
       }
