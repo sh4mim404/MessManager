@@ -147,6 +147,18 @@ assert(!cloudSource.includes("if(item.blocked)return {synced:false,pending:true,
 assert(html.includes('async function cloudLoadUsers(){if(!S.cloudProfile||S.cloudProfile.role!=="admin"||S.cloudProfile.status!=="active")'), "User list refresh must require an active Admin");
 assert(html.includes('if(!S.cloudProfile||S.cloudProfile.role!=="admin"||S.cloudProfile.status!=="active"){showToast("শুধু সক্রিয় Admin অ্যাকাউন্ট পরিবর্তন করতে পারবেন")'), "Role/status changes must require an active Admin");
 assert(cloudSource.includes("if(Number(item.baseRevision)!==revision){") && cloudSource.includes("const baseSnapshot=item.baseSnapshot||(baseRecord&&baseRecord.snapshot)") && cloudSource.includes("if(!baseSnapshot)"), "Pending sync must merge against its captured baseline and preserve older data when no baseline exists");
+const mergeStart = html.indexOf("function mergeCloudSnapshots(base,local,remote){");
+const mergeEnd = html.indexOf("function cloudPayloadFromRemote(d){", mergeStart);
+assert(mergeStart >= 0 && mergeEnd > mergeStart, "Online three-way merge function is missing");
+const mergeOnline = vm.runInNewContext(html.slice(mergeStart, mergeEnd) + "; mergeCloudSnapshots", { JSON, Date });
+const mergeBase = { members:[{id:1,name:"Base",updatedAt:"2026-01-01T00:00:00Z"}], deposits:[], expenses:[], meals:[], history:[], nextId:2, month:"2026-01", preparerName:"", settings:{} };
+const mergeLocal = Object.assign({}, mergeBase, { members:[], deposits:[{id:2,amount:10,ownerUserId:"local"}] });
+const mergeRemote = Object.assign({}, mergeBase, { members:[{id:1,name:"Remote edit",updatedAt:"2026-01-03T00:00:00Z"}], expenses:[{id:3,amount:20,ownerUserId:"remote"}] });
+const onlineMerged = mergeOnline(mergeBase, mergeLocal, mergeRemote);
+assert(!onlineMerged.members.some(x => x.id === 1), "Online delete-versus-edit conflict must preserve the explicit deletion");
+assert(onlineMerged.history.some(x => x.action === "__SYNC_TOMBSTONE__" && x.type === "members" && String(x.recordId) === "1"), "Online deletion must create a durable hidden tombstone");
+assert(onlineMerged.deposits.some(x => x.id === 2) && onlineMerged.expenses.some(x => x.id === 3), "Online merge must preserve independent additions from both devices");
+console.log("✓ Online/offline delete conflict and independent-change merge regression tests");
 assert(cloudSource.includes('tombstoneAction="__SYNC_TOMBSTONE__"') && cloudSource.includes("A deletion on either device wins over a concurrent edit"), "Delete-versus-edit conflicts must create durable record tombstones");
 assert(html.includes('return x.action !== "__SYNC_TOMBSTONE__"') && html.includes('return x.action === "__SYNC_TOMBSTONE__"'), "Internal sync tombstones must stay hidden and survive clearing visible history");
 assert(cloudSource.includes("async function flushPendingState(currentState)") && cloudSource.includes("item.state=JSON.parse(JSON.stringify(currentState))"), "Reconnect must flush the latest local snapshot, not an older queued copy");
