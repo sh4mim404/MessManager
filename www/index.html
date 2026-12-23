@@ -1708,7 +1708,7 @@ function loadAuditLog(append) {
         if(isCloudAdmin){
           var auditRows=S.auditLog||[];
           var auditLabels={member:"সদস্য",deposit:"জমা",expense:"খরচ",meal:"মিল",profile:"অ্যাকাউন্ট",permission:"Permission"};
-          var actionLabels={ADD:"যোগ",EDIT:"সম্পাদনা",DELETE:"মুছে ফেলা",ROLE_CHANGE:"Role পরিবর্তন",PERMISSION_CHANGE:"Permission পরিবর্তন",ACCOUNT_DISABLE:"Account নিষ্ক্রিয়",ACCOUNT_ENABLE:"Account সক্রিয়"};
+          var actionLabels={ADD:"যোগ",EDIT:"সম্পাদনা",DELETE:"মুছে ফেলা",ROLE_CHANGE:"Role পরিবর্তন",PERMISSION_CHANGE:"Permission পরিবর্তন",ACCOUNT_DISABLE:"Account নিষ্ক্রিয়",ACCOUNT_ENABLE:"Account সক্রিয়",ACCOUNT_CREATE:"Account তৈরি",ACCOUNT_DELETE:"Account মুছে ফেলা",LAST_ADMIN_PROTECTION_BLOCK:"শেষ Admin সুরক্ষা — চেষ্টা বাতিল"};
           auditHtml='<section class="card stack-sm"><div class="row"><h2 class="sec grow">🔒 নিরাপদ Audit Log</h2><span class="small dim">শুধু Admin</span></div>'+
             '<p class="small dim">Database trigger থেকে স্বয়ংক্রিয়ভাবে তৈরি। অ্যাপের সাধারণ ব্যবহার দিয়ে এই রেকর্ড সম্পাদনা বা মুছে ফেলা যায় না। সর্বশেষ পরিবর্তন আগে দেখানো হচ্ছে।</p>'+
             (S.auditLogError?'<p class="err">'+esc(S.auditLogError)+'</p><button class="btn-ghost" onclick="loadAuditLog(false)">আবার চেষ্টা করুন</button>':'')+
