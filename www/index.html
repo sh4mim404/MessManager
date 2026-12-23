@@ -882,13 +882,14 @@
         return false;
       }
       function startEditExpense(id) {
+        var row=S.expenses.find(function(x){return x.id===id;});if(!cloudCanMutateRecord(row)){showToast("শুধু নিজের তৈরি খরচ সম্পাদনা করতে পারবেন");return;}
         ui.editingExpenseId = id; ui.formError = "";
         render(); window.scrollTo({ top: 0, behavior: "smooth" });
       }
       function cancelEditExpense() { ui.editingExpenseId = null; ui.formError = ""; render(); }
       function deleteExpense(id) {
         if(!cloudRequirePermission("expenses_delete"))return;
-        var removed = S.expenses.find(function(e){return e.id===id;});
+        var removed = S.expenses.find(function(e){return e.id===id;});if(removed&&!cloudCanMutateRecord(removed)){showToast("শুধু নিজের তৈরি খরচ মুছতে পারবেন");return;}
         if (removed) logHistory("মুছুন","খরচ",removed,null,removed.title);
         S.expenses = S.expenses.filter(function (e) { return e.id !== id; });
         if (ui.editingExpenseId === id) ui.editingExpenseId = null;
@@ -958,13 +959,13 @@
         render(); return false;
       }
       function startEditDeposit(id) {
-        if(!cloudRequirePermission("deposits_edit"))return;
+        if(!cloudRequirePermission("deposits_edit"))return;var row=S.deposits.find(function(x){return x.id===id;});if(!cloudCanMutateRecord(row)){showToast("শুধু নিজের তৈরি জমা সম্পাদনা করতে পারবেন");return;}
         ui.editingDepositId=id; ui.formError=""; render(); window.scrollTo({top:0,behavior:"smooth"});
       }
       function cancelEditDeposit(){ui.editingDepositId=null;ui.formError="";render();}
       function deleteDeposit(id) {
         if(!cloudRequirePermission("deposits_delete"))return;
-        var removed = S.deposits.find(function(d){return d.id===id;});
+        var removed = S.deposits.find(function(d){return d.id===id;});if(removed&&!cloudCanMutateRecord(removed)){showToast("শুধু নিজের তৈরি জমা মুছতে পারবেন");return;}
         if (removed) logHistory("মুছুন","জমা",removed,null,(memberById(removed.memberId)||{}).name || "জমা");
         S.deposits = S.deposits.filter(function (d) { return d.id !== id; });
         showToast("জমা মুছে ফেলা হয়েছে");
@@ -1048,12 +1049,12 @@
         render();
         return false;
       }
-      function startEditMember(id) { ui.editingMemberId = id; render(); }
+      function startEditMember(id) { var m=memberById(id);if(!cloudCanMutateRecord(m)){showToast("শুধু নিজের তৈরি সদস্য সম্পাদনা করতে পারবেন");return;}ui.editingMemberId = id; render(); }
       function cancelEditMember() { ui.editingMemberId = null; render(); }
       function submitEditMember(ev) {
         if(!cloudRequirePermission("members_manage"))return false;
         ev.preventDefault();
-        var m = memberById(ui.editingMemberId);
+        var m = memberById(ui.editingMemberId);if(m&&!cloudCanMutateRecord(m)){showToast("শুধু নিজের তৈরি সদস্য সম্পাদনা করতে পারবেন");return false;}
         var name = $("edit-name").value.trim();
         if (m && name) {
           var before = cloneData(m);
@@ -1071,7 +1072,7 @@
       function askDeleteMember(id) { ui.confirmDeleteId = id; render(); }
       function deleteMember(id) {
         if(!cloudRequirePermission("members_manage")||!cloudRequirePermission("meals_delete")||!cloudRequirePermission("deposits_delete")||!cloudRequirePermission("expenses_edit"))return;
-        var oldMember = memberById(id);
+        var oldMember = memberById(id);if(oldMember&&!cloudCanMutateRecord(oldMember)){showToast("শুধু নিজের তৈরি সদস্য মুছতে পারবেন");return;}
         if (oldMember) logHistory("মুছুন","সদস্য",{member:oldMember,
           deposits:S.deposits.filter(function(d){return d.memberId===id;}),
           meals:S.meals.filter(function(m){return m.memberId===id;}),
@@ -1092,6 +1093,7 @@
       var pendingReviewData = null;
       var cloudPermissionCache = {};
       var lastCloudSnapshot = null;
+      function cloudCanMutateRecord(record){if(!S.cloudSession)return true;if(!S.cloudProfile||S.cloudProfile.status!=="active")return false;if(S.cloudProfile.role==="admin")return true;return !!record&&!!S.cloudSession.user&&record.ownerUserId===S.cloudSession.user.id;}
       function cloudHasPermission(key){
         if(S.cloudSession&&S.cloudProfile&&S.cloudProfile.status==="active"&&S.cloudProfile.role!=="admin"&&/^(members_manage|meals_(add|edit|delete)|deposits_(add|edit|delete)|expenses_(add|edit|delete))$/.test(key))return true;
         if(!S.cloudSession)return true;
