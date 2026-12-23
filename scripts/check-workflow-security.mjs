@@ -54,6 +54,14 @@ if (/\b(contents|packages|actions|checks|pull-requests):\s*write\b/.test(validat
   throw new Error('Validation workflow must remain read-only.');
 }
 const deploy = fs.readFileSync(path.join(workflowDir, 'deploy-pages.yml'), 'utf8');
+if (!deploy.includes('uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7')
+  || !deploy.includes('          node-version: 24')
+  || !deploy.includes('run: npm ci')
+  || !deploy.includes('run: npm run build:plugins')
+  || !deploy.includes('run: npm audit --omit=dev --audit-level=low')
+  || !deploy.includes('run: npm audit --audit-level=low')) {
+  throw new Error('Pages deployment must install the locked Node 24 toolchain, audit dependencies, and build browser plugins before uploading.');
+}
 if (!deploy.includes('uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0')
   || !deploy.includes('          path: ./www')
   || !deploy.includes('          retention-days: 1')) {
