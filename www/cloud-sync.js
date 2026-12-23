@@ -179,7 +179,6 @@ async function flushPendingState(currentState){
   item.state=JSON.parse(JSON.stringify(currentState));
   if(item.blocked)await writePending(key,item);
  }
- if(item.blocked)return {synced:false,pending:true,blocked:true};
  if(!item.state||!Array.isArray(item.state.members)||!Array.isArray(item.state.meals))throw new Error("অপেক্ষমাণ ডেটার কাঠামো সঠিক নয়");
  if(Number(item.baseRevision)!==revision){
   const remote=await pullState(),baselineKey="mess-manager-cloud-baseline-v1:"+String(userId);let baseRecord=null;
