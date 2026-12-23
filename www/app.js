@@ -641,7 +641,7 @@
               (payer ? " · " + esc(payer.name) : "") + "</p></div>" +
               '<p class="bold" style="margin:0">' + taka(e.amount) + "</p>" +
               (cloudHasPermission("expenses_edit")&&cloudCanMutateRecord(e) ? '<button class="iconbtn" aria-label="' + esc(e.title) + ' খরচ বদলান" data-mm-action="startEditExpense" data-mm-id="' + Number(e.id) + '">✏️</button>' : "") +
-              (cloudHasPermission("expenses_delete")&&cloudCanMutateRecord(e) ? '<button class="iconbtn" style="color:var(--red)" aria-label="' + esc(e.title) + ' খরচ মুছুন" data-mm-action="deleteExpense">🗑</button>' : "") + '</li>';
+              (cloudHasPermission("expenses_delete")&&cloudCanMutateRecord(e) ? '<button class="iconbtn" style="color:var(--red)" aria-label="' + esc(e.title) + ' খরচ মুছুন" data-mm-action="deleteExpense" data-mm-id="' + Number(e.id) + '">🗑</button>' : "") + '</li>';
           }).join("") + "</ul>";
         }
         html += "</div>";
@@ -730,7 +730,7 @@
               '<p class="bold pos" style="margin:0">' + taka(d.amount) + "</p>" +
               (d.depositId != null
                 ? (cloudHasPermission("deposits_edit")&&cloudCanMutateRecord(S.deposits.find(function(x){return x.id===d.depositId;})) ? '<button class="iconbtn" aria-label="' + esc(d.name) + '-এর জমা সম্পাদনা" data-mm-action="startEditDeposit" data-mm-id="' + Number(d.depositId) + '">✏️</button>' : "") +
-                  (cloudHasPermission("deposits_delete")&&cloudCanMutateRecord(S.deposits.find(function(x){return x.id===d.depositId;})) ? '<button class="iconbtn" style="color:var(--red)" aria-label="' + esc(d.name) + '-এর জমা মুছুন" data-mm-action="deleteDeposit">🗑</button>' : "")
+                  (cloudHasPermission("deposits_delete")&&cloudCanMutateRecord(S.deposits.find(function(x){return x.id===d.depositId;})) ? '<button class="iconbtn" style="color:var(--red)" aria-label="' + esc(d.name) + '-এর জমা মুছুন" data-mm-action="deleteDeposit" data-mm-id="' + Number(d.depositId) + '">🗑</button>' : "")
                 : '<span class="iconbtn dim" title="খরচের পেজ থেকে মুছতে হবে">🛒</span>') +
               "</li>";
           }).join("") + "</ul>";
@@ -825,7 +825,7 @@
             if (ui.confirmDeleteId === m.id) {
               row += '<div class="confirm"><p style="font-weight:500;margin:0 0 .5rem">' + esc(m.name) +
                 "-কে মুছলে তার সব জমা ও মিলের হিসাবও মুছে যাবে। নিশ্চিত?</p>" +
-                '<div class="row"><button class="danger-btn" data-mm-action="deleteMember">হ্যাঁ, মুছুন</button>' +
+                '<div class="row"><button class="danger-btn" data-mm-action="deleteMember" data-mm-id="' + Number(m.id) + '">হ্যাঁ, মুছুন</button>' +
                 '<button class="btn-ghost" data-mm-action="askDeleteMember">না, থাক</button></div></div>';
             }
             return row + "</li>";
