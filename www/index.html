@@ -866,7 +866,7 @@
           title: title, amount: amount, date: $("exp-date").value || defaultDate(),
           category: $("exp-cat").value,
           paidBy: $("exp-paid").value ? Number($("exp-paid").value) : null,
-          ownerUserId:S.cloudSession&&S.cloudSession.user?S.cloudSession.user.id:null, updatedAt:new Date().toISOString()
+          updatedAt:new Date().toISOString()
         };
         if (ui.editingExpenseId != null) {
           var e = S.expenses.find(function (x) { return x.id === ui.editingExpenseId; });
@@ -875,6 +875,7 @@
           showToast("খরচ বদলানো হয়েছে ✓");
         } else {
           payload.id = S.nextId++;
+          payload.ownerUserId=S.cloudSession&&S.cloudSession.user?S.cloudSession.user.id:null;
           S.expenses.push(payload);
           logHistory("যোগ","খরচ",null,payload,payload.title);
           showToast("খরচ যোগ হয়েছে ✓");
@@ -948,13 +949,13 @@
         if (!memberId) { ui.formError = "সদস্য বেছে নিন"; render(); return false; }
         if (!amount || amount <= 0) { ui.formError = "সঠিক টাকার পরিমাণ লিখুন"; render(); return false; }
         ui.formError = "";
-        var payload = { memberId: memberId, amount: amount, date: $("dep-date").value || defaultDate(), note: $("dep-note").value.trim(), ownerUserId:S.cloudSession&&S.cloudSession.user?S.cloudSession.user.id:null, updatedAt:new Date().toISOString() };
+        var payload = { memberId: memberId, amount: amount, date: $("dep-date").value || defaultDate(), note: $("dep-note").value.trim(), updatedAt:new Date().toISOString() };
         if (ui.editingDepositId != null) {
           var dep = S.deposits.find(function(d){return d.id===ui.editingDepositId;});
           if (dep) { var before = cloneData(dep); Object.assign(dep,payload); logHistory("সম্পাদনা","জমা",before,dep,(memberById(memberId)||{}).name || "জমা"); }
           ui.editingDepositId = null; showToast("জমার তথ্য বদলানো হয়েছে ✓");
         } else {
-          payload.id = S.nextId++; S.deposits.push(payload);
+          payload.id = S.nextId++; payload.ownerUserId=S.cloudSession&&S.cloudSession.user?S.cloudSession.user.id:null; S.deposits.push(payload);
           logHistory("যোগ","জমা",null,payload,(memberById(memberId)||{}).name || "জমা"); showToast("জমা যোগ হয়েছে ✓");
         }
         render(); return false;
