@@ -22,6 +22,14 @@ updates:
       time: "09:30"
       timezone: "Asia/Dhaka"
     open-pull-requests-limit: 5
+    groups:
+      capacitor-packages:
+        patterns:
+          - "@capacitor/*"
+        update-types:
+          - "major"
+          - "minor"
+          - "patch"
     commit-message:
       prefix: "deps"
       include: "scope"
