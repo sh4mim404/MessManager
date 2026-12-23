@@ -150,6 +150,23 @@ async function getPendingSyncInfo(){
  try{const item=await readPending(pendingKey(userId));return item?{pending:true,count:1,createdAt:item.createdAt,blocked:!!item.blocked}:{pending:false,count:0,blocked:false}}
  catch(_){return {pending:true,count:1,corrupt:true}}
 }
+function mergePendingSnapshots(base,local,remote){
+ const out={};
+ for(const key of ["members","deposits","expenses","meals"]){
+  const b=base[key]||[],l=local[key]||[],r=remote[key]||[],ids=[],seen=new Set(),bm=new Map(),lm=new Map(),rm=new Map();
+  [b,l,r].forEach(rows=>rows.forEach(x=>{const id=String(x.id);if(!seen.has(id)){seen.add(id);ids.push(id)}}));
+  b.forEach(x=>bm.set(String(x.id),x));l.forEach(x=>lm.set(String(x.id),x));r.forEach(x=>rm.set(String(x.id),x));
+  out[key]=[];
+  ids.forEach(id=>{const bv=bm.get(id),lv=lm.get(id),rv=rm.get(id),lc=JSON.stringify(lv)===JSON.stringify(bv),rc=JSON.stringify(rv)===JSON.stringify(bv);let chosen;
+   if(lc)chosen=rv;else if(rc)chosen=lv;else if(!lv)chosen=rv;else if(!rv)chosen=lv;else chosen=(Date.parse(rv.updatedAt||"")||0)>(Date.parse(lv.updatedAt||"")||0)?rv:lv;
+   if(chosen)out[key].push(chosen);
+  });
+ }
+ for(const k of ["month","preparerName","settings"])out[k]=JSON.stringify(local[k])===JSON.stringify(base[k])?remote[k]:local[k];
+ out.nextId=Math.max(Number(local.nextId)||1,Number(remote.nextId)||1);
+ out.history=(remote.history||[]).concat((local.history||[]).filter(x=>!(remote.history||[]).some(y=>JSON.stringify(x)===JSON.stringify(y)))).slice(-500);
+ return out;
+}
 async function flushPendingState(currentState){
  const userId=await getCurrentUserId();if(!userId)return {synced:false,reason:"no-session"};
  const key=pendingKey(userId);let item;
@@ -163,8 +180,14 @@ async function flushPendingState(currentState){
   if(item.blocked)await writePending(key,item);
  }
  if(item.blocked)return {synced:false,pending:true,blocked:true};
- if(Number(item.baseRevision)!==revision){item.blocked=true;await writePending(key,item);const conflict=new Error("অফলাইন থাকার সময় সার্ভারের হিসাব বদলেছে। আপনার পরিবর্তন রাখা হয়েছে; Admin review দরকার।");conflict.code="SYNC_CONFLICT";throw conflict;}
  if(!item.state||!Array.isArray(item.state.members)||!Array.isArray(item.state.meals))throw new Error("অপেক্ষমাণ ডেটার কাঠামো সঠিক নয়");
+ if(Number(item.baseRevision)!==revision){
+  const remote=await pullState(),baselineKey="mess-manager-cloud-baseline-v1:"+String(userId);let baseRecord=null;
+  try{baseRecord=JSON.parse(localStorage.getItem(baselineKey)||"null")}catch(_){}
+  if(!baseRecord||!baseRecord.snapshot){item.blocked=true;await writePending(key,item);const conflict=new Error("পুরোনো Sync ভিত্তি নেই; নিরাপদে স্বয়ংক্রিয় Merge করা যাচ্ছে না");conflict.code="SYNC_CONFLICT";throw conflict;}
+  const base=JSON.parse(baseRecord.snapshot),remoteState=remote.data||remote,merged=mergePendingSnapshots(base,item.state,remoteState);
+  item.state=merged;item.baseRevision=Number(remote.revision)||revision;item.blocked=false;await writePending(key,item);
+ }
  const result=await pushState(item.state);
  // Remove only if no newer snapshot replaced this one while the request was running.
  await removePendingIfMatches(key,item);
