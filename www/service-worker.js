@@ -64,15 +64,16 @@ self.addEventListener("fetch", event => {
     const cache = await caches.open(CACHE);
 
     if (isAppNavigation) {
+      // Prefer the installed app shell immediately. The next service-worker
+      // install refreshes this cache, so navigation never depends on network.
+      const cachedShell = await cache.match("./index.html");
+      if (cachedShell) return cachedShell;
       try {
         const response = await fetch(request);
-        if (response && response.ok) {
-          // Cache only the app shell, never an API response.
-          return response;
-        }
+        if (response && response.ok) return response;
         throw new Error("Navigation request failed");
       } catch {
-        return (await cache.match("./index.html")) || Response.error();
+        return Response.error();
       }
     }
 
