@@ -47,17 +47,8 @@ if (/pull_request_target|secrets\./.test(android)) {
 }
 
 const validate = fs.readFileSync(path.join(workflowDir, 'validate.yml'), 'utf8');
-const lockfileWriterCondition = "    if: github.event_name == 'push' && github.ref == 'refs/heads/deps/capacitor-v9-grouped-lockfile'";
-const lockfileWriterPermissions = "    permissions:\n      actions: read\n      contents: write";
-const writePermissionLines = validate.split(/\r?\n/).filter((line) => /: write$/.test(line));
-if (writePermissionLines.length > 0) {
-  if (!validate.includes("  commit-lockfile:\n")
-    || !validate.includes(lockfileWriterCondition)
-    || !validate.includes(lockfileWriterPermissions)
-    || writePermissionLines.length !== 1
-    || writePermissionLines[0] !== "      contents: write") {
-    throw new Error('Only the exact branch-gated lockfile commit job may have actions:read and contents:write.');
-  }
+if (/\b(contents|packages|actions|checks|pull-requests):\s*write\b/.test(validate)) {
+  throw new Error('Validation workflow must remain read-only.');
 }
 const deploy = fs.readFileSync(path.join(workflowDir, 'deploy-pages.yml'), 'utf8');
 if (!/^  deploy:\n    permissions:\n      contents: read\n      pages: write\n      id-token: write/m.test(deploy)) {
