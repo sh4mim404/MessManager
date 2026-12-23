@@ -1,0 +1,155 @@
+-- Record ownership and automatic User CRUD access.
+-- Existing rows are not rewritten: rows without ownerUserId remain Admin-only.
+create or replace function public.mess_has_permission(permission_key text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select case
+    when not public.mess_is_active() then false
+    when public.mess_is_admin() then true
+    when permission_key in (
+      'dashboard_view','members_view','members_manage',
+      'meals_view','meals_add','meals_edit','meals_delete',
+      'deposits_view','deposits_add','deposits_edit','deposits_delete',
+      'expenses_view','expenses_add','expenses_edit','expenses_delete'
+    ) then true
+    else exists (
+      select 1 from public.mess_user_permissions p
+      where p.user_id = auth.uid()
+        and p.permissions -> permission_key = 'true'::jsonb
+    )
+  end;
+$$;
+
+create or replace function public.mess_owned_array_change_allowed(old_rows jsonb, new_rows jsonb)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  old_item jsonb;
+  new_item jsonb;
+  row_id jsonb;
+  owner_id text := auth.uid()::text;
+begin
+  if public.mess_is_admin() then return true; end if;
+  if not public.mess_is_active()
+     or jsonb_typeof(old_rows) is distinct from 'array'
+     or jsonb_typeof(new_rows) is distinct from 'array' then return false; end if;
+
+  if exists (
+    select 1 from jsonb_array_elements(new_rows) e(value)
+    where jsonb_typeof(e.value) is distinct from 'object'
+       or not (e.value ? 'id')
+       or jsonb_typeof(e.value -> 'id') not in ('number','string')
+  ) or (select count(*) from jsonb_array_elements(new_rows)) <>
+       (select count(distinct e.value -> 'id') from jsonb_array_elements(new_rows) e(value)) then
+    return false;
+  end if;
+
+  for old_item in select value from jsonb_array_elements(old_rows)
+  loop
+    row_id := old_item -> 'id';
+    select value into new_item from jsonb_array_elements(new_rows)
+      where value -> 'id' = row_id limit 1;
+    if new_item is null then
+      if old_item ->> 'ownerUserId' is distinct from owner_id then return false; end if;
+    elsif new_item is distinct from old_item then
+      if old_item ->> 'ownerUserId' is distinct from owner_id
+         or new_item ->> 'ownerUserId' is distinct from owner_id then return false; end if;
+    end if;
+    new_item := null;
+  end loop;
+
+  for new_item in select value from jsonb_array_elements(new_rows)
+  loop
+    if not exists (select 1 from jsonb_array_elements(old_rows) e(value)
+      where e.value -> 'id' = new_item -> 'id')
+      and new_item ->> 'ownerUserId' is distinct from owner_id then
+      return false;
+    end if;
+  end loop;
+  return true;
+end;
+$$;
+revoke all on function public.mess_owned_array_change_allowed(jsonb,jsonb) from public, anon, authenticated;
+
+create or replace function public.mess_enforce_state_permissions()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $trigger$
+declare
+  changed_key text;
+  changed_any boolean := false;
+  domain_changed boolean := false;
+begin
+  if not public.mess_is_active() then
+    raise exception 'সক্রিয় সদস্য ছাড়া হিসাব পরিবর্তন করা যাবে না';
+  end if;
+  if new.id is distinct from old.id then raise exception 'মেস হিসাবের পরিচয় পরিবর্তন করা যাবে না'; end if;
+  if new.revision is distinct from old.revision + 1 then raise exception 'হিসাবের Revision সঠিক নয়; সর্বশেষ তথ্য Sync করুন'; end if;
+
+  if new.data is distinct from old.data then
+    if jsonb_typeof(new.data) is distinct from 'object'
+       or jsonb_typeof(new.data -> 'members') is distinct from 'array'
+       or jsonb_typeof(new.data -> 'meals') is distinct from 'array'
+       or jsonb_typeof(new.data -> 'deposits') is distinct from 'array'
+       or jsonb_typeof(new.data -> 'expenses') is distinct from 'array' then
+      raise exception 'হিসাবের প্রয়োজনীয় তালিকার কাঠামো সঠিক নয়';
+    end if;
+
+    if not public.mess_is_admin() and public.mess_has_permission('backup_restore') then
+      new.updated_at := now(); return new;
+    end if;
+
+    for changed_key in
+      select key from (
+        select jsonb_object_keys(old.data) as key
+        union select jsonb_object_keys(new.data) as key
+      ) keys where old.data -> keys.key is distinct from new.data -> keys.key
+    loop
+      changed_any := true;
+      case changed_key
+        when 'members','meals','deposits','expenses' then
+          if not public.mess_owned_array_change_allowed(old.data -> changed_key,new.data -> changed_key) then
+            raise exception 'শুধু নিজের তৈরি রেকর্ড পরিবর্তন বা মুছতে পারবেন; পুরোনো মালিকানাহীন রেকর্ড Admin-only';
+          end if;
+          domain_changed := true;
+        when 'settings' then
+          if jsonb_typeof(new.data -> 'settings') is distinct from 'object' then raise exception 'সেটিংসের কাঠামো সঠিক নয়'; end if;
+          if ((old.data -> 'settings') - 'lastBackupAt'::text) is distinct from ((new.data -> 'settings') - 'lastBackupAt'::text) then
+            if not public.mess_has_permission('settings_manage') then raise exception 'সেটিংস পরিচালনার অনুমতি নেই'; end if;
+          elsif (old.data -> 'settings' -> 'lastBackupAt') is distinct from (new.data -> 'settings' -> 'lastBackupAt') then
+            if not public.mess_has_permission('backup_export') then raise exception 'ব্যাকআপ নেওয়ার অনুমতি নেই'; end if;
+          end if;
+        when 'month','preparerName' then
+          if not public.mess_has_permission('settings_manage') then raise exception 'মেসের সময়কাল বা দায়িত্বপ্রাপ্ত ব্যক্তি পরিবর্তনের অনুমতি নেই'; end if;
+        when 'nextId','history' then null;
+        else raise exception 'অজানা হিসাবের ক্ষেত্র পরিবর্তন করা যাবে না: %',changed_key;
+      end case;
+    end loop;
+
+    if not changed_any then raise exception 'কোনো হিসাব পরিবর্তন পাওয়া যায়নি'; end if;
+    if (old.data -> 'history' is distinct from new.data -> 'history'
+        or old.data -> 'nextId' is distinct from new.data -> 'nextId')
+       and not domain_changed and not public.mess_has_permission('settings_manage') then
+      raise exception 'ইতিহাস বা ID কাউন্টার আলাদাভাবে পরিবর্তন করা যাবে না';
+    end if;
+  else
+    raise exception 'কোনো হিসাব পরিবর্তন পাওয়া যায়নি';
+  end if;
+  new.updated_at := now();
+  return new;
+end;
+$trigger$;
+revoke all on function public.mess_enforce_state_permissions() from public, anon, authenticated;
+
+comment on function public.mess_owned_array_change_allowed(jsonb,jsonb) is
+  'Active Users may add records owned by auth.uid() and edit/delete only their own rows; unowned legacy rows are Admin-only.';
