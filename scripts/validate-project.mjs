@@ -16,7 +16,7 @@ const csp = cspMatch[1];
 for (const directive of [
   "default-src 'self'", "base-uri 'self'", "object-src 'none'", "form-action 'self'",
   "frame-src 'none'", "script-src 'self' https://cdn.jsdelivr.net", "script-src-elem 'self' https://cdn.jsdelivr.net",
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "style-src 'self' https://fonts.googleapis.com", "style-src-elem 'self' https://fonts.googleapis.com", "style-src-attr 'none",
   "font-src 'self' https://fonts.gstatic.com data:",
   "img-src 'self' data: blob: https://matldhmoytjsoyydgiqn.supabase.co",
   "connect-src 'self' https://matldhmoytjsoyydgiqn.supabase.co wss://matldhmoytjsoyydgiqn.supabase.co https://cdn.jsdelivr.net",
@@ -31,7 +31,7 @@ assert(externalScriptTags.length >= 6 && externalScriptTags.every(match => /\bsr
 const serviceWorker = read("www/service-worker.js");
 const appJs = read("www/app.js");
 const app = html + appJs + read("www/cloud-retry.js") + read("www/register-service-worker.js");
-for (const asset of ["./app.js", "./cloud-retry.js", "./register-service-worker.js"]) {
+for (const asset of ["./app.js", "./cloud-retry.js", "./register-service-worker.js", "./styles.css"]) {
   assert(html.includes('src="' + asset + '"'), "index.html must load " + asset);
   assert(serviceWorker.includes(asset), "The offline app shell must cache " + asset);
   const assetPath = "www/" + asset.slice(2);
@@ -44,6 +44,21 @@ assert(inlineHandlerCount === 0, "All inline event-handler attributes must be re
 const delegatedActionCount = ((html + appJs).match(/data-mm-action="/g) || []).length;
 assert(delegatedActionCount === 84, "All 84 reviewed handlers must be represented by delegated data-mm-action attributes.");
 assert(!/script-src-attr/i.test(csp), "CSP must omit script-src-attr after all inline handlers are migrated.");
+assert(!/<style\\b/i.test(html), "Inline style blocks must be removed.");
+const inlineStyleCount = ((html + appJs).match(/\\sstyle\\s*=/gi) || []).length;
+assert(inlineStyleCount === 0, "All inline style attributes must be removed.");
+assert(html.includes('<link rel="stylesheet" href="./styles.css" />'), "The app shell must load its external stylesheet.");
+const stylesheet = read("www/styles.css");
+assert(stylesheet.length > 20000, "External stylesheet must contain the complete migrated visual system.");
+assert(serviceWorker.includes('"./styles.css"'), "The offline shell must precache styles.css.");
+assert(serviceWorker.includes('mess-manager-shell-v16'), "The service-worker shell cache must be bumped for the stylesheet migration.");
+assert(/style-src-attr 'none'/.test(csp) && !/style-src[^;]*'unsafe-inline'/i.test(csp), "CSP must block inline styles without unsafe-inline.");
+assert(stylesheet.includes(".brand-logo{width:2.25rem;height:2.25rem;vertical-align:middle;border-radius:.65rem;margin-right:.25rem}"), "Brand mark styling must be preserved in CSS.");
+for (const selector of [".mm-member-summary{padding:.75rem}",".mm-member-inactive{opacity:.6}",".mm-expense-row{gap:.5rem}",".mm-expense-row-editing{border:2px solid var(--accent)}"]) assert(stylesheet.includes(selector), "Dynamic class styling is missing: " + selector);
+for (const token of ["@media(max-width:520px)","@media(min-width:521px)","@media(prefers-color-scheme:dark)","@media(prefers-reduced-motion:reduce)","@media print","env(safe-area-inset-bottom","body[data-cloud-gate=\\"auth\\"]",".login-shell","nav.tabs","--bottom-padding"]) assert(stylesheet.includes(token), "Responsive/theme/login/offline visual rule missing: " + token);
+const cssSyntax = spawnSync(process.execPath, ["--check", path.join(root, "www/app.js")], { encoding: "utf8" });
+assert(cssSyntax.status === 0, "App JavaScript must remain syntactically valid after CSS class migration: " + cssSyntax.stderr);
+console.log("✓ CSS CSP: zero inline style attributes/blocks; external stylesheet, dynamic classes, responsive/theme/login rules and offline precache validated");
 const dispatcherMatch = appJs.match(/function dispatchMmAction\(element,event,eventType\) \{[\s\S]*?^      \}/m);
 assert(dispatcherMatch, "Explicit delegated action dispatcher is missing.");
 const dispatcherCases = [...dispatcherMatch[0].matchAll(/case "(click|change|submit):([^"]+)":/g)].map(match => match[1] + ":" + match[2]);
@@ -78,7 +93,7 @@ let submitPrevented = false;
 dispatchMmAction({dataset:{mmAction:"submitMember"}},{preventDefault(){submitPrevented=true;}}, "submit");
 assert(submitPrevented && actionCalls.some(call => call[0] === "submitMember"), "Delegated forms must prevent navigation and call the mapped submit handler.");
 assert(!dispatcherMatch[0].includes("eval(") && !dispatcherMatch[0].includes("Function("), "Delegated actions must never evaluate markup-provided code.");
-assert(serviceWorker.includes('mess-manager-shell-v15'), "The delegated-handler migration must invalidate the previous offline shell.");
+assert(serviceWorker.includes('mess-manager-shell-v16'), "The delegated-handler migration must invalidate the previous offline shell.");
 console.log("✓ Browser CSP: zero inline handlers; 84 delegated actions explicitly mapped and regression-tested; offline assets and syntax validated");
 const cloudSource = read("src/cloud-sync.js");
 const cloudBundle = read("www/cloud-sync.js");
