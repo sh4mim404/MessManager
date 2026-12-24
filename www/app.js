@@ -186,7 +186,7 @@
         var raw = null;
         try {
           raw = localStorage.getItem(STORAGE_KEY);
-          if (!raw) return;
+          if (raw === null) return;
           var payload = JSON.parse(raw);
           var d = payload && payload.state;
           if (!d || !Array.isArray(d.members) || !Array.isArray(d.meals) ||
@@ -204,7 +204,7 @@
           // Keep a second untouched copy before any later cloud restore or
           // explicit backup restore is allowed to replace the primary key.
           try {
-            if (raw && !localStorage.getItem(STORAGE_KEY + "-corrupt-recovery"))
+            if (raw !== null && localStorage.getItem(STORAGE_KEY + "-corrupt-recovery") === null)
               localStorage.setItem(STORAGE_KEY + "-corrupt-recovery", raw);
           } catch(copyError) { console.error("Corrupt local data recovery copy failed", copyError); }
           console.error("Saved data could not be loaded; automatic overwrite is blocked", e);
