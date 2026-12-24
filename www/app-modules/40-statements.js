@@ -51,7 +51,7 @@
             esc(S.preparerName) + "</strong></p>";
         }
         html += '<div class="row mm-style-ph3q3u">' +
-          '<label class="pillbtn">' + (m.photo ? "📷 ছবি বদলান" : "📷 ছবি যোগ করুন") +
+          '<label class="pillbtn" role="button" tabindex="0">' + (m.photo ? "📷 ছবি বদলান" : "📷 ছবি যোগ করুন") +
           '<input aria-label="' + esc(m.name) + '-এর ছবি বেছে নিন" type="file" accept="image/*" class="hidden-file" data-mm-action="pickProfilePhoto" /></label>' +
           (m.photo ? '<button class="pillbtn" data-mm-action="removeProfilePhoto">ছবি মুছুন</button>' : "") +
           "</div></section>";
