@@ -30,7 +30,7 @@ const externalScriptTags = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/scri
 assert(externalScriptTags.length >= 6 && externalScriptTags.every(match => /\bsrc\s*=/.test(match[1]) && !match[2].trim()), "Every script element must load an external asset; inline script blocks are not allowed.");
 const serviceWorker = read("www/service-worker.js");
 const appJs = read("www/app.js");
-const appModuleAssets = ["./app-modules/00-core.js","./app-modules/10-ledger.js","./app-modules/20-cloud.js","./app-modules/30-settings.js","./app-modules/40-statements.js","./app-modules/50-bootstrap.js"];
+const appModuleAssets = ["./app-modules/00-core.js","./app-modules/10-ledger.js","./app-modules/20-cloud-sync.js","./app-modules/21-cloud-ui.js","./app-modules/22-cloud-permissions.js","./app-modules/30-settings.js","./app-modules/40-statements.js","./app-modules/50-bootstrap.js"];
 const cssModuleAssets = ["./styles/00-foundation.css","./styles/10-components.css","./styles/20-utilities.css"];
 const appModuleFiles = appModuleAssets.map(asset => "www/" + asset.slice(2));
 const cssModuleFiles = cssModuleAssets.map(asset => "www/" + asset.slice(2));
@@ -80,7 +80,7 @@ const cssBraceDelta = (stylesheet.match(/{/g) || []).length - (stylesheet.match(
 assert(cssBraceDelta === 0, "External stylesheet must have balanced CSS rule braces.");
 assert(stylesheet.length > 20000, "External stylesheet must contain the complete migrated visual system.");
 assert(serviceWorker.includes('"./styles.css"'), "The offline shell must precache styles.css.");
-assert(serviceWorker.includes('mess-manager-shell-v21'), "The service-worker shell cache must be bumped when runtime CSP-compatible styling changes.");
+assert(serviceWorker.includes('mess-manager-shell-v22'), "The service-worker shell cache must be bumped when runtime CSP-compatible styling changes.");
 assert(/style-src-attr 'none'/.test(csp) && !/style-src[^;]*'unsafe-inline'/i.test(csp), "CSP must block inline styles without unsafe-inline.");
 const runtimeStyleSources = appModuleSources.join("\\n");
 assert(!/\.style\s*(?:\.|\[|=)|\.setAttribute\(\s*["']style["']|\.cssText\s*=/.test(runtimeStyleSources), "Runtime modules must not mutate inline style attributes or CSSOM declarations while style-src-attr is none.");
@@ -90,7 +90,7 @@ assert(cssModuleSources[0].includes('html[data-theme="light"]{color-scheme:light
 assert(stylesheet.includes(".brand-logo{width:2.25rem;height:2.25rem;vertical-align:middle;border-radius:.65rem;margin-right:.25rem}"), "Brand mark styling must be preserved in CSS.");
 
 const signupButtonCss = read("www/styles/10-components.css");
-const signupButtonMarkup = read("www/app-modules/20-cloud.js");
+const signupButtonMarkup = read("www/app-modules/21-cloud-ui.js");
 assert(signupButtonMarkup.includes('<button class="btn-ghost cloud-action" data-mm-action="cloudSignup">নতুন অ্যাকাউন্ট</button>'), "Signup button markup and existing delegated action must remain intact.");
 for (const state of [':hover',':focus-visible',':disabled']) assert(signupButtonCss.includes('[data-mm-action="cloudSignup"]'+state), "Signup button is missing its "+state+" accessibility state.");
 for (const theme of ['@media(prefers-color-scheme:dark)','html[data-theme="light"]','html[data-theme="dark"]']) assert(signupButtonCss.includes(theme+' .login-actions [data-mm-action="cloudSignup"]') || signupButtonCss.includes(theme), "Signup button theme coverage is missing: "+theme);
@@ -120,7 +120,7 @@ assert(read("www/styles/20-utilities.css").includes(".mm-member-inactive{backgro
 assert(signupButtonCss.includes('@media(prefers-color-scheme:dark)') && signupButtonCss.includes('html[data-theme="light"]') && signupButtonCss.includes('html[data-theme="dark"]'), "Accessibility states must cover system, explicit light and explicit dark themes.");
 console.log("✓ Full-app accessibility regression: login helper text, contrast calculations, focus visibility, disabled states, theme variants and 44px targets");
 
-const cloudConfigMarkup = read("www/app-modules/20-cloud.js");
+const cloudConfigMarkup = read("www/app-modules/21-cloud-ui.js");
 assert(cloudConfigMarkup.includes('<label class="f" for="cloud-url">Project URL</label><input id="cloud-url"') && cloudConfigMarkup.includes('<label class="f" for="cloud-key">Publishable / anon key</label><input id="cloud-key"'), "Cloud setup fields must have programmatically associated labels, not merely adjacent visual text.");
 console.log("✓ Accessible names: cloud setup URL and publishable-key inputs have explicit label associations");
 

@@ -5,7 +5,9 @@ const root = process.cwd();
 const appModules = [
   "www/app-modules/00-core.js",
   "www/app-modules/10-ledger.js",
-  "www/app-modules/20-cloud.js",
+  "www/app-modules/20-cloud-sync.js",
+  "www/app-modules/21-cloud-ui.js",
+  "www/app-modules/22-cloud-permissions.js",
   "www/app-modules/30-settings.js",
   "www/app-modules/40-statements.js",
   "www/app-modules/50-bootstrap.js"
