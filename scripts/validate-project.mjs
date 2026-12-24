@@ -165,7 +165,7 @@ let submitPrevented = false;
 dispatchMmAction({dataset:{mmAction:"submitMember"}},{preventDefault(){submitPrevented=true;}}, "submit");
 assert(submitPrevented && actionCalls.some(call => call[0] === "submitMember"), "Delegated forms must prevent navigation and call the mapped submit handler.");
 assert(!dispatcherMatch[0].includes("eval(") && !dispatcherMatch[0].includes("Function("), "Delegated actions must never evaluate markup-provided code.");
-assert(serviceWorker.includes('mess-manager-shell-v20'), "The delegated-handler migration must invalidate the previous offline shell.");
+assert(serviceWorker.includes('mess-manager-shell-v21'), "The delegated-handler migration must invalidate the previous offline shell.");
 console.log("✓ Browser CSP: zero inline handlers; 84 delegated actions explicitly mapped and regression-tested; offline assets and syntax validated");
 const cloudSource = read("src/cloud-sync.js");
 const cloudBundle = read("www/cloud-sync.js");
@@ -210,7 +210,7 @@ assert(app.includes("🔒 নিরাপদ Audit Log") && app.includes("পু
 assert(app.includes("Cloud History মুছে ফেলা বন্ধ"), "Cloud legacy history clearing must be disabled to avoid destructive history actions");
 console.log("✓ Append-only Audit Log, Admin RLS, pagination and legacy-history regression checks");
 
-assert(sw.includes('const CACHE = "mess-manager-shell-v20";'), "Offline launch changes must invalidate the previously cached app shell and cloud bundle");
+assert(sw.includes('const CACHE = "mess-manager-shell-v21";'), "Offline launch changes must invalidate the previously cached app shell and cloud bundle");
 assert(sw.includes("await cache.add(SUPABASE_SCRIPT)"), "Supabase client must be cached for offline session restoration");
 assert(sw.includes("url.origin === SUPABASE_ORIGIN") && sw.includes("cache.match(SUPABASE_SCRIPT)"), "Cached Supabase client must be served offline");
 assert(app.includes('src="\' + esc(m.photo) + \'"'), "Member photo URLs must be HTML-attribute escaped to prevent stored markup injection");
