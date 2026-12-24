@@ -156,6 +156,7 @@
       /* ---------- স্থায়ী ডেটা সংরক্ষণ ---------- */
       var STORAGE_KEY = "mess-manager-data-v1";
       var localStateLoadFailed = false;
+      var localStateSaveFailed = false;
       function cloneData(value) { return value == null ? value : JSON.parse(JSON.stringify(value)); }
       function logHistory(action, type, before, after, label) {
         S.history = Array.isArray(S.history) ? S.history : [];
@@ -175,8 +176,10 @@
               expenses:S.expenses, meals:S.meals, preparerName:S.preparerName, nextId:S.nextId, history:S.history, settings:S.settings }
           };
           localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+          localStateSaveFailed = false;
           scheduleCloudSync();
         } catch (e) {
+          localStateSaveFailed = true;
           var status = document.getElementById("save-status");
           if (status) status.textContent = "⚠️ সংরক্ষণ হয়নি—ব্যাকআপ নিন";
           console.error("Save failed", e);
@@ -350,8 +353,12 @@
       function printReport() { if(!cloudRequirePermission("reports_view"))return; window.print(); }
 
       function localStateRecoveryNoticeHtml() {
-        if (!localStateLoadFailed) return "";
-        return '<section class="card stack-sm" role="alert" aria-live="assertive"><h2 class="sec">⚠️ আগের ডিভাইসের হিসাব পড়া যায়নি</h2><p>নিরাপত্তার জন্য পুরোনো সংরক্ষিত ডেটা অক্ষত রাখা হয়েছে এবং Auto-save/Cloud sync সাময়িক বন্ধ আছে। নতুন হিসাব যোগ করবেন না।</p><p>সঠিক JSON Backup Restore করুন, অথবা Online Login করে সার্ভারের হিসাব পুনরুদ্ধার করুন। মূল recovery copy মুছবেন না।</p></section>';
+        var notice = "";
+        if (localStateLoadFailed)
+          notice += '<section class="card stack-sm" role="alert" aria-live="assertive"><h2 class="sec">⚠️ আগের ডিভাইসের হিসাব পড়া যায়নি</h2><p>নিরাপত্তার জন্য পুরোনো সংরক্ষিত ডেটা অক্ষত রাখা হয়েছে এবং Auto-save/Cloud sync সাময়িক বন্ধ আছে। নতুন হিসাব যোগ করবেন না।</p><p>সঠিক JSON Backup Restore করুন, অথবা Online Login করে সার্ভারের হিসাব পুনরুদ্ধার করুন। মূল recovery copy মুছবেন না।</p></section>';
+        if (localStateSaveFailed)
+          notice += '<section class="card stack-sm" role="alert" aria-live="assertive"><h2 class="sec">⚠️ ডিভাইসে হিসাব সংরক্ষণ হয়নি</h2><p>Browser storage-এ জায়গা বা অনুমতি না থাকায় সর্বশেষ পরিবর্তন সংরক্ষণ করা যায়নি। পেজ বন্ধ/রিফ্রেশ করলে পরিবর্তন হারাতে পারেন। এখনই JSON Backup export করুন এবং storage সমস্যা সমাধান না হওয়া পর্যন্ত app data মুছবেন না।</p></section>';
+        return notice;
       }
 
       function render() {
