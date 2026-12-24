@@ -121,7 +121,7 @@ assert(signupButtonCss.includes('@media(prefers-color-scheme:dark)') && signupBu
 console.log("✓ Full-app accessibility regression: login helper text, contrast calculations, focus visibility, disabled states, theme variants and 44px targets");
 
 
-for (const selector of [".mm-member-summary{padding:.75rem}",".mm-member-inactive{opacity:.6}",".mm-expense-row{gap:.5rem}",".mm-expense-row-editing{border:2px solid var(--accent)}",".mm-form-stack{gap:.75rem}"]) assert(stylesheet.includes(selector), "Dynamic class styling is missing: " + selector);
+for (const selector of [".mm-member-summary{padding:.75rem}",".mm-member-inactive{background:color-mix(in srgb,var(--surface) 92%,var(--bg))}",".mm-expense-row{gap:.5rem}",".mm-expense-row-editing{border:2px solid var(--accent)}",".mm-form-stack{gap:.75rem}"]) assert(stylesheet.includes(selector), "Dynamic class styling is missing: " + selector);
 for (const token of ["@media(max-width:520px)","@media(min-width:521px)","@media(prefers-color-scheme:dark)","@media(prefers-reduced-motion:reduce)","@media print","env(safe-area-inset-bottom",'body[data-cloud-gate="auth"]',".login-shell","nav.tabs","--bottom-padding"]) assert(stylesheet.includes(token), "Responsive/theme/login/offline visual rule missing: " + token);
 const cssSyntax = spawnSync(process.execPath, ["--check", path.join(root, "www/app.js")], { encoding: "utf8" });
 assert(cssSyntax.status === 0, "App JavaScript must remain syntactically valid after CSS class migration: " + cssSyntax.stderr);
