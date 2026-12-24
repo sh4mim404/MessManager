@@ -178,3 +178,42 @@ button:disabled,.btn:disabled,.stepbtn:disabled,.danger-btn:disabled,.btn-ghost:
 .login-footnote{color:#52665c}
 html[data-theme="dark"] .login-eyebrow,html[data-theme="dark"] .login-reset{color:#6ee7b7}
 html[data-theme="dark"] .login-footnote{color:#a4b8ad}
+
+/* Theme preference must win over the operating-system preference. */
+html[data-theme="light"]{
+  color-scheme:light;
+  --bg:#f4f8f6;--surface:#ffffff;--text:#142b23;--dim:#62766d;--border:#dce9e2;
+  --accent:#087f68;--on-accent:#ffffff;--green:#0e956c;--red:#d94b61;--hero:#075e50;
+}
+html[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0d1915;--surface:#14241d;--text:#edf7f1;--dim:#a4b8ad;--border:#294237;
+  --accent:#34b996;--on-accent:#06271e;--green:#4adea5;--red:#fb7185;--hero:#075e50;
+}
+@media(prefers-color-scheme:dark){
+  html[data-theme="system"] body{background:radial-gradient(ellipse at top,#17372b 0%,#0b1713 60%)}
+  html[data-theme="system"] nav.tabs{background:rgba(20,36,29,.92);border-color:#294237;box-shadow:0 -5px 24px rgba(0,0,0,.16)}
+}
+html[data-theme="light"] .input{background:#fbfdfc}
+html[data-theme="light"] .login-shell{background:linear-gradient(160deg,#fff 0%,#f3fbf7 100%);border-color:rgba(8,126,104,.14)}
+html[data-theme="light"] .login-brand-copy h2{color:#075e50}
+html[data-theme="light"] .login-brand-copy p,html[data-theme="light"] .login-shell .f{color:#314b40}
+html[data-theme="light"] .login-divider{background:linear-gradient(90deg,transparent,#cfe4d8,transparent)}
+html[data-theme="light"] .login-logo{background:#e5f5ed}
+html[data-theme="light"] .login-eyebrow,html[data-theme="light"] .login-reset{color:#087e68}
+html[data-theme="light"] .login-footnote{color:#52665c}
+html[data-theme="light"] .confirm{background:#fef2f2}
+html[data-theme="dark"] .login-shell{background:linear-gradient(155deg,#172b23,#102019);border-color:#294237}
+html[data-theme="dark"] .login-brand-copy h2{color:#a7f3d0}
+html[data-theme="dark"] .login-brand-copy p,html[data-theme="dark"] .login-shell .f{color:#a4b8ad}
+html[data-theme="dark"] .login-divider{background:linear-gradient(90deg,transparent,#345346,transparent)}
+html[data-theme="dark"] .login-logo{background:#203c30}
+html[data-theme="dark"] .confirm{background:#450a0a}
+input:disabled:not([type="checkbox"],[type="radio"]),select:disabled,textarea:disabled{
+  color:var(--disabled-text);background:var(--disabled-bg);border:1px solid var(--disabled-border);
+  opacity:1;cursor:not-allowed;
+}
+input[type="checkbox"]:disabled,input[type="radio"]:disabled{
+  opacity:1;accent-color:var(--disabled-text);cursor:not-allowed;
+}
+input::placeholder,textarea::placeholder{color:var(--dim);opacity:1}
