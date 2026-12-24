@@ -613,6 +613,9 @@ for (const corruptRaw of ["{not valid JSON",JSON.stringify({app:"Mess Manager",s
 }
 assert(coreRecoverySource.includes("if (localStateLoadFailed)") && coreRecoverySource.includes("return false;"), "Auto-save must remain blocked until an explicit recovery succeeds.");
 assert(coreRecoverySource.includes("localStateRecoveryNoticeHtml()") && coreRecoverySource.includes('role="alert"'), "Unreadable local data must display a persistent accessible recovery warning.");
+const restoreDataBlock = coreRecoverySource.slice(coreRecoverySource.indexOf("function restoreData("),coreRecoverySource.indexOf("function restoreSafetySnapshot("));
+const restoreSafetyBlock = coreRecoverySource.slice(coreRecoverySource.indexOf("function restoreSafetySnapshot("),coreRecoverySource.indexOf("function exportCSV("));
+assert(restoreDataBlock.includes("localStateLoadFailed = false;") && restoreSafetyBlock.includes("localStateLoadFailed = false;"), "Both validated JSON backup and validated pre-restore snapshot paths must release the save guard.");
 assert(coreRecoverySource.includes("localStateLoadFailed = false;") && read("www/app-modules/20-cloud.js").includes("localStateLoadFailed=false;"), "Validated backup restore and validated remote cloud restore must release the save guard.");
 assert(read("www/service-worker.js").includes('const CACHE = "mess-manager-shell-v23";'), "Local recovery runtime changes must invalidate the offline shell.");
 console.log("✓ Local data corruption recovery: preserve raw state, block overwrite/sync, show alert, allow validated recovery");
