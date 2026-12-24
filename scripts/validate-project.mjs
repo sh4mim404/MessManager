@@ -80,7 +80,7 @@ const cssBraceDelta = (stylesheet.match(/{/g) || []).length - (stylesheet.match(
 assert(cssBraceDelta === 0, "External stylesheet must have balanced CSS rule braces.");
 assert(stylesheet.length > 20000, "External stylesheet must contain the complete migrated visual system.");
 assert(serviceWorker.includes('"./styles.css"'), "The offline shell must precache styles.css.");
-assert(serviceWorker.includes('mess-manager-shell-v20'), "The service-worker shell cache must be bumped when runtime CSP-compatible styling changes.");
+assert(serviceWorker.includes('mess-manager-shell-v21'), "The service-worker shell cache must be bumped when runtime CSP-compatible styling changes.");
 assert(/style-src-attr 'none'/.test(csp) && !/style-src[^;]*'unsafe-inline'/i.test(csp), "CSP must block inline styles without unsafe-inline.");
 const runtimeStyleSources = appModuleSources.join("\\n");
 assert(!/\.style\s*(?:\.|\[|=)|\.setAttribute\(\s*["']style["']|\.cssText\s*=/.test(runtimeStyleSources), "Runtime modules must not mutate inline style attributes or CSSOM declarations while style-src-attr is none.");
@@ -119,6 +119,11 @@ for (const [foreground,background] of accessibilityPairs) assert(contrast(foregr
 assert(read("www/styles/20-utilities.css").includes(".mm-member-inactive{background:color-mix(in srgb,var(--surface) 92%,var(--bg))}") && !read("www/styles/20-utilities.css").includes(".mm-member-inactive{opacity:"), "Inactive member cards must not fade their text below readable contrast.");
 assert(signupButtonCss.includes('@media(prefers-color-scheme:dark)') && signupButtonCss.includes('html[data-theme="light"]') && signupButtonCss.includes('html[data-theme="dark"]'), "Accessibility states must cover system, explicit light and explicit dark themes.");
 console.log("✓ Full-app accessibility regression: login helper text, contrast calculations, focus visibility, disabled states, theme variants and 44px targets");
+
+const cloudConfigMarkup = read("www/app-modules/20-cloud.js");
+assert(cloudConfigMarkup.includes('<label class="f" for="cloud-url">Project URL</label><input id="cloud-url"') && cloudConfigMarkup.includes('<label class="f" for="cloud-key">Publishable / anon key</label><input id="cloud-key"'), "Cloud setup fields must have programmatically associated labels, not merely adjacent visual text.");
+console.log("✓ Accessible names: cloud setup URL and publishable-key inputs have explicit label associations");
+
 
 
 for (const selector of [".mm-member-summary{padding:.75rem}",".mm-member-inactive{background:color-mix(in srgb,var(--surface) 92%,var(--bg))}",".mm-expense-row{gap:.5rem}",".mm-expense-row-editing{border:2px solid var(--accent)}",".mm-form-stack{gap:.75rem}"]) assert(stylesheet.includes(selector), "Dynamic class styling is missing: " + selector);
@@ -160,7 +165,7 @@ let submitPrevented = false;
 dispatchMmAction({dataset:{mmAction:"submitMember"}},{preventDefault(){submitPrevented=true;}}, "submit");
 assert(submitPrevented && actionCalls.some(call => call[0] === "submitMember"), "Delegated forms must prevent navigation and call the mapped submit handler.");
 assert(!dispatcherMatch[0].includes("eval(") && !dispatcherMatch[0].includes("Function("), "Delegated actions must never evaluate markup-provided code.");
-assert(serviceWorker.includes('mess-manager-shell-v20'), "The delegated-handler migration must invalidate the previous offline shell.");
+assert(serviceWorker.includes('mess-manager-shell-v21'), "The delegated-handler migration must invalidate the previous offline shell.");
 console.log("✓ Browser CSP: zero inline handlers; 84 delegated actions explicitly mapped and regression-tested; offline assets and syntax validated");
 const cloudSource = read("src/cloud-sync.js");
 const cloudBundle = read("www/cloud-sync.js");
@@ -205,7 +210,7 @@ assert(app.includes("🔒 নিরাপদ Audit Log") && app.includes("পু
 assert(app.includes("Cloud History মুছে ফেলা বন্ধ"), "Cloud legacy history clearing must be disabled to avoid destructive history actions");
 console.log("✓ Append-only Audit Log, Admin RLS, pagination and legacy-history regression checks");
 
-assert(sw.includes('const CACHE = "mess-manager-shell-v20";'), "Offline launch changes must invalidate the previously cached app shell and cloud bundle");
+assert(sw.includes('const CACHE = "mess-manager-shell-v21";'), "Offline launch changes must invalidate the previously cached app shell and cloud bundle");
 assert(sw.includes("await cache.add(SUPABASE_SCRIPT)"), "Supabase client must be cached for offline session restoration");
 assert(sw.includes("url.origin === SUPABASE_ORIGIN") && sw.includes("cache.match(SUPABASE_SCRIPT)"), "Cached Supabase client must be served offline");
 assert(app.includes('src="\' + esc(m.photo) + \'"'), "Member photo URLs must be HTML-attribute escaped to prevent stored markup injection");
