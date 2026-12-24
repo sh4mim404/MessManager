@@ -136,7 +136,7 @@ const bootstrapA11y = read("www/app-modules/50-bootstrap.js");
 assert(cloudModuleA11y.includes('label class="profile-avatar-picker" role="button" tabindex="0" aria-label="প্রোফাইল ছবি পরিবর্তন করুন"'), "Profile photo picker must have a keyboard-focusable accessible button name.");
 assert(settingsModuleA11y.includes('label class="filebtn" role="button" tabindex="0"') && statementModuleA11y.includes('label class="pillbtn" role="button" tabindex="0"'), "Backup restore and statement photo file pickers must be keyboard-focusable controls.");
 assert(bootstrapA11y.includes('document.addEventListener("keydown"') && bootstrapA11y.includes('event.key!=="Enter"&&event.key!==" "') && bootstrapA11y.includes("input.click();"), "Enter/Space on a file-picker control must open its associated file input.");
-assert(comp.includes('.filebtn[role="button"]:focus-visible,.pillbtn[role="button"]:focus-visible,.profile-avatar-picker[role="button"]:focus-visible'), "Custom file-picker controls must show the same visible keyboard focus ring.");
+assert(signupButtonCss.includes('.filebtn[role="button"]:focus-visible,.pillbtn[role="button"]:focus-visible,.profile-avatar-picker[role="button"]:focus-visible'), "Custom file-picker controls must show the same visible keyboard focus ring.");
 console.log("✓ Keyboard file pickers: profile photo, statement photo and backup restore are operable with Enter/Space");
 
 
