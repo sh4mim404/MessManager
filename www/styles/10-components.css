@@ -217,3 +217,7 @@ input[type="checkbox"]:disabled,input[type="radio"]:disabled{
   opacity:1;accent-color:var(--disabled-text);cursor:not-allowed;
 }
 input::placeholder,textarea::placeholder{color:var(--dim);opacity:1}
+
+.filebtn[role="button"]:focus-visible,.pillbtn[role="button"]:focus-visible,.profile-avatar-picker[role="button"]:focus-visible{
+  outline:3px solid var(--focus-ring);outline-offset:3px;
+}
