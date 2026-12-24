@@ -629,6 +629,15 @@ const saveFailureRuntime = vm.runInNewContext('var STORAGE_KEY="mess-manager-dat
 saveFailureRuntime.saveState();
 assert(saveFailureRuntime.failed(), "A storage quota/security exception must set a visible unsaved-data state.");
 assert(coreRecoverySource.includes("localStateSaveFailed = true;") && coreRecoverySource.includes("if (localStateSaveFailed)"), "Save failures must remain observable in the persistent UI.");
+const schedulerFailureSandbox = {
+  S:{month:"2026-12",members:[],deposits:[],expenses:[],meals:[],preparerName:"",nextId:1,history:[],settings:{}},
+  localStorage:{getItem:()=>null,setItem:(key,value)=>{schedulerFailureSandbox.saved=String(value);}},
+  document:{getElementById:()=>null},console:{error:()=>{}},scheduleCloudSync:()=>{throw new Error("offline queue unavailable");}
+};
+const schedulerFailureRuntime = vm.runInNewContext('var STORAGE_KEY="mess-manager-data-v1"; var localStateLoadFailed=false; var localStateSaveFailed=false; '+saveStateSource[0]+'; ({saveState,failed:()=>localStateSaveFailed})',schedulerFailureSandbox);
+schedulerFailureRuntime.saveState();
+assert(!schedulerFailureRuntime.failed() && typeof schedulerFailureSandbox.saved === "string", "Cloud scheduling errors must not be misreported as local-storage save failures after data was persisted.");
+
 assert(coreRecoverySource.includes("Browser storage-এ জায়গা বা অনুমতি না থাকায়") && coreRecoverySource.includes("JSON Backup export করুন"), "Save failure notice must explain data-loss risk and a safe backup action.");
 console.log("✓ Local storage failure UX: failed writes are visible and are not queued for cloud sync");
 
