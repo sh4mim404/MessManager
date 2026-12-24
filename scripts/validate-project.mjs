@@ -80,7 +80,7 @@ const cssBraceDelta = (stylesheet.match(/{/g) || []).length - (stylesheet.match(
 assert(cssBraceDelta === 0, "External stylesheet must have balanced CSS rule braces.");
 assert(stylesheet.length > 20000, "External stylesheet must contain the complete migrated visual system.");
 assert(serviceWorker.includes('"./styles.css"'), "The offline shell must precache styles.css.");
-assert(serviceWorker.includes('mess-manager-shell-v22'), "The service-worker shell cache must be bumped when runtime CSP-compatible styling changes.");
+assert(serviceWorker.includes('mess-manager-shell-v23'), "The service-worker shell cache must be bumped when runtime CSP-compatible styling changes.");
 assert(/style-src-attr 'none'/.test(csp) && !/style-src[^;]*'unsafe-inline'/i.test(csp), "CSP must block inline styles without unsafe-inline.");
 const runtimeStyleSources = appModuleSources.join("\\n");
 assert(!/\.style\s*(?:\.|\[|=)|\.setAttribute\(\s*["']style["']|\.cssText\s*=/.test(runtimeStyleSources), "Runtime modules must not mutate inline style attributes or CSSOM declarations while style-src-attr is none.");
@@ -165,7 +165,7 @@ let submitPrevented = false;
 dispatchMmAction({dataset:{mmAction:"submitMember"}},{preventDefault(){submitPrevented=true;}}, "submit");
 assert(submitPrevented && actionCalls.some(call => call[0] === "submitMember"), "Delegated forms must prevent navigation and call the mapped submit handler.");
 assert(!dispatcherMatch[0].includes("eval(") && !dispatcherMatch[0].includes("Function("), "Delegated actions must never evaluate markup-provided code.");
-assert(serviceWorker.includes('mess-manager-shell-v22'), "The delegated-handler migration must invalidate the previous offline shell.");
+assert(serviceWorker.includes('mess-manager-shell-v23'), "The delegated-handler migration must invalidate the previous offline shell.");
 console.log("✓ Browser CSP: zero inline handlers; 84 delegated actions explicitly mapped and regression-tested; offline assets and syntax validated");
 const cloudSource = read("src/cloud-sync.js");
 const cloudBundle = read("www/cloud-sync.js");
@@ -210,7 +210,7 @@ assert(app.includes("🔒 নিরাপদ Audit Log") && app.includes("পু
 assert(app.includes("Cloud History মুছে ফেলা বন্ধ"), "Cloud legacy history clearing must be disabled to avoid destructive history actions");
 console.log("✓ Append-only Audit Log, Admin RLS, pagination and legacy-history regression checks");
 
-assert(sw.includes('const CACHE = "mess-manager-shell-v22";'), "Offline launch changes must invalidate the previously cached app shell and cloud bundle");
+assert(sw.includes('const CACHE = "mess-manager-shell-v23";'), "Offline launch changes must invalidate the previously cached app shell and cloud bundle");
 assert(sw.includes("await cache.add(SUPABASE_SCRIPT)"), "Supabase client must be cached for offline session restoration");
 assert(sw.includes("url.origin === SUPABASE_ORIGIN") && sw.includes("cache.match(SUPABASE_SCRIPT)"), "Cached Supabase client must be served offline");
 assert(app.includes('src="\' + esc(m.photo) + \'"'), "Member photo URLs must be HTML-attribute escaped to prevent stored markup injection");
@@ -509,8 +509,8 @@ assert(app.includes("সর্বশেষ Sync:") && app.includes("১টি �
 
 const cacheCleanup = sw.match(/keys\.filter\(key => key\.startsWith\("mess-manager-shell-"\) && key !== CACHE\)/);
 assert(cacheCleanup && !sw.includes("keys.filter(key => key !== CACHE)"), "Service worker activation must delete only its own versioned caches, never other apps' origin-wide CacheStorage entries.");
-const cacheNames = ["mess-manager-shell-v21","another-app-shell-v3","workbox-precache-v2","mess-manager-shell-v22"];
-const retiredAppCaches = cacheNames.filter(key => key.startsWith("mess-manager-shell-") && key !== "mess-manager-shell-v22");
+const cacheNames = ["mess-manager-shell-v21","another-app-shell-v3","workbox-precache-v2","mess-manager-shell-v23"];
+const retiredAppCaches = cacheNames.filter(key => key.startsWith("mess-manager-shell-") && key !== "mess-manager-shell-v23");
 assert(JSON.stringify(retiredAppCaches) === JSON.stringify(["mess-manager-shell-v21"]), "Cache cleanup regression must preserve unrelated origin caches.");
 console.log("✓ Service worker activation cache namespace isolation");
 
@@ -584,6 +584,38 @@ live=liveAccounting();
 assert(live.totalExpense===600 && live.mealRate===0 && live.members[1].balance===-200,"Expense deletion must immediately recalculate totals and balances.");
 console.log("✓ Live accounting state-change regression tests: deposit add/edit, expense add/delete, meal add/edit, member add and fixed-share balances");
 
+
+
+const coreRecoverySource = read("www/app-modules/00-core.js");
+const saveStateSource = coreRecoverySource.match(/function saveState\(\) \{[\s\S]*?\n      \}/);
+const loadStateSource = coreRecoverySource.match(/function loadState\(\) \{[\s\S]*?\n      \}/);
+assert(saveStateSource && loadStateSource, "Local persistence recovery functions must remain independently testable.");
+function runLocalRecoveryCase(raw) {
+  const store = new Map([["mess-manager-data-v1",raw]]);
+  let scheduled = 0;
+  const sandbox = {
+    S:{month:"2026-12",members:[],deposits:[],expenses:[],meals:[],preparerName:"",nextId:1,history:[],settings:{}},
+    localStorage:{getItem:key=>store.has(key)?store.get(key):null,setItem:(key,value)=>store.set(key,String(value))},
+    document:{getElementById:()=>null},console:{error:()=>{}},scheduleCloudSync:()=>{scheduled++}
+  };
+  const runtime = vm.runInNewContext('var STORAGE_KEY="mess-manager-data-v1"; var localStateLoadFailed=false; '+saveStateSource[0]+' '+loadStateSource[0]+'; ({loadState,saveState,failed:()=>localStateLoadFailed})',sandbox);
+  runtime.loadState();
+  const failed=runtime.failed();
+  runtime.saveState();
+  return {store,scheduled,failed};
+}
+for (const corruptRaw of ["{not valid JSON",JSON.stringify({app:"Mess Manager",state:{members:[],meals:[]}})]) {
+  const recovery=runLocalRecoveryCase(corruptRaw);
+  assert(recovery.failed, "Malformed or incomplete saved state must enter protected recovery mode.");
+  assert(recovery.store.get("mess-manager-data-v1")===corruptRaw, "Failed startup must never overwrite the original local data.");
+  assert(recovery.store.get("mess-manager-data-v1-corrupt-recovery")===corruptRaw, "The unreadable original must be copied to a recovery key before replacement.");
+  assert(recovery.scheduled===0, "Protected local data must not be queued for cloud sync.");
+}
+assert(coreRecoverySource.includes("if (localStateLoadFailed)") && coreRecoverySource.includes("return false;"), "Auto-save must remain blocked until an explicit recovery succeeds.");
+assert(coreRecoverySource.includes("localStateRecoveryNoticeHtml()") && coreRecoverySource.includes('role="alert"'), "Unreadable local data must display a persistent accessible recovery warning.");
+assert(coreRecoverySource.includes("localStateLoadFailed = false;") && read("www/app-modules/20-cloud.js").includes("localStateLoadFailed=false;"), "Validated backup restore and validated remote cloud restore must release the save guard.");
+assert(read("www/service-worker.js").includes('const CACHE = "mess-manager-shell-v23";'), "Local recovery runtime changes must invalidate the offline shell.");
+console.log("✓ Local data corruption recovery: preserve raw state, block overwrite/sync, show alert, allow validated recovery");
 
 const pagesWorkflow = read(".github/workflows/deploy-pages.yml");
 assert(pagesWorkflow.includes("name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}") && pagesWorkflow.includes("artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}"), "Pages artifact names must be unique per workflow attempt so a safe deployment retry cannot select duplicate artifacts.");
