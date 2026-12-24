@@ -604,7 +604,7 @@ function runLocalRecoveryCase(raw) {
   runtime.saveState();
   return {store,scheduled,failed};
 }
-for (const corruptRaw of ["{not valid JSON",JSON.stringify({app:"Mess Manager",state:{members:[],meals:[]}})]) {
+for (const corruptRaw of ["{not valid JSON","",JSON.stringify({app:"Mess Manager",state:{members:[],meals:[]}})]) {
   const recovery=runLocalRecoveryCase(corruptRaw);
   assert(recovery.failed, "Malformed or incomplete saved state must enter protected recovery mode.");
   assert(recovery.store.get("mess-manager-data-v1")===corruptRaw, "Failed startup must never overwrite the original local data.");
