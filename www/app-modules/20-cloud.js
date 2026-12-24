@@ -204,7 +204,7 @@
       function profilePhotoPickerHtml(p){
         var image=pendingProfilePhotoPreview||p.profile_image;
         var initial=esc((p.name||p.email||"U").slice(0,1).toUpperCase());
-        return '<label class="profile-avatar-picker" title="প্রোফাইল ছবি পরিবর্তন করুন">'+(image?'<img class="profile-avatar" src="'+esc(image)+'" alt="প্রোফাইল ছবির Preview">':'<span class="profile-avatar profile-avatar-fallback">'+initial+'</span>')+'<input type="file" accept="image/jpeg,image/png,image/webp" data-mm-action="previewMyProfilePhoto"></label>'+
+        return '<label class="profile-avatar-picker" role="button" tabindex="0" aria-label="প্রোফাইল ছবি পরিবর্তন করুন" title="প্রোফাইল ছবি পরিবর্তন করুন">'+(image?'<img class="profile-avatar" src="'+esc(image)+'" alt="প্রোফাইল ছবির Preview">':'<span class="profile-avatar profile-avatar-fallback">'+initial+'</span>')+'<input type="file" accept="image/jpeg,image/png,image/webp" data-mm-action="previewMyProfilePhoto"></label>'+
           (pendingProfilePhotoFile?'<div class="profile-preview-actions"><button class="btn cloud-action" type="button" data-mm-action="uploadMyProfilePhoto">এই ছবি আপলোড করুন</button><button class="btn-ghost" type="button" data-mm-action="cancelProfilePhotoPreview">বাতিল</button></div>':'<p class="small dim">ছবি Preview বা পরিবর্তন করতে ছবিতে চাপ দিন</p>');
       }
       function previewMyProfilePhoto(input){

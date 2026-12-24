@@ -79,6 +79,15 @@
       document.addEventListener("click",function(event){var el=findMmActionElement(event.target,"[data-mm-action]");if(el)dispatchMmAction(el,event,"click");});
       document.addEventListener("change",function(event){var el=findMmActionElement(event.target,"[data-mm-action]");if(el)dispatchMmAction(el,event,"change");});
       document.addEventListener("submit",function(event){var el=findMmActionElement(event.target,"form[data-mm-action]");if(el)dispatchMmAction(el,event,"submit");});
+      document.addEventListener("keydown",function(event){
+        if(event.key!=="Enter"&&event.key!==" ")return;
+        var label=findMmActionElement(event.target,'label.filebtn[role="button"],label.pillbtn[role="button"],label.profile-avatar-picker[role="button"]');
+        if(!label)return;
+        var input=label.querySelector('input[type="file"]');
+        if(!input)return;
+        event.preventDefault();
+        input.click();
+      });
 
       window.addEventListener("online",function(){if(!cloudOfflineMode)scheduleCloudSync();refreshGlobalSyncIndicator();});
       window.addEventListener("offline",refreshGlobalSyncIndicator);
