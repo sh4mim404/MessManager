@@ -1132,7 +1132,7 @@
       function profilePhotoPickerHtml(p){
         var image=pendingProfilePhotoPreview||p.profile_image;
         var initial=esc((p.name||p.email||"U").slice(0,1).toUpperCase());
-        return '<label class="profile-avatar-picker" title="প্রোফাইল ছবি পরিবর্তন করুন">'+(image?'<img class="profile-avatar" src="'+esc(image)+'" alt="প্রোফাইল ছবির Preview">':'<span class="profile-avatar profile-avatar-fallback">'+initial+'</span>')+'<input type="file" accept="image/jpeg,image/png,image/webp" data-mm-action="previewMyProfilePhoto"></label>'+
+        return '<label class="profile-avatar-picker" role="button" tabindex="0" aria-label="প্রোফাইল ছবি পরিবর্তন করুন" title="প্রোফাইল ছবি পরিবর্তন করুন">'+(image?'<img class="profile-avatar" src="'+esc(image)+'" alt="প্রোফাইল ছবির Preview">':'<span class="profile-avatar profile-avatar-fallback">'+initial+'</span>')+'<input type="file" accept="image/jpeg,image/png,image/webp" data-mm-action="previewMyProfilePhoto"></label>'+
           (pendingProfilePhotoFile?'<div class="profile-preview-actions"><button class="btn cloud-action" type="button" data-mm-action="uploadMyProfilePhoto">এই ছবি আপলোড করুন</button><button class="btn-ghost" type="button" data-mm-action="cancelProfilePhotoPreview">বাতিল</button></div>':'<p class="small dim">ছবি Preview বা পরিবর্তন করতে ছবিতে চাপ দিন</p>');
       }
       function previewMyProfilePhoto(input){
@@ -1410,7 +1410,7 @@
         return '<div class="stack">'+
           (cloudHasPermission("settings_manage") ? '<section class="card stack-sm"><h2 class="sec">⚙️ সাধারণ সেটিংস</h2><label class="f" for="pref-mess-name">মেসের নাম</label><input id="pref-mess-name" class="input" maxlength="50" value="'+esc(st.messName)+'" placeholder="মেসের নাম"><button class="btn" data-mm-action="saveMessName">নাম সংরক্ষণ করুন</button><label class="f" for="pref-theme">অ্যাপের থিম</label><select id="pref-theme" class="input" data-mm-action="updateSetting" data-mm-setting="theme"><option value="system"'+(st.theme==="system"?" selected":"")+'>ফোনের থিম অনুযায়ী</option><option value="light"'+(st.theme==="light"?" selected":"")+'>লাইট থিম</option><option value="dark"'+(st.theme==="dark"?" selected":"")+'>ডার্ক থিম</option></select></section>' : '')+
           (cloudHasPermission("backup_export") ? '<details class="card stack-sm"><summary class="sec">💾 ব্যাকআপ</summary><p class="small dim">নিজের ডিভাইসে নিয়মিত ব্যাকআপ রাখুন।</p><button class="btn" data-mm-action="saveBackupToDevice">📥 ফোনে ব্যাকআপ সংরক্ষণ</button><button class="btn-ghost" data-mm-action="backupData">↗️ ব্যাকআপ শেয়ার করুন</button></details>' : '')+
-          (canRestore ? '<details class="card stack-sm"><summary class="sec">↩️ পুনরুদ্ধার (শুধু Admin)</summary><p class="small dim">Restore করলে বর্তমান হিসাব বদলে যাবে।</p><label class="filebtn">⬆️ ব্যাকআপ ফাইল থেকে Restore<input type="file" accept="application/json,.json" class="hidden-file" data-mm-action="restoreData"></label><button class="btn-ghost" data-mm-action="restoreSafetySnapshot">সর্বশেষ Restore-এর আগের তথ্য ফেরত</button></details>' : '')+
+          (canRestore ? '<details class="card stack-sm"><summary class="sec">↩️ পুনরুদ্ধার (শুধু Admin)</summary><p class="small dim">Restore করলে বর্তমান হিসাব বদলে যাবে।</p><label class="filebtn" role="button" tabindex="0">⬆️ ব্যাকআপ ফাইল থেকে Restore<input type="file" accept="application/json,.json" class="hidden-file" data-mm-action="restoreData"></label><button class="btn-ghost" data-mm-action="restoreSafetySnapshot">সর্বশেষ Restore-এর আগের তথ্য ফেরত</button></details>' : '')+
           (cloudHasPermission("reports_view") ? '<section class="card stack-sm"><h2 class="sec">📚 ইতিহাস ও রিপোর্ট</h2><button class="btn-ghost" data-mm-action="goTab" data-mm-tab="history">🕘 সম্পাদনা ও মুছে ফেলার ইতিহাস</button>' +
           (cloudHasPermission("backup_export") ? '<button class="btn-ghost" data-mm-action="exportCSV">📊 Excel/CSV রিপোর্ট তৈরি</button>' : '') +
           '<button class="btn-ghost" data-mm-action="printReport">🖨️ প্রিন্ট / PDF</button></section>' : '')+
@@ -1630,7 +1630,7 @@ function loadAuditLog(append) {
             esc(S.preparerName) + "</strong></p>";
         }
         html += '<div class="row mm-style-ph3q3u">' +
-          '<label class="pillbtn">' + (m.photo ? "📷 ছবি বদলান" : "📷 ছবি যোগ করুন") +
+          '<label class="pillbtn" role="button" tabindex="0">' + (m.photo ? "📷 ছবি বদলান" : "📷 ছবি যোগ করুন") +
           '<input aria-label="' + esc(m.name) + '-এর ছবি বেছে নিন" type="file" accept="image/*" class="hidden-file" data-mm-action="pickProfilePhoto" /></label>' +
           (m.photo ? '<button class="pillbtn" data-mm-action="removeProfilePhoto">ছবি মুছুন</button>' : "") +
           "</div></section>";
@@ -1996,6 +1996,15 @@ function loadAuditLog(append) {
       document.addEventListener("click",function(event){var el=findMmActionElement(event.target,"[data-mm-action]");if(el)dispatchMmAction(el,event,"click");});
       document.addEventListener("change",function(event){var el=findMmActionElement(event.target,"[data-mm-action]");if(el)dispatchMmAction(el,event,"change");});
       document.addEventListener("submit",function(event){var el=findMmActionElement(event.target,"form[data-mm-action]");if(el)dispatchMmAction(el,event,"submit");});
+      document.addEventListener("keydown",function(event){
+        if(event.key!=="Enter"&&event.key!==" ")return;
+        var label=findMmActionElement(event.target,'label.filebtn[role="button"],label.pillbtn[role="button"],label.profile-avatar-picker[role="button"]');
+        if(!label)return;
+        var input=label.querySelector('input[type="file"]');
+        if(!input)return;
+        event.preventDefault();
+        input.click();
+      });
 
       window.addEventListener("online",function(){if(!cloudOfflineMode)scheduleCloudSync();refreshGlobalSyncIndicator();});
       window.addEventListener("offline",refreshGlobalSyncIndicator);
