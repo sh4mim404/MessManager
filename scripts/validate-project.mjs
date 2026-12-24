@@ -80,7 +80,7 @@ const cssBraceDelta = (stylesheet.match(/{/g) || []).length - (stylesheet.match(
 assert(cssBraceDelta === 0, "External stylesheet must have balanced CSS rule braces.");
 assert(stylesheet.length > 20000, "External stylesheet must contain the complete migrated visual system.");
 assert(serviceWorker.includes('"./styles.css"'), "The offline shell must precache styles.css.");
-assert(serviceWorker.includes('mess-manager-shell-v19'), "The service-worker shell cache must be bumped when runtime CSP-compatible styling changes.");
+assert(serviceWorker.includes('mess-manager-shell-v20'), "The service-worker shell cache must be bumped when runtime CSP-compatible styling changes.");
 assert(/style-src-attr 'none'/.test(csp) && !/style-src[^;]*'unsafe-inline'/i.test(csp), "CSP must block inline styles without unsafe-inline.");
 const runtimeStyleSources = appModuleSources.join("\\n");
 assert(!/\.style\s*(?:\.|\[|=)|\.setAttribute\(\s*["']style["']|\.cssText\s*=/.test(runtimeStyleSources), "Runtime modules must not mutate inline style attributes or CSSOM declarations while style-src-attr is none.");
@@ -103,7 +103,25 @@ assert(signupButtonCss.includes('outline:3px solid #075e50') && signupButtonCss.
 assert(signupButtonCss.includes('opacity:1;cursor:not-allowed;box-shadow:none'), "Signup disabled state must remain readable instead of reducing text opacity.");
 console.log("✓ Login signup visual/accessibility regression: light/dark/system themes, hover, keyboard focus, disabled, responsive inherited layout and WCAG AA contrast");
 
-for (const selector of [".mm-member-summary{padding:.75rem}",".mm-member-inactive{opacity:.6}",".mm-expense-row{gap:.5rem}",".mm-expense-row-editing{border:2px solid var(--accent)}",".mm-form-stack{gap:.75rem}"]) assert(stylesheet.includes(selector), "Dynamic class styling is missing: " + selector);
+const accessibilityCss = signupButtonCss + read("www/styles/00-foundation.css") + read("www/styles/20-utilities.css");
+for (const state of ["button:focus-visible","input:focus-visible","select:focus-visible","textarea:focus-visible","a:focus-visible","summary:focus-visible"]) {
+  assert(signupButtonCss.includes(state), "All interactive control types must expose a keyboard focus indicator: " + state);
+}
+assert(signupButtonCss.includes("outline:3px solid var(--focus-ring)") && signupButtonCss.includes("--focus-ring:#075e50") && signupButtonCss.includes("--focus-ring:#a7f3d0"), "Keyboard focus ring must be high-contrast in light and dark themes.");
+assert(signupButtonCss.includes("button{min-height:2.75rem}") && signupButtonCss.includes(".iconbtn{min-width:2.75rem;min-height:2.75rem}") && signupButtonCss.includes(".check{min-height:2.75rem}"), "Compact action buttons and checkbox labels must retain at least 44px tap targets.");
+assert(signupButtonCss.includes("button:disabled") && signupButtonCss.includes("opacity:1;cursor:not-allowed;box-shadow:none"), "Disabled controls must not reduce text opacity.");
+assert(signupButtonCss.includes(".login-eyebrow{color:#087e68}") && signupButtonCss.includes(".login-footnote{color:#52665c}") && signupButtonCss.includes('html[data-theme="dark"] .login-eyebrow') && signupButtonCss.includes('html[data-theme="dark"] .login-footnote'), "Login helper text must use readable colors in explicit light and dark themes.");
+const accessibilityPairs = [
+  ["#087e68","#ffffff"],["#52665c","#ffffff"],["#6ee7b7","#172b23"],["#a4b8ad","#172b23"],
+  ["#425e53","#e9efeb"],["#b9c9c0","#24352d"]
+];
+for (const [foreground,background] of accessibilityPairs) assert(contrast(foreground,background)>=4.5, "App accessibility text must meet WCAG AA 4.5:1: "+foreground+" on "+background+" = "+contrast(foreground,background).toFixed(2));
+assert(read("www/styles/20-utilities.css").includes(".mm-member-inactive{background:color-mix(in srgb,var(--surface) 92%,var(--bg))}") && !read("www/styles/20-utilities.css").includes(".mm-member-inactive{opacity:"), "Inactive member cards must not fade their text below readable contrast.");
+assert(signupButtonCss.includes('@media(prefers-color-scheme:dark)') && signupButtonCss.includes('html[data-theme="light"]') && signupButtonCss.includes('html[data-theme="dark"]'), "Accessibility states must cover system, explicit light and explicit dark themes.");
+console.log("✓ Full-app accessibility regression: login helper text, contrast calculations, focus visibility, disabled states, theme variants and 44px targets");
+
+
+for (const selector of [".mm-member-summary{padding:.75rem}",".mm-member-inactive{background:color-mix(in srgb,var(--surface) 92%,var(--bg))}",".mm-expense-row{gap:.5rem}",".mm-expense-row-editing{border:2px solid var(--accent)}",".mm-form-stack{gap:.75rem}"]) assert(stylesheet.includes(selector), "Dynamic class styling is missing: " + selector);
 for (const token of ["@media(max-width:520px)","@media(min-width:521px)","@media(prefers-color-scheme:dark)","@media(prefers-reduced-motion:reduce)","@media print","env(safe-area-inset-bottom",'body[data-cloud-gate="auth"]',".login-shell","nav.tabs","--bottom-padding"]) assert(stylesheet.includes(token), "Responsive/theme/login/offline visual rule missing: " + token);
 const cssSyntax = spawnSync(process.execPath, ["--check", path.join(root, "www/app.js")], { encoding: "utf8" });
 assert(cssSyntax.status === 0, "App JavaScript must remain syntactically valid after CSS class migration: " + cssSyntax.stderr);
@@ -142,7 +160,7 @@ let submitPrevented = false;
 dispatchMmAction({dataset:{mmAction:"submitMember"}},{preventDefault(){submitPrevented=true;}}, "submit");
 assert(submitPrevented && actionCalls.some(call => call[0] === "submitMember"), "Delegated forms must prevent navigation and call the mapped submit handler.");
 assert(!dispatcherMatch[0].includes("eval(") && !dispatcherMatch[0].includes("Function("), "Delegated actions must never evaluate markup-provided code.");
-assert(serviceWorker.includes('mess-manager-shell-v19'), "The delegated-handler migration must invalidate the previous offline shell.");
+assert(serviceWorker.includes('mess-manager-shell-v20'), "The delegated-handler migration must invalidate the previous offline shell.");
 console.log("✓ Browser CSP: zero inline handlers; 84 delegated actions explicitly mapped and regression-tested; offline assets and syntax validated");
 const cloudSource = read("src/cloud-sync.js");
 const cloudBundle = read("www/cloud-sync.js");
@@ -187,7 +205,7 @@ assert(app.includes("🔒 নিরাপদ Audit Log") && app.includes("পু
 assert(app.includes("Cloud History মুছে ফেলা বন্ধ"), "Cloud legacy history clearing must be disabled to avoid destructive history actions");
 console.log("✓ Append-only Audit Log, Admin RLS, pagination and legacy-history regression checks");
 
-assert(sw.includes('const CACHE = "mess-manager-shell-v19";'), "Offline launch changes must invalidate the previously cached app shell and cloud bundle");
+assert(sw.includes('const CACHE = "mess-manager-shell-v20";'), "Offline launch changes must invalidate the previously cached app shell and cloud bundle");
 assert(sw.includes("await cache.add(SUPABASE_SCRIPT)"), "Supabase client must be cached for offline session restoration");
 assert(sw.includes("url.origin === SUPABASE_ORIGIN") && sw.includes("cache.match(SUPABASE_SCRIPT)"), "Cached Supabase client must be served offline");
 assert(app.includes('src="\' + esc(m.photo) + \'"'), "Member photo URLs must be HTML-attribute escaped to prevent stored markup injection");

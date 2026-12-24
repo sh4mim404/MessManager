@@ -155,3 +155,26 @@ html[data-theme="dark"] .login-actions [data-mm-action="cloudSignup"]{color:#d1f
 html[data-theme="dark"] .login-actions [data-mm-action="cloudSignup"]:hover{color:#ecfdf5;background:#20513d;border-color:#a7f3d0}
 html[data-theme="dark"] .login-actions [data-mm-action="cloudSignup"]:focus-visible{color:#d1fae5;outline-color:#a7f3d0}
 html[data-theme="dark"] .login-actions [data-mm-action="cloudSignup"]:disabled{color:#9aaba1;background:#24352d;border-color:#52665a}
+
+/* Task 1 accessibility sweep: preserve the visual system while making controls
+   legible and keyboard-operable across explicit and system-selected themes. */
+:root{--focus-ring:#075e50;--disabled-text:#425e53;--disabled-bg:#e9efeb;--disabled-border:#a8b8ae}
+@media(prefers-color-scheme:dark){
+  :root{--focus-ring:#a7f3d0;--disabled-text:#b9c9c0;--disabled-bg:#24352d;--disabled-border:#52665a}
+}
+html[data-theme="light"] body{--focus-ring:#075e50;--disabled-text:#425e53;--disabled-bg:#e9efeb;--disabled-border:#a8b8ae}
+html[data-theme="dark"] body{--focus-ring:#a7f3d0;--disabled-text:#b9c9c0;--disabled-bg:#24352d;--disabled-border:#52665a}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible,summary:focus-visible{
+  outline:3px solid var(--focus-ring);outline-offset:3px;
+}
+button{min-height:2.75rem}
+.iconbtn{min-width:2.75rem;min-height:2.75rem}
+.check{min-height:2.75rem}
+button:disabled,.btn:disabled,.stepbtn:disabled,.danger-btn:disabled,.btn-ghost:disabled,.filebtn:disabled{
+  color:var(--disabled-text);background:var(--disabled-bg);border:1px solid var(--disabled-border);
+  opacity:1;cursor:not-allowed;box-shadow:none;
+}
+.login-eyebrow{color:#087e68}
+.login-footnote{color:#52665c}
+html[data-theme="dark"] .login-eyebrow,html[data-theme="dark"] .login-reset{color:#6ee7b7}
+html[data-theme="dark"] .login-footnote{color:#a4b8ad}
