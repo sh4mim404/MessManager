@@ -38,7 +38,7 @@
 
 /* Conditional dynamic presentation, migrated without changing layout values. */
 .mm-member-summary{padding:.75rem}
-.mm-member-inactive{opacity:.6}
+.mm-member-inactive{background:color-mix(in srgb,var(--surface) 92%,var(--bg))}
 .mm-expense-row{gap:.5rem}
 .mm-expense-row-editing{border:2px solid var(--accent)}
 /* Brand mark previously styled by an inline attribute. */
