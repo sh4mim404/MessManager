@@ -177,13 +177,16 @@
           };
           localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
           localStateSaveFailed = false;
-          scheduleCloudSync();
         } catch (e) {
           localStateSaveFailed = true;
           var status = document.getElementById("save-status");
           if (status) status.textContent = "⚠️ সংরক্ষণ হয়নি—ব্যাকআপ নিন";
           console.error("Save failed", e);
+          return false;
         }
+        try { scheduleCloudSync(); }
+        catch (syncError) { console.error("Cloud sync scheduling failed after local save", syncError); }
+        return true;
       }
       function loadState() {
         var raw = null;
