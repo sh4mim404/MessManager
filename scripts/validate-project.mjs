@@ -80,7 +80,7 @@ const cssBraceDelta = (stylesheet.match(/{/g) || []).length - (stylesheet.match(
 assert(cssBraceDelta === 0, "External stylesheet must have balanced CSS rule braces.");
 assert(stylesheet.length > 20000, "External stylesheet must contain the complete migrated visual system.");
 assert(serviceWorker.includes('"./styles.css"'), "The offline shell must precache styles.css.");
-assert(serviceWorker.includes('mess-manager-shell-v25'), "The service-worker shell cache must be bumped when runtime CSP-compatible styling changes.");
+assert(serviceWorker.includes('mess-manager-shell-v26'), "The service-worker shell cache must be bumped when runtime CSP-compatible styling changes.");
 assert(/style-src-attr 'none'/.test(csp) && !/style-src[^;]*'unsafe-inline'/i.test(csp), "CSP must block inline styles without unsafe-inline.");
 const runtimeStyleSources = appModuleSources.join("\\n");
 assert(!/\.style\s*(?:\.|\[|=)|\.setAttribute\(\s*["']style["']|\.cssText\s*=/.test(runtimeStyleSources), "Runtime modules must not mutate inline style attributes or CSSOM declarations while style-src-attr is none.");
@@ -129,6 +129,17 @@ assert(signupButtonCss.includes('input::placeholder,textarea::placeholder{color:
 for (const [fg,bg] of [["#62766d","#fbfdfc"],["#a4b8ad","#102019"],["#314b40","#ffffff"],["#a4b8ad","#172b23"],["#425e53","#e9efeb"],["#b9c9c0","#24352d"]]) assert(contrast(fg,bg)>=4.5, "Theme/disabled/placeholder text must meet WCAG AA: "+fg+" on "+bg);
 console.log("✓ Theme matrix and form accessibility: explicit/system light-dark, login surfaces, disabled fields and placeholders");
 
+const cloudModuleA11y = read("www/app-modules/20-cloud.js");
+const settingsModuleA11y = read("www/app-modules/30-settings.js");
+const statementModuleA11y = read("www/app-modules/40-statements.js");
+const bootstrapA11y = read("www/app-modules/50-bootstrap.js");
+assert(cloudModuleA11y.includes('label class="profile-avatar-picker" role="button" tabindex="0" aria-label="প্রোফাইল ছবি পরিবর্তন করুন"'), "Profile photo picker must have a keyboard-focusable accessible button name.");
+assert(settingsModuleA11y.includes('label class="filebtn" role="button" tabindex="0"') && statementModuleA11y.includes('label class="pillbtn" role="button" tabindex="0"'), "Backup restore and statement photo file pickers must be keyboard-focusable controls.");
+assert(bootstrapA11y.includes('document.addEventListener("keydown"') && bootstrapA11y.includes('event.key!=="Enter"&&event.key!==" "') && bootstrapA11y.includes("input.click();"), "Enter/Space on a file-picker control must open its associated file input.");
+assert(comp.includes('.filebtn[role="button"]:focus-visible,.pillbtn[role="button"]:focus-visible,.profile-avatar-picker[role="button"]:focus-visible'), "Custom file-picker controls must show the same visible keyboard focus ring.");
+console.log("✓ Keyboard file pickers: profile photo, statement photo and backup restore are operable with Enter/Space");
+
+
 
 const cloudConfigMarkup = read("www/app-modules/20-cloud.js");
 assert(cloudConfigMarkup.includes('<label class="f" for="cloud-url">Project URL</label><input id="cloud-url"') && cloudConfigMarkup.includes('<label class="f" for="cloud-key">Publishable / anon key</label><input id="cloud-key"'), "Cloud setup fields must have programmatically associated labels, not merely adjacent visual text.");
@@ -175,7 +186,7 @@ let submitPrevented = false;
 dispatchMmAction({dataset:{mmAction:"submitMember"}},{preventDefault(){submitPrevented=true;}}, "submit");
 assert(submitPrevented && actionCalls.some(call => call[0] === "submitMember"), "Delegated forms must prevent navigation and call the mapped submit handler.");
 assert(!dispatcherMatch[0].includes("eval(") && !dispatcherMatch[0].includes("Function("), "Delegated actions must never evaluate markup-provided code.");
-assert(serviceWorker.includes('mess-manager-shell-v25'), "The delegated-handler migration must invalidate the previous offline shell.");
+assert(serviceWorker.includes('mess-manager-shell-v26'), "The delegated-handler migration must invalidate the previous offline shell.");
 console.log("✓ Browser CSP: zero inline handlers; 84 delegated actions explicitly mapped and regression-tested; offline assets and syntax validated");
 const cloudSource = read("src/cloud-sync.js");
 const cloudBundle = read("www/cloud-sync.js");
@@ -220,7 +231,7 @@ assert(app.includes("🔒 নিরাপদ Audit Log") && app.includes("পু
 assert(app.includes("Cloud History মুছে ফেলা বন্ধ"), "Cloud legacy history clearing must be disabled to avoid destructive history actions");
 console.log("✓ Append-only Audit Log, Admin RLS, pagination and legacy-history regression checks");
 
-assert(sw.includes('const CACHE = "mess-manager-shell-v25";'), "Offline launch changes must invalidate the previously cached app shell and cloud bundle");
+assert(sw.includes('const CACHE = "mess-manager-shell-v26";'), "Offline launch changes must invalidate the previously cached app shell and cloud bundle");
 assert(sw.includes("await cache.add(SUPABASE_SCRIPT)"), "Supabase client must be cached for offline session restoration");
 assert(sw.includes("url.origin === SUPABASE_ORIGIN") && sw.includes("cache.match(SUPABASE_SCRIPT)"), "Cached Supabase client must be served offline");
 assert(app.includes('src="\' + esc(m.photo) + \'"'), "Member photo URLs must be HTML-attribute escaped to prevent stored markup injection");
@@ -519,8 +530,8 @@ assert(app.includes("সর্বশেষ Sync:") && app.includes("১টি �
 
 const cacheCleanup = sw.match(/keys\.filter\(key => key\.startsWith\("mess-manager-shell-"\) && key !== CACHE\)/);
 assert(cacheCleanup && !sw.includes("keys.filter(key => key !== CACHE)"), "Service worker activation must delete only its own versioned caches, never other apps' origin-wide CacheStorage entries.");
-const cacheNames = ["mess-manager-shell-v21","another-app-shell-v3","workbox-precache-v2","mess-manager-shell-v25"];
-const retiredAppCaches = cacheNames.filter(key => key.startsWith("mess-manager-shell-") && key !== "mess-manager-shell-v25");
+const cacheNames = ["mess-manager-shell-v21","another-app-shell-v3","workbox-precache-v2","mess-manager-shell-v26"];
+const retiredAppCaches = cacheNames.filter(key => key.startsWith("mess-manager-shell-") && key !== "mess-manager-shell-v26");
 assert(JSON.stringify(retiredAppCaches) === JSON.stringify(["mess-manager-shell-v21"]), "Cache cleanup regression must preserve unrelated origin caches.");
 console.log("✓ Service worker activation cache namespace isolation");
 
@@ -627,7 +638,7 @@ const restoreDataBlock = coreRecoverySource.slice(coreRecoverySource.indexOf("fu
 const restoreSafetyBlock = coreRecoverySource.slice(coreRecoverySource.indexOf("function restoreSafetySnapshot("),coreRecoverySource.indexOf("function exportCSV("));
 assert(restoreDataBlock.includes("localStateLoadFailed = false;") && restoreSafetyBlock.includes("localStateLoadFailed = false;"), "Both validated JSON backup and validated pre-restore snapshot paths must release the save guard.");
 assert(coreRecoverySource.includes("localStateLoadFailed = false;") && read("www/app-modules/20-cloud.js").includes("localStateLoadFailed=false;"), "Validated backup restore and validated remote cloud restore must release the save guard.");
-assert(read("www/service-worker.js").includes('const CACHE = "mess-manager-shell-v25";'), "Local recovery runtime changes must invalidate the offline shell.");
+assert(read("www/service-worker.js").includes('const CACHE = "mess-manager-shell-v26";'), "Local recovery runtime changes must invalidate the offline shell.");
 console.log("✓ Local data corruption recovery: preserve raw state, block overwrite/sync, show alert, allow validated recovery");
 
 const saveFailureSandbox = {
