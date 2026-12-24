@@ -312,8 +312,7 @@
                 meals:S.meals, preparerName:S.preparerName, nextId:S.nextId, history:S.history || [], settings:S.settings } };
             localStorage.setItem(STORAGE_KEY + "-before-restore", JSON.stringify(safety));
             localStateLoadFailed = false;
-            localStateLoadFailed = false;
-          S.month=d.month || S.month; S.members=d.members; S.deposits=d.deposits;
+            S.month=d.month || S.month; S.members=d.members; S.deposits=d.deposits;
             S.expenses=d.expenses; S.meals=d.meals; S.preparerName=d.preparerName || "";
             S.nextId=Number(d.nextId)||1; S.history=Array.isArray(d.history)?d.history:[]; S.settings=Object.assign({},S.settings,d.settings||{});
             logHistory("পুনরুদ্ধার","ব্যাকআপ",null,{exportedAt:payload.exportedAt || null},"ব্যাকআপ থেকে তথ্য পুনরুদ্ধার");
@@ -329,6 +328,7 @@
           if (!raw) { showToast("রিস্টোরের আগের কোনো নিরাপত্তা কপি নেই"); return; }
           var payload = JSON.parse(raw), d = validateBackupPayload(payload);
           if (!confirm(backupRestorePreviewText(d, payload, "নিরাপত্তা কপি"))) return;
+          localStateLoadFailed = false;
           S.month=d.month || S.month; S.members=d.members; S.deposits=d.deposits;
           S.expenses=d.expenses; S.meals=d.meals; S.preparerName=d.preparerName || "";
           S.nextId=Number(d.nextId)||1; S.history=Array.isArray(d.history)?d.history:[]; S.settings=Object.assign({},S.settings,d.settings||{});
