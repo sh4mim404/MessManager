@@ -512,6 +512,7 @@ assert(!/caches\.put\(request,\s*response\.clone\(\)\)/.test(sw) || sw.includes(
 console.log("✓ Service worker cache boundaries");
 
 
+assert(pkg.allowScripts?.["esbuild@0.28.2"] === true && Object.keys(pkg.allowScripts).length === 1, "Only the reviewed, lockfile-pinned esbuild@0.28.2 install script may be approved.");
 assert(pkg.engines?.node === ">=24.0.0", "Capacitor 9 toolchain must declare the Node.js 24+ baseline");
 assert(pkg.dependencies["@capacitor/core"] === "9.2.0" && pkg.dependencies["@capacitor/android"] === "9.2.0" && pkg.devDependencies["@capacitor/cli"] === "9.2.0", "Capacitor core, Android runtime and CLI must stay on the same 9.2.0 release");
 assert(pkg.dependencies["@capacitor/share"] === "9.0.2" && pkg.dependencies["@capacitor/filesystem"] === "9.0.0", "Native plugins must use Capacitor 9-compatible stable releases");
