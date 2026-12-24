@@ -1,4 +1,4 @@
-const CACHE = "mess-manager-shell-v21";
+const CACHE = "mess-manager-shell-v22";
 const SUPABASE_SCRIPT = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js";
 const SUPABASE_ORIGIN = "https://cdn.jsdelivr.net";
 const ASSETS = [
@@ -41,7 +41,7 @@ self.addEventListener("activate", event => {
   event.waitUntil(
     caches.keys()
       .then(keys => Promise.all(
-        keys.filter(key => key !== CACHE).map(key => caches.delete(key))
+        keys.filter(key => key.startsWith("mess-manager-shell-") && key !== CACHE).map(key => caches.delete(key))
       ))
       .then(() => self.clients.claim())
   );
