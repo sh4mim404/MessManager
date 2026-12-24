@@ -155,6 +155,7 @@
 
       /* ---------- স্থায়ী ডেটা সংরক্ষণ ---------- */
       var STORAGE_KEY = "mess-manager-data-v1";
+      var localStateLoadFailed = false;
       function cloneData(value) { return value == null ? value : JSON.parse(JSON.stringify(value)); }
       function logHistory(action, type, before, after, label) {
         S.history = Array.isArray(S.history) ? S.history : [];
@@ -162,6 +163,11 @@
         if (S.history.length > 500) S.history.length = 500;
       }
       function saveState() {
+        if (localStateLoadFailed) {
+          var recoveryStatus = document.getElementById("save-status");
+          if (recoveryStatus) recoveryStatus.textContent = "⚠️ আগের ডেটা পড়া যায়নি—স্বয়ংক্রিয় সংরক্ষণ বন্ধ";
+          return false;
+        }
         try {
           var payload = {
             version: 1, savedAt: new Date().toISOString(),
@@ -177,13 +183,15 @@
         }
       }
       function loadState() {
+        var raw = null;
         try {
-          var raw = localStorage.getItem(STORAGE_KEY);
-          if (!raw) return;
+          raw = localStorage.getItem(STORAGE_KEY);
+          if (raw === null) return;
           var payload = JSON.parse(raw);
           var d = payload && payload.state;
           if (!d || !Array.isArray(d.members) || !Array.isArray(d.meals) ||
-              !Array.isArray(d.expenses) || !Array.isArray(d.deposits)) return;
+              !Array.isArray(d.expenses) || !Array.isArray(d.deposits))
+            throw new Error("Saved data structure is invalid");
           S.month = d.month || S.month;
           S.members = d.members; S.deposits = d.deposits;
           S.expenses = d.expenses; S.meals = d.meals;
@@ -191,7 +199,16 @@
           S.nextId = Number(d.nextId) || 1;
           S.history = Array.isArray(d.history) ? d.history : [];
           S.settings = Object.assign({ theme:"system", messName:"মেস ম্যানেজার", monthStartDay:1, backupReminderDays:7, lastBackupAt:null }, d.settings || {});
-        } catch(e) { console.error("Saved data could not be loaded", e); }
+        } catch(e) {
+          localStateLoadFailed = true;
+          // Keep a second untouched copy before any later cloud restore or
+          // explicit backup restore is allowed to replace the primary key.
+          try {
+            if (raw !== null && localStorage.getItem(STORAGE_KEY + "-corrupt-recovery") === null)
+              localStorage.setItem(STORAGE_KEY + "-corrupt-recovery", raw);
+          } catch(copyError) { console.error("Corrupt local data recovery copy failed", copyError); }
+          console.error("Saved data could not be loaded; automatic overwrite is blocked", e);
+        }
       }
       function validateBackupPayload(payload) {
         var d = payload && payload.state;
@@ -294,6 +311,7 @@
               state:{ month:S.month, members:S.members, deposits:S.deposits, expenses:S.expenses,
                 meals:S.meals, preparerName:S.preparerName, nextId:S.nextId, history:S.history || [], settings:S.settings } };
             localStorage.setItem(STORAGE_KEY + "-before-restore", JSON.stringify(safety));
+            localStateLoadFailed = false;
             S.month=d.month || S.month; S.members=d.members; S.deposits=d.deposits;
             S.expenses=d.expenses; S.meals=d.meals; S.preparerName=d.preparerName || "";
             S.nextId=Number(d.nextId)||1; S.history=Array.isArray(d.history)?d.history:[]; S.settings=Object.assign({},S.settings,d.settings||{});
@@ -310,6 +328,7 @@
           if (!raw) { showToast("রিস্টোরের আগের কোনো নিরাপত্তা কপি নেই"); return; }
           var payload = JSON.parse(raw), d = validateBackupPayload(payload);
           if (!confirm(backupRestorePreviewText(d, payload, "নিরাপত্তা কপি"))) return;
+          localStateLoadFailed = false;
           S.month=d.month || S.month; S.members=d.members; S.deposits=d.deposits;
           S.expenses=d.expenses; S.meals=d.meals; S.preparerName=d.preparerName || "";
           S.nextId=Number(d.nextId)||1; S.history=Array.isArray(d.history)?d.history:[]; S.settings=Object.assign({},S.settings,d.settings||{});
@@ -330,6 +349,11 @@
       }
       function printReport() { if(!cloudRequirePermission("reports_view"))return; window.print(); }
 
+      function localStateRecoveryNoticeHtml() {
+        if (!localStateLoadFailed) return "";
+        return '<section class="card stack-sm" role="alert" aria-live="assertive"><h2 class="sec">⚠️ আগের ডিভাইসের হিসাব পড়া যায়নি</h2><p>নিরাপত্তার জন্য পুরোনো সংরক্ষিত ডেটা অক্ষত রাখা হয়েছে এবং Auto-save/Cloud sync সাময়িক বন্ধ আছে। নতুন হিসাব যোগ করবেন না।</p><p>সঠিক JSON Backup Restore করুন, অথবা Online Login করে সার্ভারের হিসাব পুনরুদ্ধার করুন। মূল recovery copy মুছবেন না।</p></section>';
+      }
+
       function render() {
         refreshGlobalSyncIndicator();
         applyTheme(); document.body.dataset.cloudRole = S.cloudProfile ? (S.cloudProfile.status === "active" ? S.cloudProfile.role : "user") : "local"; document.body.dataset.cloudGate = (!S.cloudSession || !S.cloudProfile || S.cloudProfile.status!=="active" || !S.cloudProfile.name || !S.cloudProfile.phone) ? "auth" : "open"; saveState(); document.title = (S.settings.messName || "মেস ম্যানেজার") + " · হিসাব";
@@ -344,10 +368,10 @@
         }
         if(cloudSessionRestoring){
           $("tabs").innerHTML="";
-          $("app").innerHTML = '<section class="card stack-sm mm-style-h5diyu" role="status" aria-live="polite"><div class="mm-style-1okfqvy">☁️</div><h2 class="sec">অ্যাকাউন্ট যাচাই হচ্ছে</h2><p class="small dim">আপনার আগের সেশন পুনরুদ্ধার করা হচ্ছে। একটু অপেক্ষা করুন…</p></section>';
+          $("app").innerHTML = localStateRecoveryNoticeHtml() + '<section class="card stack-sm mm-style-h5diyu" role="status" aria-live="polite"><div class="mm-style-1okfqvy">☁️</div><h2 class="sec">অ্যাকাউন্ট যাচাই হচ্ছে</h2><p class="small dim">আপনার আগের সেশন পুনরুদ্ধার করা হচ্ছে। একটু অপেক্ষা করুন…</p></section>';
           return;
         }
-        if(document.body.dataset.cloudGate==="auth"){ $("tabs").innerHTML=""; $("app").innerHTML=cloudGateHtml(); return; }
+        if(document.body.dataset.cloudGate==="auth"){ $("tabs").innerHTML=""; $("app").innerHTML=localStateRecoveryNoticeHtml()+cloudGateHtml(); return; }
         var visibleTabs=TABS.filter(function(t){return cloudCanViewTab(t.id);});
         if(S.profileId==null&&!cloudCanViewTab(S.tab))S.tab=visibleTabs.length?visibleTabs[0].id:"my-profile";
         $("tabs").innerHTML = visibleTabs.map(function (t) {
@@ -367,7 +391,7 @@
         else if (S.tab === "history") html = historyHtml();
         else if (S.tab === "settings") html = settingsHtml();
         else if (S.tab === "my-profile") html = myProfileHtml();
-        $("app").innerHTML = html;
+        $("app").innerHTML = localStateRecoveryNoticeHtml() + html;
         if (S.profileId != null) prepareStatement();
         if (S.tab === "settings" && S.cloudSession) refreshCloudDashboard();
       }
