@@ -176,7 +176,7 @@ for each row execute function private.mess_tenant_enforce_state();
 create or replace function private.mess_tenant_capture_state_audit()
 returns trigger language plpgsql security definer set search_path=''
 as $$
-declare k text; a jsonb; b jsonb; rid text; act text; actor uuid:=auth.uid(); actor_role text; actor_name text;
+declare k text; a jsonb; b jsonb; rid text; act text; override_action text:=nullif(current_setting('app.mess_tenant_audit_action',true),''); actor uuid:=auth.uid(); actor_role text; actor_name text;
 begin
  select role into actor_role from public.mess_memberships where mess_id=new.mess_id and user_id=actor and status='active';
  select coalesce(nullif(name,''),email) into actor_name from public.mess_profiles where user_id=actor;
@@ -186,8 +186,8 @@ begin
   if k in ('members','meals','deposits','expenses') and jsonb_typeof(old.data->k)='array' and jsonb_typeof(new.data->k)='array' then
    for a in select value from jsonb_array_elements(old.data->k) loop
     select value into b from jsonb_array_elements(new.data->k) where value->'id'=a->'id' limit 1;
-    if b is null then act:='DELETE'; rid:=coalesce(a->>'id','unknown');
-    elsif b is distinct from a then act:='EDIT'; rid:=coalesce(a->>'id','unknown');
+    if b is null then act:=coalesce(override_action,'DELETE'); rid:=coalesce(a->>'id','unknown');
+    elsif b is distinct from a then act:=coalesce(override_action,'EDIT'); rid:=coalesce(a->>'id','unknown');
     else continue; end if;
     insert into public.mess_tenant_audit_log(mess_id,actor_user_id,actor_role,actor_name,action,record_type,record_id,before_data,after_data,revision)
     values(new.mess_id,actor,actor_role,actor_name,act,k,rid,a,b,new.revision);
@@ -196,12 +196,12 @@ begin
    for b in select value from jsonb_array_elements(new.data->k) loop
     if not exists(select 1 from jsonb_array_elements(old.data->k) x where x.value->'id'=b->'id') then
      insert into public.mess_tenant_audit_log(mess_id,actor_user_id,actor_role,actor_name,action,record_type,record_id,before_data,after_data,revision)
-     values(new.mess_id,actor,actor_role,actor_name,'ADD',k,coalesce(b->>'id','unknown'),null,b,new.revision);
+     values(new.mess_id,actor,actor_role,actor_name,coalesce(override_action,'ADD'),k,coalesce(b->>'id','unknown'),null,b,new.revision);
     end if;
    end loop;
   else
    insert into public.mess_tenant_audit_log(mess_id,actor_user_id,actor_role,actor_name,action,record_type,record_id,before_data,after_data,revision)
-   values(new.mess_id,actor,actor_role,actor_name,'EDIT',k,k,old.data->k,new.data->k,new.revision);
+   values(new.mess_id,actor,actor_role,actor_name,coalesce(override_action,'EDIT'),k,k,old.data->k,new.data->k,new.revision);
   end if;
  end loop;
  return new;
@@ -248,9 +248,10 @@ begin
  select coalesce(nullif(name,''),email) into actor_name from public.mess_profiles where user_id=actor;
  if tg_op<>'INSERT' then before_v:=jsonb_build_object('user_id',old.user_id,'role',old.role,'status',old.status,'permissions',old.permissions); end if;
  if tg_op<>'DELETE' then after_v:=jsonb_build_object('user_id',new.user_id,'role',new.role,'status',new.status,'permissions',new.permissions); end if;
- action_v:=case when tg_op='INSERT' then 'ADD' when tg_op='DELETE' then 'DELETE'
-   when old.role is distinct from new.role then 'ROLE_CHANGE'
-   when old.permissions is distinct from new.permissions then 'PERMISSION_CHANGE' else 'EDIT' end;
+ action_v:=coalesce(nullif(current_setting('app.mess_tenant_audit_action',true),''),
+   case when tg_op='INSERT' then 'ADD' when tg_op='DELETE' then 'DELETE'
+    when old.role is distinct from new.role then 'ROLE_CHANGE'
+    when old.permissions is distinct from new.permissions then 'PERMISSION_CHANGE' else 'EDIT' end);
  insert into public.mess_tenant_audit_log(mess_id,actor_user_id,actor_role,actor_name,action,record_type,record_id,before_data,after_data,revision)
  values(mid,actor,actor_role,actor_name,action_v,'membership',uid::text,before_v,after_v,
    (select revision from public.mess_tenant_state where mess_id=mid));
@@ -419,7 +420,9 @@ returns boolean language plpgsql security definer set search_path=''
 as $$
 begin
  if not private.is_mess_admin(p_mess_id) then raise exception 'Membership revoke not authorized'; end if;
+ perform set_config('app.mess_tenant_audit_action','MEMBERSHIP_REVOKE',true);
  delete from public.mess_memberships where mess_id=p_mess_id and user_id=p_user_id;
+ perform set_config('app.mess_tenant_audit_action','',true);
  return found;
 end;
 $$;
@@ -455,8 +458,10 @@ begin
  actual:=encode(extensions.digest(convert_to(core::text,'UTF8'),'sha256'),'hex');
  if expected is null or expected<>actual then raise exception 'Backup checksum mismatch'; end if;
  if (p_backup->>'revision')::bigint is null or p_expected_revision is null then raise exception 'Backup revision missing'; end if;
+ perform set_config('app.mess_tenant_audit_action','RESTORE',true);
  update public.mess_tenant_state set data=p_backup->'data',revision=revision+1
  where mess_id=p_mess_id and revision=p_expected_revision returning revision into next_rev;
+ perform set_config('app.mess_tenant_audit_action','',true);
  if next_rev is null then raise exception 'Restore revision conflict; refresh and retry'; end if;
  return next_rev;
 end;
