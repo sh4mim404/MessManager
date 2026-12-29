@@ -35,6 +35,8 @@ echo "Seeding throwaway Auth/profile fixtures into the local database."
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/proposals/multi_mess_local_setup.sql
 echo "Applying the non-production tenant expansion proposal locally."
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/proposals/20261229_multi_mess_expand.proposal.sql
+echo "Re-running additive backfill to verify idempotency (no overwrite or duplicate rows)."
+psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/proposals/20261229_multi_mess_expand.proposal.sql
 echo "Applying the additive tenant enforcement proposal to the disposable local database."
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/proposals/20261229_multi_mess_enforcement.proposal.sql
 echo "Running pgTAP tenant RLS and audit tests against the local stack only."
