@@ -56,11 +56,11 @@ select ok(private.has_mess_permission('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','ex
 select ok(public.mess_get_tenant_state((select id from public.messes where legacy_key='single-mess-state-1')) is not null and public.mess_get_tenant_state('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb') is not null,'Member reads tenant state only through filtered tenant RPC');
 select is((select count(*)::integer from public.mess_tenant_audit_log),0,'Non-admin member cannot read tenant B Audit Log');
 select lives_ok(
- $$$select public.mess_push_tenant_state((select id from public.messes where legacy_key='single-mess-state-1'),jsonb_set(public.mess_get_tenant_state((select id from public.messes where legacy_key='single-mess-state-1'))->'data','{history}',coalesce(public.mess_get_tenant_state((select id from public.messes where legacy_key='single-mess-state-1'))->'data'->'history','[]'::jsonb)||'["admin-write-a"]'::jsonb),(public.mess_get_tenant_state((select id from public.messes where legacy_key='single-mess-state-1'))->>'revision')::bigint)$$,
+ $$select public.mess_push_tenant_state((select id from public.messes where legacy_key='single-mess-state-1'),jsonb_set(public.mess_get_tenant_state((select id from public.messes where legacy_key='single-mess-state-1'))->'data','{history}',coalesce(public.mess_get_tenant_state((select id from public.messes where legacy_key='single-mess-state-1'))->'data'->'history','[]'::jsonb)||'["admin-write-a"]'::jsonb),(public.mess_get_tenant_state((select id from public.messes where legacy_key='single-mess-state-1'))->>'revision')::bigint)$$,
  'Tenant A Admin can update tenant A state through tenant RPC');
 select is((public.mess_get_tenant_state((select id from public.messes where legacy_key='single-mess-state-1'))->>'revision')::integer,1,'Tenant A revision changed');
 select throws_ok(
- $$$select public.mess_push_tenant_state('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',jsonb_set(public.mess_get_tenant_state('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb')->'data','{history}','["forbidden"]'::jsonb),(public.mess_get_tenant_state('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb')->>'revision')::bigint)$$,
+ $$select public.mess_push_tenant_state('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',jsonb_set(public.mess_get_tenant_state('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb')->'data','{history}','["forbidden"]'::jsonb),(public.mess_get_tenant_state('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb')->>'revision')::bigint)$$,
  'P0001','Internal ledger metadata cannot be changed independently','Tenant A Admin cannot change protected Tenant B data');
 with changed as (
   update public.mess_memberships set status='disabled'
@@ -77,10 +77,10 @@ select ok(private.is_mess_admin('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'),'User is
 select ok(private.has_mess_permission((select id from public.messes where legacy_key='single-mess-state-1'),'meals_add'),'Tenant A membership permission is honored');
 select ok((select count(*)::integer from public.mess_tenant_audit_log)>=3,'Tenant B Admin can read its tenant Audit Log events');
 select throws_ok(
- $$$select public.mess_push_tenant_state((select id from public.messes where legacy_key='single-mess-state-1'),jsonb_set(public.mess_get_tenant_state((select id from public.messes where legacy_key='single-mess-state-1'))->'data','{history}','["forbidden"]'::jsonb),(public.mess_get_tenant_state((select id from public.messes where legacy_key='single-mess-state-1'))->>'revision')::bigint)$$,
+ $$select public.mess_push_tenant_state((select id from public.messes where legacy_key='single-mess-state-1'),jsonb_set(public.mess_get_tenant_state((select id from public.messes where legacy_key='single-mess-state-1'))->'data','{history}','["forbidden"]'::jsonb),(public.mess_get_tenant_state((select id from public.messes where legacy_key='single-mess-state-1'))->>'revision')::bigint)$$,
  'P0001','Internal ledger metadata cannot be changed independently','Tenant B Admin cannot change protected Tenant A data');
 select lives_ok(
- $$$select public.mess_push_tenant_state('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',jsonb_set(public.mess_get_tenant_state('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb')->'data','{history}',coalesce(public.mess_get_tenant_state('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb')->'data'->'history','[]'::jsonb)||'["admin-write-b"]'::jsonb),(public.mess_get_tenant_state('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb')->>'revision')::bigint)$$,
+ $$select public.mess_push_tenant_state('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',jsonb_set(public.mess_get_tenant_state('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb')->'data','{history}',coalesce(public.mess_get_tenant_state('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb')->'data'->'history','[]'::jsonb)||'["admin-write-b"]'::jsonb),(public.mess_get_tenant_state('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb')->>'revision')::bigint)$$,
  'Tenant B Admin can update tenant B state through tenant RPC');
 reset role;
 
