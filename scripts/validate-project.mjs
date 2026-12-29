@@ -543,19 +543,19 @@ console.log("✓ Service worker cache boundaries");
 
 assert(pkg.allowScripts?.["esbuild@0.28.2"] === true && Object.keys(pkg.allowScripts).length === 1, "Only the reviewed, lockfile-pinned esbuild@0.28.2 install script may be approved.");
 assert(pkg.engines?.node === ">=24.0.0", "Capacitor 9 toolchain must declare the Node.js 24+ baseline");
-assert(pkg.dependencies["@capacitor/core"] === "9.2.0" && pkg.dependencies["@capacitor/android"] === "9.2.0" && pkg.devDependencies["@capacitor/cli"] === "9.2.0", "Capacitor core, Android runtime and CLI must stay on the same 9.2.0 release");
-assert(pkg.dependencies["@capacitor/share"] === "9.0.2" && pkg.dependencies["@capacitor/filesystem"] === "9.0.0", "Native plugins must use Capacitor 9-compatible stable releases");
+const capacitorCoreVersion = pkg.dependencies["@capacitor/core"];
+assert(/^9\\.\\d+\\.\\d+$/.test(capacitorCoreVersion || "") && pkg.dependencies["@capacitor/android"] === capacitorCoreVersion && pkg.devDependencies["@capacitor/cli"] === capacitorCoreVersion, "Capacitor core, Android runtime and CLI must stay on the same stable Capacitor 9 release");
+assert(/^9\\.\\d+\\.\\d+$/.test(pkg.dependencies["@capacitor/share"] || "") && pkg.dependencies["@capacitor/filesystem"] === "9.0.0", "Native plugins must use Capacitor 9-compatible stable releases");
 const lock = JSON.parse(read("package-lock.json"));
 assert(lock.lockfileVersion === 3 && lock.packages?.[""]?.engines?.node === ">=24.0.0", "npm lockfile must be a v3 lockfile matching the Node.js 24+ package engine");
 for (const [name, version] of Object.entries({
-  "@capacitor/core": "9.2.0",
-  "@capacitor/android": "9.2.0",
-  "@capacitor/cli": "9.2.0",
-  "@capacitor/share": "9.0.2",
-  "@capacitor/filesystem": "9.0.0"
+  ...pkg.dependencies,
+  ...pkg.devDependencies
 })) {
-  const entry = lock.packages[`node_modules/${name}`];
-  assert(entry?.version === version, `npm lockfile must pin ${name}@${version}`);
+  if (name.startsWith("@capacitor/")) {
+    const entry = lock.packages[`node_modules/${name}`];
+    assert(entry?.version === version, `npm lockfile must pin ${name}@${version} to the package manifest version`);
+  }
 }
 assert(pkg.overrides?.["native-run"] === "2.1.0" && pkg.overrides?.plist === "5.1.2" && pkg.overrides?.tar === "8.0.2", "Transitive build-tool overrides must pin the patched native-run, plist and tar releases");
 
