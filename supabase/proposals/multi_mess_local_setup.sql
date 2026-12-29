@@ -14,6 +14,8 @@ insert into auth.users (
   '{"provider":"email","providers":["email"]}'::jsonb,'{}'::jsonb,now(),now())
 on conflict(id) do nothing;
 
+-- Bootstrap disposable fixtures as the database owner; the application guard remains enabled afterward.
+alter table public.mess_profiles disable trigger mess_guard_profile_privileges;
 update public.mess_profiles
 set role='admin',status='active',name='Tenant A Admin'
 where user_id='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1';
@@ -27,5 +29,7 @@ where user_id='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa3';
 insert into public.mess_user_permissions(user_id,permissions)
 values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2','{"meals_add":true,"expenses_view":true}'::jsonb)
 on conflict(user_id) do update set permissions=excluded.permissions;
+
+alter table public.mess_profiles enable trigger mess_guard_profile_privileges;
 
 commit;
