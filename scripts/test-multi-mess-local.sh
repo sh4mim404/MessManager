@@ -36,7 +36,7 @@ psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/proposals/multi_mess_local_setup.s
 echo "Applying the non-production tenant expansion proposal locally."
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/proposals/20261229_multi_mess_expand.proposal.sql
 echo "Running pgTAP tenant RLS and audit tests against the local stack only."
-timeout 180s supabase test db --local
+timeout 180s supabase test db
 echo "Running the guarded rollback against the disposable local schema."
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/proposals/20261229_multi_mess_rollback.proposal.sql
 if [[ "$(psql "$DB_URL" -Atqc "select to_regclass('public.messes') is null")" != "t" ]]; then
