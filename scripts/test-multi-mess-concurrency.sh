@@ -21,7 +21,9 @@ alter table public.mess_tenant_audit_log enable trigger all;
 delete from public.mess_tenant_offline_ops where mess_id='$MESS_ID';
 delete from public.mess_tenant_invites where mess_id='$MESS_ID';
 delete from public.mess_tenant_state where mess_id='$MESS_ID';
+alter table public.mess_memberships disable trigger all;
 delete from public.mess_memberships where mess_id='$MESS_ID';
+alter table public.mess_memberships enable trigger all;
 delete from public.messes where id='$MESS_ID';
 SQL
 }
