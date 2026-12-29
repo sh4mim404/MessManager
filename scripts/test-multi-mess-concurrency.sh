@@ -15,15 +15,15 @@ LOG_B="${RUNNER_TEMP:-/tmp}/mess-manager-race-b.log"
 
 cleanup() {
   psql "$DB_URL" -v ON_ERROR_STOP=1 >/dev/null <<SQL || true
-alter table public.mess_tenant_audit_log disable trigger all;
+alter table public.mess_tenant_audit_log disable trigger user;
 delete from public.mess_tenant_audit_log where mess_id='$MESS_ID';
-alter table public.mess_tenant_audit_log enable trigger all;
+alter table public.mess_tenant_audit_log enable trigger user;
 delete from public.mess_tenant_offline_ops where mess_id='$MESS_ID';
 delete from public.mess_tenant_invites where mess_id='$MESS_ID';
 delete from public.mess_tenant_state where mess_id='$MESS_ID';
-alter table public.mess_memberships disable trigger all;
+alter table public.mess_memberships disable trigger user;
 delete from public.mess_memberships where mess_id='$MESS_ID';
-alter table public.mess_memberships enable trigger all;
+alter table public.mess_memberships enable trigger user;
 delete from public.messes where id='$MESS_ID';
 SQL
 }
