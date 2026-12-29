@@ -14,7 +14,8 @@ await assert.rejects(
   sandbox.window.MessMultiMess.createTenant("should-not-call"),
   /সক্রিয় নয়/
 );
-assert.doesNotMatch(gateSource, /localStorage|sessionStorage|URLSearchParams|location\.search/i,
+const executableGateSource = gateSource.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+assert.doesNotMatch(executableGateSource, /localStorage|sessionStorage|URLSearchParams|location\.search/i,
   "No client-side setting may silently enable Multi-Mess");
 
 for (const method of [
