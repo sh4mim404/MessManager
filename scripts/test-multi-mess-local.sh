@@ -12,7 +12,12 @@ cleanup() {
 }
 trap cleanup EXIT
 
-supabase start
+SUPABASE_START_LOG="${RUNNER_TEMP:-/tmp}/mess-manager-supabase-start.log"
+if ! supabase start >"$SUPABASE_START_LOG" 2>&1; then
+  grep -Ei 'error|failed|fatal' "$SUPABASE_START_LOG" | tail -n 30 || true
+  exit 1
+fi
+echo "Disposable local Supabase stack started (service credentials kept out of CI logs)."
 supabase db reset
 
 sudo apt-get update
