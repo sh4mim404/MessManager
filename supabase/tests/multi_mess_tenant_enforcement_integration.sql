@@ -150,6 +150,7 @@ select ok(length((select token from invite_accept))>20,'Admin invitation RPC iss
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa3',true);
+select set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa3","email":"non-member@test.invalid","role":"authenticated","aud":"authenticated"}',true);
 select is(public.mess_accept_invite((select token from invite_accept)),
  'cccccccc-cccc-cccc-cccc-cccccccccccc'::uuid,'Invitee can accept a matching-email invitation');
 reset role;
