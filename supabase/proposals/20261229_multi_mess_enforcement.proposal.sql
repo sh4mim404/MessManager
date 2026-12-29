@@ -266,7 +266,7 @@ for each row execute function private.mess_tenant_membership_audit();
 -- Protect the last active Admin through direct profile deletion and auth.users cascade paths.
 create or replace function private.mess_tenant_profile_delete_guard()
 returns trigger language plpgsql security definer set search_path=''
-as $
+as $guard$
 declare mid uuid; remaining_admins integer;
 begin
  for mid in
@@ -283,7 +283,7 @@ begin
  end loop;
  return old;
 end;
-$;
+$guard$;
 revoke all on function private.mess_tenant_profile_delete_guard() from public,anon,authenticated;
 drop trigger if exists mess_tenant_profile_last_admin_guard on public.mess_profiles;
 create trigger mess_tenant_profile_last_admin_guard before delete on public.mess_profiles
