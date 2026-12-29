@@ -26,6 +26,14 @@ update public.mess_profiles
 set role='user',status='active',name='Non Member'
 where user_id='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa3';
 
+-- Seed a structurally valid but empty Single-Mess ledger in the disposable database.
+-- This fixture is intentionally local-only and is rolled back by the test harness.
+update public.mess_state set data=jsonb_build_object(
+ 'members','[]'::jsonb,'meals','[]'::jsonb,'deposits','[]'::jsonb,
+ 'expenses','[]'::jsonb,'settings','{}'::jsonb,'history','[]'::jsonb,
+ 'nextId',1,'month','2026-12','preparerName',''
+),revision=0 where id=1;
+
 insert into public.mess_user_permissions(user_id,permissions)
 values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2','{"meals_add":true,"expenses_view":true}'::jsonb)
 on conflict(user_id) do update set permissions=excluded.permissions;
