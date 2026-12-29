@@ -522,8 +522,10 @@ begin
     when 'deposits' then private.is_mess_admin(p_mess_id) or private.has_mess_permission(p_mess_id,'deposits_add') or private.has_mess_permission(p_mess_id,'deposits_edit') or private.has_mess_permission(p_mess_id,'deposits_delete')
     when 'expenses' then private.is_mess_admin(p_mess_id) or private.has_mess_permission(p_mess_id,'expenses_add') or private.has_mess_permission(p_mess_id,'expenses_edit') or private.has_mess_permission(p_mess_id,'expenses_delete')
     when 'settings' then private.is_mess_admin(p_mess_id) or private.has_mess_permission(p_mess_id,'settings_manage')
-    when 'month','preparerName' then private.is_mess_admin(p_mess_id) or private.has_mess_permission(p_mess_id,'settings_manage')
-    when 'history','nextId' then private.is_mess_admin(p_mess_id) or private.has_mess_permission(p_mess_id,'settings_manage')
+    when 'month' then private.is_mess_admin(p_mess_id) or private.has_mess_permission(p_mess_id,'settings_manage')
+    when 'preparerName' then private.is_mess_admin(p_mess_id) or private.has_mess_permission(p_mess_id,'settings_manage')
+    when 'history' then private.is_mess_admin(p_mess_id) or private.has_mess_permission(p_mess_id,'settings_manage')
+    when 'nextId' then private.is_mess_admin(p_mess_id) or private.has_mess_permission(p_mess_id,'settings_manage')
     else false end;
    if not coalesce(allowed,false) then raise exception 'Tenant permission denied for key: %',k; end if;
    merged_data:=jsonb_set(merged_data,array[k],p_data->k,true);
