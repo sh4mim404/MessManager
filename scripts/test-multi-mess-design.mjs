@@ -92,7 +92,7 @@ for(const token of [
   "Rollback refused: tenant membership roles, status or permissions changed",
   "drop table public.messes"
 ]) assert.ok(rollback.includes(token),`Rollback proposal missing guard: ${token}`);
-assert.doesNotMatch(rollback,/\b(drop table|delete\s+from|update\s+public\.mess_state)\b/i,
+assert.doesNotMatch(rollback,/\b(drop\s+table\s+public\.mess_state|delete\s+from\s+public\.mess_state|update\s+public\.mess_state)\b/i,
   "Rollback must never drop or rewrite legacy production tables");
 assert.ok(rollback.indexOf("drop table public.messes") < rollback.indexOf("drop function if exists private.is_mess_member"),
   "Rollback must remove tenant policies before dropping their helper functions");
