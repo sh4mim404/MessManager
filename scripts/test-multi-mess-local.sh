@@ -18,8 +18,10 @@ if ! supabase start >"$SUPABASE_START_LOG" 2>&1; then
   exit 1
 fi
 echo "Disposable local Supabase stack started (service credentials kept out of CI logs)."
+echo "Resetting the disposable local database and applying existing migrations."
 supabase db reset
 
+echo "Installing the PostgreSQL client for local-only fixture loading."
 sudo apt-get update
 sudo apt-get install -y postgresql-client
 
@@ -29,9 +31,13 @@ if [[ -z "$DB_URL" ]]; then
   exit 1
 fi
 
+echo "Seeding throwaway Auth/profile fixtures into the local database."
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/proposals/multi_mess_local_setup.sql
+echo "Applying the non-production tenant expansion proposal locally."
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/proposals/20261229_multi_mess_expand.proposal.sql
-supabase test db
+echo "Running pgTAP tenant RLS and audit tests against the local stack only."
+timeout 180s supabase test db --local
+echo "Running the guarded rollback against the disposable local schema."
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/proposals/20261229_multi_mess_rollback.proposal.sql
 if [[ "$(psql "$DB_URL" -Atqc "select to_regclass('public.messes') is null")" != "t" ]]; then
   echo "Guarded rollback did not remove the isolated proposal tables." >&2
