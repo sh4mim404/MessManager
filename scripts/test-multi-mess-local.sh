@@ -43,6 +43,28 @@ echo "Running pgTAP tenant RLS and audit tests against the local stack only."
 timeout 180s supabase test db
 echo "Running concurrent last-Admin demotion and deletion checks on the disposable local database."
 bash scripts/test-multi-mess-concurrency.sh "$DB_URL"
+echo "Verifying unsafe rollback aborts while an extra tenant exists."
+ROLLBACK_PROBE_ID="eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee"
+psql "$DB_URL" -v ON_ERROR_STOP=1 -c "insert into public.messes(id,name,created_by) values('$ROLLBACK_PROBE_ID','Rollback Guard Probe','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1')" >/dev/null
+set +e
+psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/proposals/20261229_multi_mess_rollback.proposal.sql > "${RUNNER_TEMP:-/tmp}/mess-manager-unsafe-rollback.log" 2>&1
+unsafe_rollback_status=$?
+set -e
+if [[ "$unsafe_rollback_status" -eq 0 ]]; then
+  echo "FAIL: unsafe rollback unexpectedly succeeded." >&2
+  exit 1
+fi
+if ! grep -q "Rollback refused: another tenant exists" "${RUNNER_TEMP:-/tmp}/mess-manager-unsafe-rollback.log"; then
+  cat "${RUNNER_TEMP:-/tmp}/mess-manager-unsafe-rollback.log" >&2
+  echo "FAIL: unsafe rollback aborted for an unexpected reason." >&2
+  exit 1
+fi
+if [[ "$(psql "$DB_URL" -Atqc "select count(*) from public.messes")" != "2" ]]; then
+  echo "FAIL: unsafe rollback changed the schema before aborting." >&2
+  exit 1
+fi
+psql "$DB_URL" -v ON_ERROR_STOP=1 -c "delete from public.messes where id='$ROLLBACK_PROBE_ID'" >/dev/null
+echo "PASS: unsafe rollback refused without dropping tenant tables."
 echo "Running the guarded rollback against the disposable local schema."
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/proposals/20261229_multi_mess_rollback.proposal.sql
 if [[ "$(psql "$DB_URL" -Atqc "select to_regclass('public.messes') is null")" != "t" ]]; then
