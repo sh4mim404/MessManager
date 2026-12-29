@@ -31,7 +31,7 @@ assert.equal(hasPermission("u2","A","meals_delete"),false,"Missing permission mu
 assert.equal(hasPermission("u1","B","meals_add"),false,"Permissions must not bleed between tenants");
 assert.equal(canWrite("u2","A","meals_add","u2"),true);
 assert.equal(canWrite("u2","A","meals_add","u1"),false,"User cannot edit another owner's record");
-assert.equal(canWrite("u2","B","meals_add","u2"),false,"A tenant permission cannot authorize another tenant");
+assert.equal(canWrite("u1","B","meals_add","u1"),false,"A tenant permission cannot authorize another tenant");
 assert.equal(canWrite("u1","B","expenses_edit","u1"),false,"Admin in A cannot write B without B membership");
 
 // Last active Admin protection is scoped to the tenant, not global.
