@@ -1,6 +1,6 @@
 -- Extended tenant enforcement integration tests. Runs only on the disposable local Supabase stack.
 begin;
-select plan(22);
+select plan(25);
 
 insert into public.messes(id,name,created_by)
 values ('cccccccc-cccc-cccc-cccc-cccccccccccc','Enforcement Test Mess','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2');
