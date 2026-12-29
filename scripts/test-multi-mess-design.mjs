@@ -83,7 +83,7 @@ assert.match(sql,/tenant_state_update_admin[\s\S]*?using \(private\.is_mess_admi
   "Until tenant-aware write enforcement is implemented, tenant state updates must remain Admin-only");
 assert.match(design,/feature flag defaulting to \*\*false\*\*/);
 assert.match(design,/do not drop tenant tables or attempt destructive reverse migration/i);
-assert.match(design,/never overwrite remote/i);
+assert.match(design,/never overwrite server state/i);
 
 console.log("✓ Multi-Mess design contract: tenant isolation, per-mess roles/permissions, ownership, last Admin, audit immutability, backup scope, offline queue isolation, additive SQL and rollback guards");
 console.log("NOTE: This is a deterministic design-contract test, not a PostgreSQL RLS or migration integration test.");
