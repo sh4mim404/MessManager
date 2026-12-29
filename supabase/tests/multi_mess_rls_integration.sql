@@ -56,7 +56,7 @@ select ok(private.has_mess_permission('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','ex
 select is((select count(*)::integer from public.mess_tenant_state),2,'Member reads only the two tenant states they belong to');
 select is((select count(*)::integer from public.mess_tenant_audit_log),0,'Non-admin member cannot read tenant B Audit Log');
 select lives_ok(
-  $$update public.mess_tenant_state set revision=revision+1 where mess_id=(select id from public.messes where legacy_key='single-mess-state-1')$$,
+  $$update public.mess_tenant_state set data=jsonb_set(data,'{history}',coalesce(data->'history','[]'::jsonb)||'[\"admin-write-a\"]'::jsonb),revision=revision+1 where mess_id=(select id from public.messes where legacy_key='single-mess-state-1')$$,
   'Tenant A Admin can update tenant A state');
 select is((select revision::integer from public.mess_tenant_state where mess_id=(select id from public.messes where legacy_key='single-mess-state-1')),1,'Tenant A revision changed');
 with changed as (
@@ -84,7 +84,7 @@ with changed as (
   returning 1
 ) select is((select count(*)::integer from changed),0,'Tenant B Admin cannot update tenant A state');
 select lives_ok(
-  $$update public.mess_tenant_state set revision=revision+1 where mess_id='bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'$$,
+  $$update public.mess_tenant_state set data=jsonb_set(data,'{history}',coalesce(data->'history','[]'::jsonb)||'[\"admin-write-b\"]'::jsonb),revision=revision+1 where mess_id='bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'$$,
   'Tenant B Admin can update tenant B state');
 reset role;
 
