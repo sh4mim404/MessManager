@@ -41,6 +41,8 @@ echo "Applying the additive tenant enforcement proposal to the disposable local 
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/proposals/20261229_multi_mess_enforcement.proposal.sql
 echo "Running pgTAP tenant RLS and audit tests against the local stack only."
 timeout 180s supabase test db
+echo "Running concurrent last-Admin demotion and deletion checks on the disposable local database."
+bash scripts/test-multi-mess-concurrency.sh "$DB_URL"
 echo "Running the guarded rollback against the disposable local schema."
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/proposals/20261229_multi_mess_rollback.proposal.sql
 if [[ "$(psql "$DB_URL" -Atqc "select to_regclass('public.messes') is null")" != "t" ]]; then
