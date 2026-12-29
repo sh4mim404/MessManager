@@ -470,7 +470,7 @@ $$;
 -- to ordinary clients. This mirrors the legacy server read-permission domains.
 create or replace function public.mess_get_tenant_state(p_mess_id uuid)
 returns jsonb language plpgsql security definer set search_path=''
-as $
+as $body$
 declare d jsonb; r bigint; can_members boolean; can_meals boolean; can_deposits boolean;
  can_expenses boolean; can_settings boolean; can_history boolean; can_dashboard boolean;
 begin
@@ -499,7 +499,7 @@ begin
   'messName',case when can_dashboard then d->'messName' end
  )));
 end;
-$;
+$body$;
 revoke all on function public.mess_get_tenant_state(uuid) from public,anon;
 grant execute on function public.mess_get_tenant_state(uuid) to authenticated;
 
