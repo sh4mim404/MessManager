@@ -263,6 +263,32 @@ drop trigger if exists mess_tenant_membership_audit_trigger on public.mess_membe
 create trigger mess_tenant_membership_audit_trigger after insert or update or delete on public.mess_memberships
 for each row execute function private.mess_tenant_membership_audit();
 
+-- Protect the last active Admin through direct profile deletion and auth.users cascade paths.
+create or replace function private.mess_tenant_profile_delete_guard()
+returns trigger language plpgsql security definer set search_path=''
+as $
+declare mid uuid; remaining_admins integer;
+begin
+ for mid in
+  select m.mess_id from public.mess_memberships m
+  where m.user_id=old.user_id and m.role='admin' and m.status='active'
+  order by m.mess_id
+ loop
+  perform pg_advisory_xact_lock(hashtextextended(mid::text,731924));
+  select count(*) into remaining_admins from public.mess_memberships m
+   where m.mess_id=mid and m.role='admin' and m.status='active' and m.user_id<>old.user_id;
+  if remaining_admins=0 then
+   raise exception 'Cannot delete profile for the last active Admin in mess %',mid;
+  end if;
+ end loop;
+ return old;
+end;
+$;
+revoke all on function private.mess_tenant_profile_delete_guard() from public,anon,authenticated;
+drop trigger if exists mess_tenant_profile_last_admin_guard on public.mess_profiles;
+create trigger mess_tenant_profile_last_admin_guard before delete on public.mess_profiles
+for each row execute function private.mess_tenant_profile_delete_guard();
+
 -- Client writes to audit are denied at both privilege and trigger layers.
 revoke insert,update,delete,truncate,references,trigger on public.mess_tenant_audit_log from public,anon,authenticated;
 drop trigger if exists mess_tenant_audit_no_insert on public.mess_tenant_audit_log;
