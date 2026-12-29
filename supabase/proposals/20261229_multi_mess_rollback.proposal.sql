@@ -52,6 +52,13 @@ $$;
 
 -- Never roll back after tenant-specific records, invitations, queued operations,
 -- or audit activity have been created. The preconditions above abort in those cases.
+-- Drop proposal-owned triggers before their trigger functions so rollback is dependency-safe.
+drop trigger if exists mess_tenant_audit_no_insert on public.mess_tenant_audit_log;
+drop trigger if exists mess_tenant_state_enforce on public.mess_tenant_state;
+drop trigger if exists mess_tenant_state_audit on public.mess_tenant_state;
+drop trigger if exists mess_tenant_membership_last_admin on public.mess_memberships;
+drop trigger if exists mess_tenant_membership_audit_trigger on public.mess_memberships;
+
 drop function if exists public.mess_reconcile_offline_queue(uuid);
 drop function if exists public.mess_queue_offline_operation(uuid,uuid,bigint,jsonb);
 drop function if exists public.mess_restore_backup(uuid,jsonb,bigint);
