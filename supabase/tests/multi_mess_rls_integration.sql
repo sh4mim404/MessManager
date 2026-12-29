@@ -1,7 +1,7 @@
 -- Real PostgreSQL RLS integration checks for the isolated proposal.
 -- Invoked only after local setup fixtures and the proposal SQL are applied.
 begin;
-select plan(25);
+select plan(28);
 
 insert into public.messes(id,name,created_by)
 values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','Test Mess B','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2');
@@ -30,6 +30,12 @@ select ok(not has_table_privilege('authenticated','public.mess_tenant_audit_log'
   'authenticated cannot update audit rows directly');
 select ok(not has_table_privilege('authenticated','public.mess_tenant_audit_log','DELETE'),
   'authenticated cannot delete audit rows directly');
+select ok(not has_table_privilege('anon','public.messes','SELECT'),
+  'anon cannot read tenant registry');
+select ok(not has_table_privilege('anon','public.mess_tenant_state','SELECT'),
+  'anon cannot read tenant ledger');
+select ok(not has_table_privilege('anon','public.mess_memberships','SELECT'),
+  'anon cannot read tenant memberships');
 
 select throws_ok(
   $$update public.mess_tenant_audit_log set actor_name='tampered' where record_id='tenant-b-fixture'$$,
