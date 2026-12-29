@@ -1,4 +1,4 @@
-const CACHE = "mess-manager-shell-v26";
+const CACHE = "mess-manager-shell-v27";
 const SUPABASE_SCRIPT = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js";
 const SUPABASE_ORIGIN = "https://cdn.jsdelivr.net";
 const ASSETS = [
@@ -12,6 +12,7 @@ const ASSETS = [
   "./icons/mess-logo.svg",
   "./cloud-sync.js",
   "./native-share.js",
+  "./app-modules/05-multi-mess-gate.js",
   "./app.js",
   "./app-modules/00-core.js",
   "./app-modules/10-ledger.js",
