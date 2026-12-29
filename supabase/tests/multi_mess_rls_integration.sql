@@ -54,7 +54,7 @@ select ok(not private.is_mess_admin('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'),'Ten
 select ok(not private.has_mess_permission('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','meals_add'),'Permission flags do not bleed across tenants');
 select ok(private.has_mess_permission('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','expenses_view'),'Tenant B explicit permission is honored');
 select ok(public.mess_get_tenant_state((select id from public.messes where legacy_key='single-mess-state-1')) is not null and public.mess_get_tenant_state('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb') is not null,'Member reads tenant state only through filtered tenant RPC');
-select is((select count(*)::integer from public.mess_tenant_audit_log),0,'Non-admin member cannot read tenant B Audit Log');
+select is((select count(*)::integer from public.mess_tenant_audit_log where mess_id='bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'),0,'Tenant A Admin cannot read tenant B Audit Log rows');
 select lives_ok(
  $$select public.mess_push_tenant_state((select id from public.messes where legacy_key='single-mess-state-1'),jsonb_set(public.mess_get_tenant_state((select id from public.messes where legacy_key='single-mess-state-1'))->'data','{history}',coalesce(public.mess_get_tenant_state((select id from public.messes where legacy_key='single-mess-state-1'))->'data'->'history','[]'::jsonb)||'["admin-write-a"]'::jsonb),(public.mess_get_tenant_state((select id from public.messes where legacy_key='single-mess-state-1'))->>'revision')::bigint)$$,
  'Tenant A Admin can update tenant A state through tenant RPC');
