@@ -54,6 +54,7 @@ $$;
 -- or audit activity have been created. The preconditions above abort in those cases.
 -- Drop proposal-owned triggers before their trigger functions so rollback is dependency-safe.
 drop trigger if exists mess_tenant_audit_no_insert on public.mess_tenant_audit_log;
+drop trigger if exists tenant_audit_immutable on public.mess_tenant_audit_log;
 drop trigger if exists mess_tenant_state_enforce on public.mess_tenant_state;
 drop trigger if exists mess_tenant_state_audit on public.mess_tenant_state;
 drop trigger if exists mess_tenant_membership_last_admin on public.mess_memberships;
@@ -75,7 +76,6 @@ drop function if exists private.mess_tenant_capture_state_audit();
 drop function if exists private.mess_tenant_enforce_state();
 drop function if exists private.mess_tenant_owned_array_allowed(uuid,jsonb,jsonb,text,text,text,boolean);
 drop function if exists private.mess_tenant_permission_allowed(text);
-drop trigger if exists tenant_audit_immutable on public.mess_tenant_audit_log;
 drop table if exists public.mess_tenant_backfill_checksums cascade;
 drop table if exists public.mess_tenant_offline_ops cascade;
 drop table if exists public.mess_tenant_invites cascade;
