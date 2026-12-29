@@ -24,30 +24,21 @@ insert into public.mess_tenant_audit_log(
  'EDIT','state','tenant-b-fixture','{}'::jsonb,'{"test":true}'::jsonb,1
 );
 
-select ok(
-  not has_table_privilege('authenticated','public.mess_tenant_audit_log','INSERT'),
-  'authenticated cannot insert audit rows directly'
-);
-select ok(
-  not has_table_privilege('authenticated','public.mess_tenant_audit_log','UPDATE'),
-  'authenticated cannot update audit rows directly'
-);
-select ok(
-  not has_table_privilege('authenticated','public.mess_tenant_audit_log','DELETE'),
-  'authenticated cannot delete audit rows directly'
-);
+select ok(not has_table_privilege('authenticated','public.mess_tenant_audit_log','INSERT'),
+  'authenticated cannot insert audit rows directly');
+select ok(not has_table_privilege('authenticated','public.mess_tenant_audit_log','UPDATE'),
+  'authenticated cannot update audit rows directly');
+select ok(not has_table_privilege('authenticated','public.mess_tenant_audit_log','DELETE'),
+  'authenticated cannot delete audit rows directly');
 
--- The append-only trigger must also reject owner-level UPDATE/DELETE attempts.
 select throws_ok(
   $$update public.mess_tenant_audit_log set actor_name='tampered' where record_id='tenant-b-fixture'$$,
   'P0001', 'Tenant Audit Log is append-only',
-  'audit mutation trigger rejects UPDATE'
-);
+  'audit mutation trigger rejects UPDATE');
 select throws_ok(
   $$delete from public.mess_tenant_audit_log where record_id='tenant-b-fixture'$$,
   'P0001', 'Tenant Audit Log is append-only',
-  'audit mutation trigger rejects DELETE'
-);
+  'audit mutation trigger rejects DELETE');
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1',true);
@@ -60,20 +51,19 @@ select is((select count(*)::integer from public.mess_tenant_state),2,'Member rea
 select is((select count(*)::integer from public.mess_tenant_audit_log),0,'Non-admin member cannot read tenant B Audit Log');
 select lives_ok(
   $$update public.mess_tenant_state set revision=revision+1 where mess_id=(select id from public.messes where legacy_key='single-mess-state-1')$$,
-  'Tenant A Admin can update tenant A state'
-);
+  'Tenant A Admin can update tenant A state');
 select is((select revision::integer from public.mess_tenant_state where mess_id=(select id from public.messes where legacy_key='single-mess-state-1')),1,'Tenant A revision changed');
-select is((with changed as (
+with changed as (
   update public.mess_tenant_state set revision=revision+1
   where mess_id='bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
   returning 1
-) select count(*)::integer from changed),0,'Tenant A Admin cannot update tenant B state');
-select is((with changed as (
+) select is((select count(*)::integer from changed),0,'Tenant A Admin cannot update tenant B state');
+with changed as (
   update public.mess_memberships set status='disabled'
   where mess_id='bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
     and user_id='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2'
   returning 1
-) select count(*)::integer from changed),0,'Tenant A Admin cannot change tenant B membership');
+) select is((select count(*)::integer from changed),0,'Tenant A Admin cannot change tenant B membership');
 reset role;
 
 set local role authenticated;
@@ -82,15 +72,14 @@ select ok(not private.is_mess_admin((select id from public.messes where legacy_k
 select ok(private.is_mess_admin('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'),'User is Admin in tenant B');
 select ok(private.has_mess_permission((select id from public.messes where legacy_key='single-mess-state-1'),'meals_add'),'Tenant A membership permission is honored');
 select is((select count(*)::integer from public.mess_tenant_audit_log),1,'Tenant B Admin can read tenant B Audit Log');
-select is((with changed as (
+with changed as (
   update public.mess_tenant_state set revision=revision+1
   where mess_id=(select id from public.messes where legacy_key='single-mess-state-1')
   returning 1
-) select count(*)::integer from changed),0,'Tenant B Admin cannot update tenant A state');
+) select is((select count(*)::integer from changed),0,'Tenant B Admin cannot update tenant A state');
 select lives_ok(
   $$update public.mess_tenant_state set revision=revision+1 where mess_id='bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'$$,
-  'Tenant B Admin can update tenant B state'
-);
+  'Tenant B Admin can update tenant B state');
 reset role;
 
 set local role authenticated;
