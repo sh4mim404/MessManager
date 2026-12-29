@@ -8,11 +8,11 @@ const sandbox = { window: { MessCloud: {} } };
 vm.runInNewContext(gateSource, sandbox, { filename: "05-multi-mess-gate.js" });
 
 assert.equal(sandbox.window.MessMultiMess.isEnabled(), false, "Multi-Mess must default to OFF");
-assert.throws(() => sandbox.window.MessMultiMess.assertEnabled(), /disabled/i);
-await assert.rejects(sandbox.window.MessMultiMess.listMemberships(), /disabled/i);
+assert.throws(() => sandbox.window.MessMultiMess.assertEnabled(), /সক্রিয় নয়/);
+await assert.rejects(sandbox.window.MessMultiMess.listMemberships(), /সক্রিয় নয়/);
 await assert.rejects(
   sandbox.window.MessMultiMess.createTenant("should-not-call"),
-  /disabled/i
+  /সক্রিয় নয়/
 );
 assert.doesNotMatch(gateSource, /localStorage|sessionStorage|URLSearchParams|location\.search/i,
   "No client-side setting may silently enable Multi-Mess");
