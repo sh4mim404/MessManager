@@ -344,20 +344,21 @@ for each row execute function private.mess_tenant_audit_insert_guard();
 create or replace function public.mess_create_tenant(p_name text)
 returns uuid language plpgsql security definer set search_path=''
 as $$
-declare mid uuid; uid uuid:=auth.uid(); legacy_data jsonb;
+declare mid uuid; uid uuid:=auth.uid();
 begin
  if uid is null or length(btrim(p_name)) not between 1 and 120 then raise exception 'Authenticated user and valid mess name required'; end if;
  insert into public.messes(name,created_by) values(btrim(p_name),uid) returning id into mid;
  insert into public.mess_memberships(mess_id,user_id,role,status,permissions,joined_at)
  values(mid,uid,'admin','active','{}'::jsonb,now());
- select data into legacy_data from public.mess_state where id=1;
- if legacy_data is null then legacy_data:='{"members":[],"meals":[],"deposits":[],"expenses":[],"settings":{},"history":[],"nextId":1}'::jsonb; end if;
  insert into public.mess_tenant_state(mess_id,data,revision) values(mid,jsonb_build_object(
   'messName',btrim(p_name),'members','[]'::jsonb,'meals','[]'::jsonb,
   'deposits','[]'::jsonb,'expenses','[]'::jsonb,'settings','{}'::jsonb,
   'history','[]'::jsonb,'nextId',1,'month',to_char(current_date,'YYYY-MM'),
   'preparerName',''
  ),0);
+ insert into public.mess_tenant_audit_log(mess_id,actor_user_id,actor_role,actor_name,action,record_type,record_id,before_data,after_data,revision)
+ values(mid,uid,'admin',(select coalesce(nullif(name,''),email) from public.mess_profiles where user_id=uid),
+  'CREATE_MESS','mess',mid::text,null,jsonb_build_object('name',btrim(p_name)),0);
  return mid;
 end;
 $$;
