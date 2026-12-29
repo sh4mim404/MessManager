@@ -544,8 +544,8 @@ console.log("✓ Service worker cache boundaries");
 assert(pkg.allowScripts?.["esbuild@0.28.2"] === true && Object.keys(pkg.allowScripts).length === 1, "Only the reviewed, lockfile-pinned esbuild@0.28.2 install script may be approved.");
 assert(pkg.engines?.node === ">=24.0.0", "Capacitor 9 toolchain must declare the Node.js 24+ baseline");
 const capacitorCoreVersion = pkg.dependencies["@capacitor/core"];
-assert(/^9\\.\\d+\\.\\d+$/.test(capacitorCoreVersion || "") && pkg.dependencies["@capacitor/android"] === capacitorCoreVersion && pkg.devDependencies["@capacitor/cli"] === capacitorCoreVersion, "Capacitor core, Android runtime and CLI must stay on the same stable Capacitor 9 release");
-assert(/^9\\.\\d+\\.\\d+$/.test(pkg.dependencies["@capacitor/share"] || "") && pkg.dependencies["@capacitor/filesystem"] === "9.0.0", "Native plugins must use Capacitor 9-compatible stable releases");
+assert(/^9\.\d+\.\d+$/.test(capacitorCoreVersion || "") && pkg.dependencies["@capacitor/android"] === capacitorCoreVersion && pkg.devDependencies["@capacitor/cli"] === capacitorCoreVersion, "Capacitor core, Android runtime and CLI must stay on the same stable Capacitor 9 release");
+assert(/^9\.\d+\.\d+$/.test(pkg.dependencies["@capacitor/share"] || "") && pkg.dependencies["@capacitor/filesystem"] === "9.0.0", "Native plugins must use Capacitor 9-compatible stable releases");
 const lock = JSON.parse(read("package-lock.json"));
 assert(lock.lockfileVersion === 3 && lock.packages?.[""]?.engines?.node === ">=24.0.0", "npm lockfile must be a v3 lockfile matching the Node.js 24+ package engine");
 for (const [name, version] of Object.entries({
