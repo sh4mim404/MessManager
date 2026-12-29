@@ -60,6 +60,7 @@ drop trigger if exists mess_tenant_state_audit on public.mess_tenant_state;
 drop trigger if exists mess_tenant_membership_last_admin on public.mess_memberships;
 drop trigger if exists mess_tenant_membership_audit_trigger on public.mess_memberships;
 drop trigger if exists mess_tenant_profile_last_admin_guard on public.mess_profiles;
+drop trigger if exists mess_tenant_invite_audit_trigger on public.mess_tenant_invites;
 
 drop function if exists public.mess_reconcile_offline_queue(uuid);
 drop function if exists public.mess_queue_offline_operation(uuid,uuid,bigint,jsonb);
@@ -74,6 +75,7 @@ drop function if exists private.mess_tenant_audit_insert_guard();
 drop function if exists private.mess_tenant_membership_audit();
 drop function if exists private.mess_tenant_membership_guard();
 drop function if exists private.mess_tenant_profile_delete_guard();
+drop function if exists private.mess_tenant_capture_invite_audit();
 drop function if exists private.mess_tenant_capture_state_audit();
 drop function if exists private.mess_tenant_enforce_state();
 drop function if exists private.mess_tenant_owned_array_allowed(uuid,jsonb,jsonb,text,text,text,boolean);
