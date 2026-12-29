@@ -55,9 +55,9 @@ create or replace function private.mess_tenant_permission_allowed(p_key text)
 returns boolean language sql immutable set search_path=''
 as $$
  select p_key = any(array[
-  'members_manage','meals_add','meals_edit','meals_delete','deposits_add',
-  'deposits_edit','deposits_delete','expenses_add','expenses_edit',
-  'expenses_delete','settings_manage','backup_export','backup_restore'
+  'dashboard_view','members_view','members_manage','meals_view','meals_add','meals_edit','meals_delete','deposits_view','deposits_add',
+  'deposits_edit','deposits_delete','expenses_view','expenses_add','expenses_edit',
+  'expenses_delete','settings_manage','reports_view','backup_export','backup_restore'
  ]::text[]);
 $$;
 
@@ -465,6 +465,62 @@ begin
  if not found then raise exception 'Backfill checksum record conflicts with prior verified source'; end if;
 end;
 $$;
+
+
+-- Permission-filtered read contract: never expose the raw tenant JSON snapshot
+-- to ordinary clients. This mirrors the legacy server read-permission domains.
+create or replace function public.mess_get_tenant_state(p_mess_id uuid)
+returns jsonb language plpgsql security definer set search_path=''
+as $
+declare d jsonb; r bigint; can_members boolean; can_meals boolean; can_deposits boolean;
+ can_expenses boolean; can_settings boolean; can_history boolean; can_dashboard boolean;
+begin
+ if not private.is_mess_member(p_mess_id) then raise exception 'Tenant read not authorized'; end if;
+ can_members:=private.has_mess_permission(p_mess_id,'members_view') or private.has_mess_permission(p_mess_id,'members_manage') or private.has_mess_permission(p_mess_id,'backup_export');
+ can_meals:=private.has_mess_permission(p_mess_id,'meals_view') or private.has_mess_permission(p_mess_id,'meals_add') or private.has_mess_permission(p_mess_id,'meals_edit') or private.has_mess_permission(p_mess_id,'meals_delete') or private.has_mess_permission(p_mess_id,'backup_export');
+ can_deposits:=private.has_mess_permission(p_mess_id,'deposits_view') or private.has_mess_permission(p_mess_id,'deposits_add') or private.has_mess_permission(p_mess_id,'deposits_edit') or private.has_mess_permission(p_mess_id,'deposits_delete') or private.has_mess_permission(p_mess_id,'backup_export');
+ can_expenses:=private.has_mess_permission(p_mess_id,'expenses_view') or private.has_mess_permission(p_mess_id,'expenses_add') or private.has_mess_permission(p_mess_id,'expenses_edit') or private.has_mess_permission(p_mess_id,'expenses_delete') or private.has_mess_permission(p_mess_id,'backup_export');
+ can_settings:=private.has_mess_permission(p_mess_id,'settings_manage') or private.has_mess_permission(p_mess_id,'backup_export') or private.has_mess_permission(p_mess_id,'backup_restore');
+ can_history:=private.has_mess_permission(p_mess_id,'reports_view') or private.has_mess_permission(p_mess_id,'backup_export');
+ can_dashboard:=private.has_mess_permission(p_mess_id,'dashboard_view');
+ if not (can_members or can_meals or can_deposits or can_expenses or can_settings or can_history or can_dashboard) then
+  raise exception 'No tenant read permission granted';
+ end if;
+ select data,revision into d,r from public.mess_tenant_state where mess_id=p_mess_id;
+ if d is null then raise exception 'Tenant state not found'; end if;
+ return jsonb_build_object('mess_id',p_mess_id,'revision',r,'data',jsonb_strip_nulls(jsonb_build_object(
+  'members',case when can_members then d->'members' end,
+  'meals',case when can_meals then d->'meals' end,
+  'deposits',case when can_deposits then d->'deposits' end,
+  'expenses',case when can_expenses then d->'expenses' end,
+  'settings',case when can_settings then d->'settings' end,
+  'history',case when can_history then d->'history' end,
+  'month',case when can_dashboard or can_settings then d->'month' end,
+  'preparerName',case when can_dashboard or can_settings then d->'preparerName' end,
+  'messName',case when can_dashboard then d->'messName' end
+ )));
+end;
+$;
+revoke all on function public.mess_get_tenant_state(uuid) from public,anon;
+grant execute on function public.mess_get_tenant_state(uuid) to authenticated;
+
+create or replace function public.mess_push_tenant_state(p_mess_id uuid,p_data jsonb,p_revision bigint)
+returns bigint language plpgsql security definer set search_path=''
+as $
+declare next_revision bigint;
+begin
+ if not private.is_mess_member(p_mess_id) then raise exception 'Tenant write not authorized'; end if;
+ update public.mess_tenant_state set data=p_data,revision=revision+1
+  where mess_id=p_mess_id and revision=p_revision returning revision into next_revision;
+ if next_revision is null then raise exception 'Stale tenant revision; refresh before retry'; end if;
+ return next_revision;
+end;
+$;
+revoke all on function public.mess_push_tenant_state(uuid,jsonb,bigint) from public,anon;
+grant execute on function public.mess_push_tenant_state(uuid,jsonb,bigint) to authenticated;
+
+-- All tenant ledger reads/writes go through the permission-filtered RPCs.
+revoke select,update on public.mess_tenant_state from authenticated;
 
 -- RLS and least-privilege grants for the new tenant operational tables.
 alter table public.mess_tenant_invites enable row level security;
