@@ -1,6 +1,7 @@
 -- Real PostgreSQL RLS integration checks for the isolated proposal.
 -- Invoked only after local setup fixtures and the proposal SQL are applied.
 begin;
+select plan(25);
 
 insert into public.messes(id,name,created_by)
 values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','Test Mess B','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2');
@@ -48,7 +49,6 @@ select throws_ok(
   'audit mutation trigger rejects DELETE'
 );
 
-begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1',true);
 select is((select count(*)::integer from public.messes),2,'Tenant A Admin sees only their two memberships');
@@ -75,9 +75,7 @@ select is((with changed as (
   returning 1
 ) select count(*)::integer from changed),0,'Tenant A Admin cannot change tenant B membership');
 reset role;
-rollback;
 
-begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2',true);
 select ok(not private.is_mess_admin((select id from public.messes where legacy_key='single-mess-state-1')),'Tenant B Admin is not Admin in tenant A');
@@ -94,16 +92,13 @@ select lives_ok(
   'Tenant B Admin can update tenant B state'
 );
 reset role;
-rollback;
 
-begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa3',true);
 select is((select count(*)::integer from public.messes),0,'Non-member cannot list any mess');
 select is((select count(*)::integer from public.mess_memberships),0,'Non-member cannot read membership rows');
 select is((select count(*)::integer from public.mess_tenant_state),0,'Non-member cannot read any tenant ledger');
 reset role;
-rollback;
 
 select * from finish();
 rollback;
