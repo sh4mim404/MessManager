@@ -15,7 +15,9 @@ begin
   if exists(select 1 from public.messes where id<>v_legacy_id) then
     raise exception 'Rollback refused: another tenant exists';
   end if;
-  if exists(select 1 from public.mess_tenant_audit_log) then
+  if exists(select 1 from public.mess_tenant_audit_log)
+     or exists(select 1 from public.mess_tenant_offline_ops)
+     or exists(select 1 from public.mess_tenant_invites) then
     raise exception 'Rollback refused: tenant audit activity exists';
   end if;
   if (select count(*) from public.mess_tenant_state)<>1
@@ -48,11 +50,32 @@ begin
 end;
 $$;
 
+-- Never roll back after tenant-specific records, invitations, queued operations,
+-- or audit activity have been created. The preconditions above abort in those cases.
+drop function if exists public.mess_reconcile_offline_queue(uuid);
+drop function if exists public.mess_queue_offline_operation(uuid,uuid,bigint,jsonb);
+drop function if exists public.mess_restore_backup(uuid,jsonb,bigint);
+drop function if exists public.mess_export_backup(uuid);
+drop function if exists public.mess_revoke_membership(uuid,uuid);
+drop function if exists public.mess_revoke_invite(uuid);
+drop function if exists public.mess_accept_invite(text);
+drop function if exists public.mess_invite_member(uuid,text,text,jsonb);
+drop function if exists public.mess_create_tenant(text);
+drop function if exists private.mess_tenant_audit_insert_guard();
+drop function if exists private.mess_tenant_membership_audit();
+drop function if exists private.mess_tenant_membership_guard();
+drop function if exists private.mess_tenant_capture_state_audit();
+drop function if exists private.mess_tenant_enforce_state();
+drop function if exists private.mess_tenant_owned_array_allowed(uuid,jsonb,jsonb,text,text,text,boolean);
+drop function if exists private.mess_tenant_permission_allowed(text);
 drop trigger if exists tenant_audit_immutable on public.mess_tenant_audit_log;
-drop table public.mess_tenant_audit_log;
-drop table public.mess_tenant_state;
-drop table public.mess_memberships;
-drop table public.messes;
+drop table if exists public.mess_tenant_backfill_checksums cascade;
+drop table if exists public.mess_tenant_offline_ops cascade;
+drop table if exists public.mess_tenant_invites cascade;
+drop table public.mess_tenant_audit_log cascade;
+drop table public.mess_tenant_state cascade;
+drop table public.mess_memberships cascade;
+drop table public.messes cascade;
 drop function if exists private.prevent_tenant_audit_mutation();
 drop function if exists private.has_mess_permission(uuid,text);
 drop function if exists private.is_mess_admin(uuid);
