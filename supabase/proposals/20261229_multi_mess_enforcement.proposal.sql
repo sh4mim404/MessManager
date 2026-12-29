@@ -426,8 +426,7 @@ begin
     where mess_id=p_mess_id and mess_tenant_offline_ops.op_id=op.op_id;
   else
    begin
-    update public.mess_tenant_state set data=op.payload->'data',revision=revision+1
-     where mess_id=p_mess_id and revision=op.base_revision returning revision into current_rev;
+    select public.mess_push_tenant_state(p_mess_id,op.payload->'data',op.base_revision) into current_rev;
     update public.mess_tenant_offline_ops set status='applied',resulting_revision=current_rev,resolved_at=now()
      where mess_id=p_mess_id and mess_tenant_offline_ops.op_id=op.op_id;
    exception when others then
@@ -506,16 +505,37 @@ grant execute on function public.mess_get_tenant_state(uuid) to authenticated;
 
 create or replace function public.mess_push_tenant_state(p_mess_id uuid,p_data jsonb,p_revision bigint)
 returns bigint language plpgsql security definer set search_path=''
-as $
-declare next_revision bigint;
+as $$
+declare current_data jsonb; merged_data jsonb; current_revision bigint; next_revision bigint; k text; allowed boolean;
 begin
  if not private.is_mess_member(p_mess_id) then raise exception 'Tenant write not authorized'; end if;
- update public.mess_tenant_state set data=p_data,revision=revision+1
-  where mess_id=p_mess_id and revision=p_revision returning revision into next_revision;
+ if jsonb_typeof(p_data)<>'object' then raise exception 'Tenant state payload must be an object'; end if;
+ select data,revision into current_data,current_revision from public.mess_tenant_state where mess_id=p_mess_id for update;
+ if current_data is null then raise exception 'Tenant state not found'; end if;
+ if current_revision<>p_revision then raise exception 'Stale tenant revision; refresh before retry'; end if;
+ merged_data:=current_data;
+ for k in select jsonb_object_keys(p_data) loop
+  if p_data->k is distinct from current_data->k then
+   allowed:=case k
+    when 'members' then private.is_mess_admin(p_mess_id) or private.has_mess_permission(p_mess_id,'members_manage')
+    when 'meals' then private.is_mess_admin(p_mess_id) or private.has_mess_permission(p_mess_id,'meals_add') or private.has_mess_permission(p_mess_id,'meals_edit') or private.has_mess_permission(p_mess_id,'meals_delete')
+    when 'deposits' then private.is_mess_admin(p_mess_id) or private.has_mess_permission(p_mess_id,'deposits_add') or private.has_mess_permission(p_mess_id,'deposits_edit') or private.has_mess_permission(p_mess_id,'deposits_delete')
+    when 'expenses' then private.is_mess_admin(p_mess_id) or private.has_mess_permission(p_mess_id,'expenses_add') or private.has_mess_permission(p_mess_id,'expenses_edit') or private.has_mess_permission(p_mess_id,'expenses_delete')
+    when 'settings' then private.is_mess_admin(p_mess_id) or private.has_mess_permission(p_mess_id,'settings_manage')
+    when 'month','preparerName' then private.is_mess_admin(p_mess_id) or private.has_mess_permission(p_mess_id,'settings_manage')
+    when 'history','nextId' then private.is_mess_admin(p_mess_id) or private.has_mess_permission(p_mess_id,'settings_manage')
+    else false end;
+   if not coalesce(allowed,false) then raise exception 'Tenant permission denied for key: %',k; end if;
+   merged_data:=jsonb_set(merged_data,array[k],p_data->k,true);
+  end if;
+ end loop;
+ if merged_data is not distinct from current_data then raise exception 'No tenant data change'; end if;
+ update public.mess_tenant_state set data=merged_data,revision=revision+1
+  where mess_id=p_mess_id and revision=current_revision returning revision into next_revision;
  if next_revision is null then raise exception 'Stale tenant revision; refresh before retry'; end if;
  return next_revision;
 end;
-$;
+$$;
 revoke all on function public.mess_push_tenant_state(uuid,jsonb,bigint) from public,anon;
 grant execute on function public.mess_push_tenant_state(uuid,jsonb,bigint) to authenticated;
 
