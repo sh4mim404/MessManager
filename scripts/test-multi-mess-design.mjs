@@ -28,7 +28,7 @@ assert.equal(isMember("u3","B"),false,"Pending membership must not authorize rea
 assert.equal(isMember("u1","C"),false,"Unknown tenant must be denied");
 assert.equal(hasPermission("u2","A","meals_add"),true);
 assert.equal(hasPermission("u2","A","meals_delete"),false,"Missing permission must be default-deny");
-assert.equal(hasPermission("u2","B","meals_add"),false,"Permissions must not bleed between tenants");
+assert.equal(hasPermission("u1","B","meals_add"),false,"Permissions must not bleed between tenants");
 assert.equal(canWrite("u2","A","meals_add","u2"),true);
 assert.equal(canWrite("u2","A","meals_add","u1"),false,"User cannot edit another owner's record");
 assert.equal(canWrite("u2","B","meals_add","u2"),false,"A tenant permission cannot authorize another tenant");
