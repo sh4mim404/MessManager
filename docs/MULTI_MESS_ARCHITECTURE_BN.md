@@ -51,6 +51,7 @@ Change the storage key from user-only to a composite account+tenant key, e.g. `m
 
 - Before any tenant data is created: disable the flag, stop tenant writes, and drop only the newly created proposal tables/functions in reverse dependency order. Keep all legacy objects untouched.
 - After any tenant has real data: **do not drop tenant tables or attempt destructive reverse migration**. Disable the feature flag, make the legacy path authoritative, preserve tenant tables and backups, and prepare a separately reviewed reconciliation/export plan. A rollback must never merge tenant ledgers into `mess_state(id=1)` automatically.
+- `supabase/proposals/20261229_multi_mess_rollback.proposal.sql` is a local-only guarded rollback script. It refuses rollback if another tenant exists, audit activity exists, the copied state differs, or memberships/permissions have changed; it drops only the proposal tables/functions and never touches the legacy source.
 - The proposal SQL intentionally has no automatic production rollback and is not in `supabase/migrations`.
 
 ## Test coverage required before implementation
