@@ -3,6 +3,7 @@ import path from "node:path";
 
 const root = process.cwd();
 const appModules = [
+  "www/app-modules/05-multi-mess-gate.js",
   "www/app-modules/00-core.js",
   "www/app-modules/10-ledger.js",
   "www/app-modules/20-cloud.js",
