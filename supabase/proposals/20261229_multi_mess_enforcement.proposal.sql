@@ -277,7 +277,12 @@ begin
  values(mid,uid,'admin','active','{}'::jsonb,now());
  select data into legacy_data from public.mess_state where id=1;
  if legacy_data is null then legacy_data:='{"members":[],"meals":[],"deposits":[],"expenses":[],"settings":{},"history":[],"nextId":1}'::jsonb; end if;
- insert into public.mess_tenant_state(mess_id,data,revision) values(mid,legacy_data,0);
+ insert into public.mess_tenant_state(mess_id,data,revision) values(mid,jsonb_build_object(
+  'messName',btrim(p_name),'members','[]'::jsonb,'meals','[]'::jsonb,
+  'deposits','[]'::jsonb,'expenses','[]'::jsonb,'settings','{}'::jsonb,
+  'history','[]'::jsonb,'nextId',1,'month',to_char(current_date,'YYYY-MM'),
+  'preparerName',''
+ ),0);
  return mid;
 end;
 $$;
