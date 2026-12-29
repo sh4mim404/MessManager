@@ -263,6 +263,44 @@ drop trigger if exists mess_tenant_membership_audit_trigger on public.mess_membe
 create trigger mess_tenant_membership_audit_trigger after insert or update or delete on public.mess_memberships
 for each row execute function private.mess_tenant_membership_audit();
 
+-- Extend the tenant audit vocabulary for lifecycle and backup events.
+alter table public.mess_tenant_audit_log drop constraint if exists mess_tenant_audit_log_action_check;
+alter table public.mess_tenant_audit_log add constraint mess_tenant_audit_log_action_check
+ check(action in ('ADD','EDIT','DELETE','ROLE_CHANGE','PERMISSION_CHANGE','RESTORE',
+  'LAST_ADMIN_PROTECTION_BLOCK','CREATE_MESS','INVITE','INVITE_ACCEPT','INVITE_REVOKE','MEMBERSHIP_REVOKE'));
+
+create or replace function private.mess_tenant_capture_invite_audit()
+returns trigger language plpgsql security definer set search_path=''
+as $invite$
+declare actor uuid:=auth.uid(); actor_role text; actor_name text; action_v text;
+ before_v jsonb; after_v jsonb;
+begin
+ select role into actor_role from public.mess_memberships
+  where mess_id=new.mess_id and user_id=actor and status='active';
+ select coalesce(nullif(name,''),email) into actor_name from public.mess_profiles where user_id=actor;
+ if tg_op='INSERT' then
+  action_v:='INVITE';
+  after_v:=jsonb_build_object('email',new.email,'role',new.role,'permissions',new.permissions,
+    'invited_by',new.invited_by,'expires_at',new.expires_at,'status','pending');
+ else
+  before_v:=jsonb_build_object('email',old.email,'role',old.role,'permissions',old.permissions,
+    'accepted_by',old.accepted_by,'accepted_at',old.accepted_at,'revoked_at',old.revoked_at);
+  after_v:=jsonb_build_object('email',new.email,'role',new.role,'permissions',new.permissions,
+    'accepted_by',new.accepted_by,'accepted_at',new.accepted_at,'revoked_at',new.revoked_at);
+  action_v:=case when old.accepted_at is null and new.accepted_at is not null then 'INVITE_ACCEPT'
+    when old.revoked_at is null and new.revoked_at is not null then 'INVITE_REVOKE' else 'EDIT' end;
+ end if;
+ insert into public.mess_tenant_audit_log(mess_id,actor_user_id,actor_role,actor_name,action,record_type,record_id,before_data,after_data,revision)
+ values(new.mess_id,actor,actor_role,actor_name,action_v,'invitation',new.id::text,before_v,after_v,
+  (select revision from public.mess_tenant_state where mess_id=new.mess_id));
+ return new;
+end;
+$invite$;
+revoke all on function private.mess_tenant_capture_invite_audit() from public,anon,authenticated;
+drop trigger if exists mess_tenant_invite_audit_trigger on public.mess_tenant_invites;
+create trigger mess_tenant_invite_audit_trigger after insert or update on public.mess_tenant_invites
+for each row execute function private.mess_tenant_capture_invite_audit();
+
 -- Protect the last active Admin through direct profile deletion and auth.users cascade paths.
 create or replace function private.mess_tenant_profile_delete_guard()
 returns trigger language plpgsql security definer set search_path=''
