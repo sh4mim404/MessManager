@@ -1,6 +1,6 @@
 -- Extended tenant enforcement integration tests. Runs only on the disposable local Supabase stack.
 begin;
-select plan(25);
+select plan(38);
 
 insert into public.messes(id,name,created_by)
 values ('cccccccc-cccc-cccc-cccc-cccccccccccc','Enforcement Test Mess','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2');
@@ -128,6 +128,59 @@ select ok(exists(select 1 from public.mess_tenant_audit_log
    and actor_user_id='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa3'
    and record_type='meals' and record_id='meal-owned-3' and action='EDIT'),
  'Owned record edit is captured in tenant Audit Log with actor and record identity');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2',true);
+create temporary table created_tenant as
+ select public.mess_create_tenant('Isolated New Mess') as mess_id;
+select ok((select mess_id is not null from created_tenant),'Create-mess RPC creates a tenant for the authenticated owner');
+select ok((public.mess_get_tenant_state((select mess_id from created_tenant))->'data'->'members')='[]'::jsonb
+ and (public.mess_get_tenant_state((select mess_id from created_tenant))->'data'->'meals')='[]'::jsonb,
+ 'New tenant starts with an empty isolated ledger instead of copying legacy data');
+select ok(private.is_mess_admin((select mess_id from created_tenant)),
+ 'Creator is activated as the new tenant Admin');
+select ok(exists(select 1 from public.mess_tenant_audit_log
+ where mess_id=(select mess_id from created_tenant) and action='CREATE_MESS' and record_type='mess'),
+ 'Tenant creation is captured in the tenant Audit Log');
+
+create temporary table invite_accept as
+ select public.mess_invite_member('cccccccc-cccc-cccc-cccc-cccccccccccc',
+  'non-member@test.invalid','user','{"meals_view":true}'::jsonb) as token;
+select ok(length((select token from invite_accept))>20,'Admin invitation RPC issues an opaque token');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa3',true);
+select is(public.mess_accept_invite((select token from invite_accept)),
+ 'cccccccc-cccc-cccc-cccc-cccccccccccc'::uuid,'Invitee can accept a matching-email invitation');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2',true);
+select ok(exists(select 1 from public.mess_tenant_audit_log
+ where mess_id='cccccccc-cccc-cccc-cccc-cccccccccccc' and action='INVITE_ACCEPT'
+  and record_type='invitation' and actor_user_id='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa3'),
+ 'Invitation acceptance is captured with actor and invitation identity');
+
+create temporary table invite_revoke as
+ select public.mess_invite_member('cccccccc-cccc-cccc-cccc-cccccccccccc',
+  'revoke-me@test.invalid','user','{}'::jsonb) as token;
+select ok(length((select token from invite_revoke))>20,'Admin can create a second invitation for revocation testing');
+select is(public.mess_revoke_invite((select id from public.mess_tenant_invites where email='revoke-me@test.invalid')),
+ true,'Admin can revoke an unused invitation');
+select ok(exists(select 1 from public.mess_tenant_audit_log
+ where mess_id='cccccccc-cccc-cccc-cccc-cccccccccccc' and action='INVITE_REVOKE'
+  and record_type='invitation'),
+ 'Invitation revocation is captured in the tenant Audit Log');
+select is(public.mess_revoke_membership('cccccccc-cccc-cccc-cccc-cccccccccccc',
+ 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa3'),true,'Admin can revoke a non-Admin membership');
+select ok(not exists(select 1 from public.mess_memberships
+ where mess_id='cccccccc-cccc-cccc-cccc-cccccccccccc' and user_id='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa3'),
+ 'Revoked membership is no longer active');
+select ok(exists(select 1 from public.mess_tenant_audit_log
+ where mess_id='cccccccc-cccc-cccc-cccc-cccccccccccc' and action='MEMBERSHIP_REVOKE'
+  and record_type='membership' and record_id='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa3'),
+ 'Membership revocation is captured in the tenant Audit Log');
+reset role;
+
 select throws_ok(
  $q$delete from public.mess_profiles where user_id='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2'$q$,
  'P0001',NULL,'Last Admin profile deletion is blocked');
