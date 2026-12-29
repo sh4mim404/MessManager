@@ -1,6 +1,6 @@
 -- Extended tenant enforcement integration tests. Runs only on the disposable local Supabase stack.
 begin;
-select plan(38);
+select plan(39);
 
 insert into public.messes(id,name,created_by)
 values ('cccccccc-cccc-cccc-cccc-cccccccccccc','Enforcement Test Mess','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2');
@@ -112,6 +112,9 @@ select is(public.mess_queue_offline_operation(
   (public.mess_get_tenant_state('cccccccc-cccc-cccc-cccc-cccccccccccc')->>'revision')::bigint,
   jsonb_build_object('data',public.mess_get_tenant_state('cccccccc-cccc-cccc-cccc-cccccccccccc')->'data')),
  'duplicate','Offline operation retry is idempotent');
+create temporary table pre_conflict_state as
+ select public.mess_get_tenant_state('cccccccc-cccc-cccc-cccc-cccccccccccc')->'data' as data,
+  (public.mess_get_tenant_state('cccccccc-cccc-cccc-cccc-cccccccccccc')->>'revision')::bigint as revision;
 select is(public.mess_queue_offline_operation(
   'cccccccc-cccc-cccc-cccc-cccccccccccc','eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee',0,
   jsonb_build_object('data',public.mess_get_tenant_state('cccccccc-cccc-cccc-cccc-cccccccccccc')->'data')),
@@ -119,6 +122,9 @@ select is(public.mess_queue_offline_operation(
 select is((select status from public.mess_reconcile_offline_queue('cccccccc-cccc-cccc-cccc-cccccccccccc')
  where op_id='eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee'),
  'conflict','Reconnect reconciliation deterministically flags stale revision conflict');
+select ok(public.mess_get_tenant_state('cccccccc-cccc-cccc-cccc-cccccccccccc')->'data'=(select data from pre_conflict_state)
+ and (public.mess_get_tenant_state('cccccccc-cccc-cccc-cccc-cccccccccccc')->>'revision')::bigint=(select revision from pre_conflict_state),
+ 'Stale offline conflict preserves the complete tenant snapshot and revision without data loss');
 reset role;
 
 select ok((select count(*)=1 and min(source_checksum)=min(tenant_checksum)
