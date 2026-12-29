@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 const read = (p) => fs.readFileSync(new URL("../" + p, import.meta.url), "utf8");
 const design = read("docs/MULTI_MESS_ARCHITECTURE_BN.md");
 const sql = read("supabase/proposals/20261229_multi_mess_expand.proposal.sql");
+const rollback = read("supabase/proposals/20261229_multi_mess_rollback.proposal.sql");
 
 // The model is deliberately tiny and deterministic: it verifies the tenant
 // contract, not PostgreSQL's RLS engine. Real pgTAP tests remain a release gate.
@@ -84,6 +85,17 @@ assert.match(sql,/tenant_state_update_admin[\s\S]*?using \(private\.is_mess_admi
 assert.match(design,/feature flag defaulting to \*\*false\*\*/);
 assert.match(design,/do not drop tenant tables or attempt destructive reverse migration/i);
 assert.match(design,/never overwrite server state/i);
+for(const token of [
+  "Rollback refused: another tenant exists",
+  "Rollback refused: tenant audit activity exists",
+  "Rollback refused: tenant state no longer exactly matches the legacy source",
+  "Rollback refused: tenant membership roles, status or permissions changed",
+  "drop table public.messes"
+]) assert.ok(rollback.includes(token),`Rollback proposal missing guard: ${token}`);
+assert.doesNotMatch(rollback,/\b(drop table|delete\s+from|update\s+public\.mess_state)\b/i,
+  "Rollback must never drop or rewrite legacy production tables");
+assert.ok(rollback.indexOf("drop table public.messes") < rollback.indexOf("drop function if exists private.is_mess_member"),
+  "Rollback must remove tenant policies before dropping their helper functions");
 
 console.log("✓ Multi-Mess design contract: tenant isolation, per-mess roles/permissions, ownership, last Admin, audit immutability, backup scope, offline queue isolation, additive SQL and rollback guards");
 console.log("NOTE: This is a deterministic design-contract test, not a PostgreSQL RLS or migration integration test.");
