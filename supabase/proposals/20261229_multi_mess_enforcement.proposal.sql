@@ -86,7 +86,7 @@ as $$
 declare
  v_old jsonb; v_new jsonb; v_id jsonb; v_uid text := auth.uid()::text;
 begin
- if auth.uid() is null or jsonb_typeof(p_old)<>'array' or jsonb_typeof(p_new)<>'array' then return false; end if;
+ if auth.uid() is null or jsonb_typeof(p_old) is distinct from 'array' or jsonb_typeof(p_new) is distinct from 'array' then return false; end if;
  if exists(select 1 from jsonb_array_elements(p_new) x where jsonb_typeof(x.value)<>'object'
     or not (x.value ? 'id') or jsonb_typeof(x.value->'id') not in ('string','number')) then return false; end if;
  if (select count(*) from jsonb_array_elements(p_new)) <>
@@ -122,6 +122,17 @@ as $$
 declare k text; v_admin boolean := private.is_mess_admin(new.mess_id);
 begin
  if new.mess_id is distinct from old.mess_id then raise exception 'Tenant identity is immutable'; end if;
+ if jsonb_typeof(new.data) is distinct from 'object'
+    or jsonb_typeof(new.data->'members') is distinct from 'array'
+    or jsonb_typeof(new.data->'meals') is distinct from 'array'
+    or jsonb_typeof(new.data->'deposits') is distinct from 'array'
+    or jsonb_typeof(new.data->'expenses') is distinct from 'array'
+    or jsonb_typeof(new.data->'settings') is distinct from 'object'
+    or jsonb_typeof(new.data->'history') is distinct from 'array'
+    or jsonb_typeof(new.data->'nextId') is distinct from 'number' then
+  raise exception 'Tenant state schema is invalid or missing required fields';
+ end if;
+
  if new.revision is distinct from old.revision+1 then raise exception 'Stale tenant revision; refresh before retry'; end if;
  if jsonb_typeof(new.data)<>'object' then raise exception 'Tenant state must be a JSON object'; end if;
  if new.data is not distinct from old.data then raise exception 'No tenant data change'; end if;
