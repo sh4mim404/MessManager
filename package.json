@@ -9,7 +9,7 @@
     "build:android": "npm run build:plugins && npm run sync && cd android && ./gradlew assembleDebug",
     "build:plugins": "node scripts/build-browser-assets.mjs && cp src/cloud-sync.js www/cloud-sync.js && esbuild src/native-share.js --bundle --format=iife --platform=browser --target=es2020 --outfile=www/native-share.js",
     "check": "node scripts/validate-project.mjs",
-    "test": "node scripts/test-multi-mess-design.mjs && npm run check"
+    "test": "node scripts/test-multi-mess-design.mjs && node scripts/test-multi-mess-feature-flag.mjs && npm run check"
   },
   "dependencies": {
     "@capacitor/android": "9.2.1",
