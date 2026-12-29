@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# No project ref, access token, or remote database URL is accepted here.
+# Supabase CLI v3 targets the local stack by default; this script never uses --remote.
+if [[ ! -f supabase/config.jsonc && ! -f supabase/config.toml ]]; then
+  supabase init
+fi
+
+cleanup() {
+  supabase stop --no-backup >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+
+supabase start
+supabase db reset
+
+sudo apt-get update
+sudo apt-get install -y postgresql-client
+
+DB_URL="$(supabase status -o env | sed -n 's/^DB_URL=//p' | head -n 1 | tr -d '"')"
+if [[ -z "$DB_URL" ]]; then
+  echo "Could not obtain the disposable local Supabase DB_URL." >&2
+  exit 1
+fi
+
+psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/proposals/multi_mess_local_setup.sql
+psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/proposals/20261229_multi_mess_expand.proposal.sql
+supabase test db
