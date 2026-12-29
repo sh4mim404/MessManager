@@ -49,14 +49,14 @@ end;
 $$;
 
 drop trigger if exists tenant_audit_immutable on public.mess_tenant_audit_log;
-drop function if exists private.prevent_tenant_audit_mutation();
-drop function if exists private.has_mess_permission(uuid,text);
-drop function if exists private.is_mess_admin(uuid);
-drop function if exists private.is_mess_member(uuid);
 drop table public.mess_tenant_audit_log;
 drop table public.mess_tenant_state;
 drop table public.mess_memberships;
 drop table public.messes;
+drop function if exists private.prevent_tenant_audit_mutation();
+drop function if exists private.has_mess_permission(uuid,text);
+drop function if exists private.is_mess_admin(uuid);
+drop function if exists private.is_mess_member(uuid);
 
 commit;
 
