@@ -309,4 +309,68 @@ async function uploadProfileImage(file){
  return data.publicUrl+"?v="+Date.now();
 }
 function subscribe(cb){const c=requireClient();if(channel)c.removeChannel(channel);if(permissionRpcAvailable===false){channel=c.channel("mess-state-live-legacy").on("postgres_changes",{event:"UPDATE",schema:"public",table:"mess_state",filter:"id=eq.1"},p=>{if(p.new&&Number(p.new.revision)>revision){revision=Number(p.new.revision);cb(p.new)}}).subscribe();return channel}channel=c.channel("mess-state-live").on("postgres_changes",{event:"UPDATE",schema:"public",table:"mess_state_events",filter:"id=eq.1"},async p=>{if(p.new&&Number(p.new.revision)>revision){try{const latest=await pullState();cb(latest)}catch(error){console.warn("Filtered realtime refresh failed",error)}}}).subscribe();return channel}
-window.MessCloud={getConfig,configure,init,signUp,signIn,signOut,resetPassword,getSession,onAuthStateChange,getMyProfile,pullState,pushState,listProfiles,getMyPermissions,getUserPermissions,setUserPermissions,updateProfile,uploadProfileImage,enqueuePendingState,getPendingSyncInfo,flushPendingState,getPendingSyncReview,approvePendingSync,rejectPendingSync,getAuditLog,subscribe};
+function assertMultiMessClientEnabled(){
+ if(!window.MessMultiMess||!window.MessMultiMess.isEnabled())throw new Error("Multi-Mess is disabled; Single-Mess remains authoritative");
+}
+async function listMyMessMemberships(){
+ assertMultiMessClientEnabled();
+ const c=requireClient(),{data:{user},error:userError}=await c.auth.getUser();
+ if(userError)throw userError;if(!user)throw new Error("আবার Login করুন");
+ const {data,error}=await c.from("mess_memberships")
+  .select("mess_id,role,status,permissions,joined_at,messes(name)")
+  .eq("user_id",user.id).eq("status","active").order("joined_at",{ascending:true});
+ if(error)throw error;return data||[];
+}
+async function getTenantState(messId){
+ assertMultiMessClientEnabled();
+ if(!messId)throw new Error("মেস নির্বাচন সঠিক নয়");
+ const {data,error}=await requireClient().rpc("mess_get_tenant_state",{p_mess_id:messId});
+ if(error)throw error;return data;
+}
+async function pushTenantState(messId,data,revision){
+ assertMultiMessClientEnabled();
+ if(!messId||!data||typeof data!=="object"||Array.isArray(data)||!Number.isInteger(Number(revision)))throw new Error("Tenant state payload invalid");
+ const {data:nextRevision,error}=await requireClient().rpc("mess_push_tenant_state",{p_mess_id:messId,p_data:data,p_revision:Number(revision)});
+ if(error)throw error;return Number(nextRevision);
+}
+async function createTenant(name){
+ assertMultiMessClientEnabled();
+ const {data,error}=await requireClient().rpc("mess_create_tenant",{p_name:String(name||"").trim()});
+ if(error)throw error;return data;
+}
+async function inviteTenantMember(messId,email,role,permissions){
+ assertMultiMessClientEnabled();
+ const {data,error}=await requireClient().rpc("mess_invite_member",{p_mess_id:messId,p_email:String(email||"").trim(),p_role:role||"user",p_permissions:permissions||{}});
+ if(error)throw error;return data;
+}
+async function acceptTenantInvite(token){
+ assertMultiMessClientEnabled();
+ const {data,error}=await requireClient().rpc("mess_accept_invite",{p_token:String(token||"")});
+ if(error)throw error;return data;
+}
+async function revokeTenantMembership(messId,userId){
+ assertMultiMessClientEnabled();
+ const {data,error}=await requireClient().rpc("mess_revoke_membership",{p_mess_id:messId,p_user_id:userId});
+ if(error)throw error;return data;
+}
+async function exportTenantBackup(messId){
+ assertMultiMessClientEnabled();
+ const {data,error}=await requireClient().rpc("mess_export_backup",{p_mess_id:messId});
+ if(error)throw error;return data;
+}
+async function restoreTenantBackup(messId,backup,expectedRevision){
+ assertMultiMessClientEnabled();
+ const {data,error}=await requireClient().rpc("mess_restore_backup",{p_mess_id:messId,p_backup:backup,p_expected_revision:Number(expectedRevision)});
+ if(error)throw error;return Number(data);
+}
+async function enqueueTenantOperation(messId,operationId,baseRevision,payload){
+ assertMultiMessClientEnabled();
+ const {data,error}=await requireClient().rpc("mess_queue_offline_operation",{p_mess_id:messId,p_op_id:operationId,p_base_revision:Number(baseRevision),p_payload:payload});
+ if(error)throw error;return data;
+}
+async function reconcileTenantQueue(messId){
+ assertMultiMessClientEnabled();
+ const {data,error}=await requireClient().rpc("mess_reconcile_offline_queue",{p_mess_id:messId});
+ if(error)throw error;return data||[];
+}
+window.MessCloud={getConfig,configure,init,signUp,signIn,signOut,resetPassword,getSession,onAuthStateChange,getMyProfile,pullState,pushState,listProfiles,getMyPermissions,getUserPermissions,setUserPermissions,updateProfile,uploadProfileImage,enqueuePendingState,getPendingSyncInfo,flushPendingState,getPendingSyncReview,approvePendingSync,rejectPendingSync,getAuditLog,subscribe,listMyMessMemberships,getTenantState,pushTenantState,createTenant,inviteTenantMember,acceptTenantInvite,revokeTenantMembership,exportTenantBackup,restoreTenantBackup,enqueueTenantOperation,reconcileTenantQueue};
